@@ -11,6 +11,39 @@ npm run typecheck # backend + frontend
 npm run dev       # prototipe UI web di http://localhost:5173
 ```
 
+## Menjalankan di komputer lain
+
+```bash
+git clone https://github.com/donnyakusuma/ESPORTSINDONESIAMONITORING.git
+cd ESPORTSINDONESIAMONITORING
+npm install
+npm run dev        # http://localhost:5173
+```
+
+Cukup itu. Dashboard langsung menampilkan data yang sama: ekspor Garmin dan **snapshot data Whoop**
+([web/src/data/whoop-snapshot.json](web/src/data/whoop-snapshot.json)) ikut ada di repo. Snapshot dipakai otomatis
+bila server Whoop lokal tidak aktif.
+
+Database akun dan data WHOOP/Garmin ikut di repo, di folder `data/` (`data/whoop`, `data/garmin`, `data/garmin-resmi`).
+Setelah atlet login, server otomatis commit dan push `data/` (ditunda 60 detik; matikan dengan `SIMPAN_DATA_OTOMATIS=false`). `npm run simpan-data` tetap bisa dijalankan manual. Token tersimpan terenkripsi.
+Yang **tidak** ikut di repo: `.env` dan file kunci enkripsi (`data/**/.kunci`, atau `TOKEN_ENC_KEY`/`GARMIN_ENC_KEY`).
+Salin kunci itu manual ke komputer lain, kalau tidak token tidak bisa dibaca di sana.
+
+### Menyambungkan Whoop langsung (opsional)
+
+Server Whoop ada di [servers/whoop-esport/](servers/whoop-esport/) (OAuth 2.0 resmi, port 3201, dialihkan oleh proxy Vite).
+
+```bash
+cd servers/whoop-esport
+npm install
+cp .env.example .env     # isi PORT=3201, TOKEN_ENC_KEY (openssl rand -hex 32), dan WHOOP_REDIRECT_URI
+npm run dev
+```
+
+Lalu buka **Integrasi Device > Whoop** di aplikasi dan ikuti panduannya (Client ID/Secret dari developer-dashboard.whoop.com).
+Akun yang terhubung di satu komputer tidak otomatis terhubung di komputer lain, karena token disimpan lokal.
+Untuk menyegarkan snapshot: ambil `/api/athletes/<id>/records?days=400&limit=5000` dari server Whoop lalu simpan ke berkas snapshot.
+
 ## Prototipe UI web
 
 Frontend React + Vite ada di [web/](web/). Karena HTTP API dan penyimpanan

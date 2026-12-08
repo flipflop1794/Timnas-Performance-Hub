@@ -140,7 +140,8 @@ function Shell({ store, person, demo, saved }: { store: Store; person: HubPerson
 }
 
 // His stylesheet, scoped to the shadow root, plus a few lines so it sits inside a hub panel.
-const SCOPED = String(donnyCss).replace(/:root\b/g, ':host').replace(/(^|\})\s*(html|body)\s*\{/g, '$1 .shadow-body {');
+// Also used by his athlete panel on the support page (wearables.tsx, V1.62).
+export const SCOPED = String(donnyCss).replace(/:root\b/g, ':host').replace(/(^|\})\s*(html|body)\s*\{/g, '$1 .shadow-body {');
 const HUB_FIT = `.shadow-body{display:block;font-family:"Plus Jakarta Sans",system-ui,sans-serif}.hub-embedded{min-height:640px;height:auto}.hub-embedded .side{position:sticky;top:0;align-self:flex-start;max-height:100vh;overflow:auto}
 .hub-for{margin-top:12px}.hub-entry{background:#ffc940;color:#2b1d00}.hub-note{padding:18px;border:1px solid #6b3a40;background:#2a0d11;color:#fff;border-radius:6px;font:14px/1.5 system-ui,sans-serif}
 @media (max-width:760px){.hub-embedded{display:block}.hub-embedded .side{position:static;max-height:none}}`;

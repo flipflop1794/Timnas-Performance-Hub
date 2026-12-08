@@ -39,6 +39,8 @@ test('page: Performance → Athlete readiness (preview) loads, filters by title 
   const wait = () => new Promise((r) => setTimeout(r, 30)); await wait();
   const d = dom.window.document; const main = () => d.getElementById('main').textContent;
   // V1.15: opens on Coach Donny's own system, running inside the hub (his screens in a shadow root).
+  const his = () => d.querySelector('#donnyMount .donny-host')?.shadowRoot?.textContent || '';
+  for (let i = 0; i < 150 && !/Papan Tim/.test(his()); i++) await wait();   // his React screens draw a moment after the hub
   const host = d.querySelector('#donnyMount .donny-host'); assert.ok(host, 'his screens are mounted');
   assert.match(host.shadowRoot.textContent, /Papan Tim/); assert.match(main(), /Built by Coach Donny/);
   assert.equal(d.querySelector('iframe'), null);
@@ -46,6 +48,8 @@ test('page: Performance → Athlete readiness (preview) loads, filters by title 
   // The hub board now reads his scores (no dummy athletes); his real team list is there, nobody checked in yet.
   assert.doesNotMatch(main(), /Preview — Coach Donny's Athlete Readiness System \(Future Integration\)\./);
   assert.match(main(), /Scores, statuses and thresholds are Coach Donny's/); assert.match(main(), /0 of 30 athletes checked in/);
+  // V1.62: his sample group "GTA IV (sampel)" (himself and one athlete) stays in his own system, off the national-team board
+  assert.doesNotMatch(main(), /Donny Ardy Kusuma/);
   assert.match(d.getElementById('titles').textContent, /Performance/);
   d.getElementById('rdT').value = 'CS2 Women'; d.getElementById('rdT').dispatchEvent(new dom.window.Event('change', { bubbles: true })); await wait();
   await wait(); assert.match(main(), /Risalma Agnia Lukman/); assert.doesNotMatch(main(), /Matthew Filemon/); // his CS2 Women list, not Dota

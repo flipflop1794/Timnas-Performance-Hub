@@ -69,6 +69,7 @@ import { loadReadiness, READINESS_SLOT } from '../readiness/contract.js';
 import { mockProvider, MOCK_TITLES } from '../readiness/mockProvider.js';
 import { donnyProvider, httpSource, DONNY_REPO } from '../readiness/donnyProvider.js';
 import { mountDonny, staffActors, actorFor } from '../readiness/donny/mount.tsx';
+import { mountWearPanel } from '../readiness/donny/wearables.tsx';
 import { localSource } from '../readiness/donny/source.ts';
 import { SKOR_FORMULA_VERSION as DONNY_FORMULA } from '../../vendor/donny-monitoring/src/modules/skor.ts';
 import { readinessView } from '../readiness/view.js';
@@ -156,7 +157,9 @@ let CP = null;
 let CO = null;
 let SU = null;
 let WR = null;
-const wrUi = () => (WR ||= wearableUi({ S, esc, tag, setMsg, render, PLATFORM, today: () => localDay() }));
+// V1.62 Coach Donny's athlete panel (his screen, src/readiness/donny/wearables.tsx): made once, moved into the page.
+let WP = null;
+const wrUi = () => (WR ||= wearableUi({ S, esc, tag, setMsg, render, PLATFORM, today: () => localDay(), panelMount: () => (WP ||= mountWearPanel()) }));
 const supUi = () => (SU ||= supportUi({ S, esc, tag, banner, setMsg, val, render, PLATFORM, HUB_USER, FEAT, wearPanel: () => wrUi().donnyPanel(), checkins: () => S.checkins, today: () => localDay(), meName: () => meName(), titles: () => WEC_TITLES.map((t) => t.id) }));
 const coUi = () => (CO ||= coachAiUi({ S, esc, tag, banner, setMsg, val, render, sid, PLATFORM, HUB_USER, CAN_APPROVE, today: () => today(), EVENT,
   titles: () => PQ_ORDER, titleVisible: (t) => titleVisible(t), cardFor: (t, n) => prepCardFor(t, n), meName: () => meName(), prepImage: (f) => capUiReal().prepImage(f),
@@ -2722,6 +2725,7 @@ function render() {
   LAST_VIEW = route;
   if (document.getElementById('drClock')) drUi().startTicker();
   attachDonny();
+  if (WR) WR.attach();
   if (CAP) CAP.attachLocalScanner();
 }
 // Views that show engine findings or data notes, which stay in English.

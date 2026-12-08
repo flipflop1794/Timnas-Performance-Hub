@@ -26,6 +26,21 @@ const t0 = localDay();
 // the server's answer, shaped like supabase/functions/_shared/whoop_handler.js read()
 const days = (athlete, recs) => recs.map((rec, i) => ({ title: 'MLBB Women', athlete, day: shiftDay(t0, i - recs.length + 1),
   data: { recovery: rec, hrv: 40 + i * 2, rhr: 64 - (i % 3), sleepMin: 380 + i * 5, inBedMin: 450, sleepPerf: 80, strain: 9.5, mid: 900 + (i % 2) * 20, spo2: 95.5, calibrating: false } }));
+// V1.62 three weeks of Whoop records as Whoop sends them (+07:00), shaped as the server's "records" answer
+function whoopRecords(n = 21) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const d = shiftDay(t0, i - n + 1); const prev = shiftDay(d, -1); const sid = `s-${d}`;
+    out.push({ type: 'sleep', id: sid, cycle_id: 1000 + i, nap: false, score_state: 'SCORED', timezone_offset: '+07:00', start: `${prev}T16:${String(10 + (i % 40)).padStart(2, '0')}:00.000Z`, end: `${prev}T23:30:00.000Z`,
+      score: { sleep_performance_percentage: 80, respiratory_rate: 15, stage_summary: { total_in_bed_time_milli: 27000000, total_awake_time_milli: 1800000, total_light_sleep_time_milli: 12600000 + (i % 6) * 600000, total_slow_wave_sleep_time_milli: 5400000, total_rem_sleep_time_milli: 7200000 } } });
+    out.push({ type: 'recovery', id: sid, sleep_id: sid, cycle_id: 1000 + i, created_at: `${prev}T23:35:00.000Z`, score_state: 'SCORED',
+      score: { recovery_score: 60 + (i % 5) * 5, hrv_rmssd_milli: 45 + (i % 4) * 3, resting_heart_rate: 62 + (i % 3), spo2_percentage: 96, user_calibrating: false } });
+    out.push({ type: 'cycle', id: 1000 + i, start: `${prev}T16:00:00.000Z`, timezone_offset: '+07:00', score_state: 'SCORED', score: { strain: 8 + (i % 3), kilojoule: 8000 } });
+  }
+  out.push({ type: 'workout', id: 'w-1', sport_name: 'esports', score_state: 'SCORED', timezone_offset: '+07:00', start: `${shiftDay(t0, -1)}T07:00:00.000Z`, end: `${shiftDay(t0, -1)}T09:00:00.000Z`,
+    score: { average_heart_rate: 84, max_heart_rate: 118, strain: 5.2, kilojoule: 900 } });
+  return out;
+}
 function world({ configured = true } = {}) {
   const B = backend(); Object.values(people).forEach((p) => B.addUser(p));
   ['Vivi', 'Viorelle', 'Fumy'].forEach((ign, i) => B.tables.roster_players.push({ title: 'MLBB Women', ign, sort_order: i }));
@@ -35,6 +50,7 @@ function world({ configured = true } = {}) {
     if (body.action === 'config') { state.configured = true; return { data: { ok: true } }; }
     if (body.action === 'invite') return { data: { url: 'https://proj.supabase.co/functions/v1/whoop?go=abc123', expiresInDays: 7 } };
     if (body.action === 'sync') return { data: { synced: 1, failed: 0, reconnect: 0 } };
+    if (body.action === 'records') return uid === 'u-donny' ? { data: { title: body.title, athlete: body.athlete, history_done: true, records: whoopRecords() } } : { status: 403, error: 'Not allowed' };
     if (body.action !== 'read') return { status: 400, error: 'Unknown action' };
     const links = [{ title: 'MLBB Women', athlete: 'Vivy Indrawaty', last_sync: new Date().toISOString(), needs_reconnect: false }];
     const all = days('Vivy Indrawaty', [70, 60, 72, 66, 75, 80, 85]);
@@ -92,4 +108,34 @@ test('MLBB Women coach: recovery and sleep in My team, nothing else; no server f
   const n = await open(B2, 'donny', 'support');
   await n.wait(() => /To check/.test(n.text())); await sleep(300);
   assert.doesNotMatch(n.text(), /Whoop/, 'nothing until the function is live');
+});
+
+test('V1.62 Coach Donny: "Athlete panel" opens his own panel (IKB, IBMS, list of terms) from the Whoop records; coaches never get it', async () => {
+  const { B, state } = world();
+  const x = await open(B, 'donny', 'support');
+  await x.wait(() => x.d.querySelector('[data-wr-open]'));
+  x.d.querySelector('[data-wr-open]').click();
+  const btn = '[data-wr-panel="MLBB Women|Vivy Indrawaty"]';
+  await x.wait(() => x.d.querySelector(btn));
+  x.d.querySelector(btn).click();
+  const shadow = () => x.d.querySelector('#wrPanelMount .wr-panel-host')?.shadowRoot;
+  await x.wait(() => /Kesiapan Bermain/.test(shadow()?.textContent || ''));
+  assert.deepEqual(state.calls.find((c) => c.action === 'records'), { action: 'records', title: 'MLBB Women', athlete: 'Vivy Indrawaty', uid: 'u-donny' });
+  assert.match(x.text(), /Athlete panel · Vivy Indrawaty/);
+  const t = shadow().textContent;
+  assert.match(t, /Indeks Kesiapan Bermain \(IKB\)/); assert.match(t, /Indeks Beban Mental Sesi \(IBMS\)/);
+  assert.match(t, /Belum ada log sesi/, 'no session log in the hub yet: his own message');
+  assert.match(t, /Kamus istilah WHOOP \+ Garmin \(v0\.2\.0\)/); assert.match(t, /Durasi Tidur Total/);
+  assert.match(t, /esports/i, 'the Whoop workout is listed as an activity');
+  // the hub redraws (row folded): his panel is the same node, still in place; Close removes it
+  const node = x.d.querySelector('.wr-panel-host');
+  x.d.querySelector('[data-wr-open]').click(); await sleep(150);
+  assert.equal(x.d.querySelector('#wrPanelMount .wr-panel-host'), node, 'same panel after a redraw');
+  x.d.querySelector('[data-wr-panel=""]').click();
+  await x.wait(() => !x.d.getElementById('wrPanelMount'));
+  assert.equal(x.d.getElementById('wrPanelMount'), null);
+  // a title's coach never gets the button (and the server refuses records to them anyway)
+  const c = await open(B, 'ilyas', 't-mlbbw-reports');
+  await c.wait(() => /Morning readiness · Whoop/.test(c.text()));
+  assert.equal(c.d.querySelector('[data-wr-panel]'), null);
 });
