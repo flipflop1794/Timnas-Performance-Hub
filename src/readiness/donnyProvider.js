@@ -26,6 +26,9 @@ const NEED = { red: 0, amber: 1, none: 2, green: 3 };
 const ALL = 'All titles';
 
 const titleOf = (row) => NOMOR_TO_TITLE[row.kelompok] || null;
+// V1.62: his sample groups (named "… (sampel)"; on 8 Dec "GTA IV (sampel)", with himself in it) are his own tests, not
+// national-team athletes, so the hub's board, trend and alerts leave them out. His own system still shows them.
+const isSample = (row) => /\(sampel\)/i.test(String(row.kelompok || ''));
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const dayAdd = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
@@ -46,7 +49,7 @@ export function mapRow(row) {
 // source: { papanTim(date) → BarisPapanTim[] with kelompok, trenTim({ dari, sampai }) → (DailyScore & { kelompok })[],
 //           konfigurasiSkor() → ScoreConfig & { formulaVersion? } }
 export function donnyProvider(source, { label = "Coach Donny's Athlete Readiness System", preview = false } = {}) {
-  const pick = (title) => (r) => title === ALL || titleOf(r) === title;
+  const pick = (title) => (r) => !isSample(r) && (title === ALL || titleOf(r) === title);
   async function getTeamDay({ title, date }) {
     const [rows, cfg] = await Promise.all([source.papanTim(date), source.konfigurasiSkor()]);
     const athletes = (rows || []).filter(pick(title)).map(mapRow)

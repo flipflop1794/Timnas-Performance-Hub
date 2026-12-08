@@ -37,6 +37,15 @@ test("his board → the hub's contract: statuses, components, his thresholds, mo
   assert.equal(mapRow({ athleteId: 'x', status: '???' }).status, 'none');
 });
 
+test('V1.62: his sample groups ("… (sampel)") stay in his own system: not on the hub board, trend or alerts', async () => {
+  const sample = { athleteId: 's1', nama: 'Atlet Sampel', kelompok: 'GTA IV (sampel)', sudahCheckIn: true, status: 'merah', statusReason: 'x', readiness: 20, wellnessScore: 30, komponen: {} };
+  const p = donnyProvider({ ...source, papanTim: async () => [...rows, sample], trenTim: async () => [...scores, { athleteId: 's1', kelompok: 'GTA IV (sampel)', tanggal: '2026-11-08', readiness: 20 }] });
+  const day = await p.getTeamDay({ title: 'All titles', date: '2026-11-08' });
+  assert.deepEqual(day.athletes.map((a) => a.id), ['a2', 'a4', 'a3', 'a1']);
+  assert.deepEqual(await p.getTrend({ title: 'All titles', date: '2026-11-08', days: 1 }), [{ date: '2026-11-08', avg: 46.1, n: 2 }]);
+  assert.deepEqual((await p.getAlerts({ title: 'All titles', date: '2026-11-08' })).map((a) => a.name), ['Atlet Dua', 'Atlet Empat']);
+});
+
 test('trend and alerts from his scores; the hub view renders his data without the dummy label', async () => {
   const p = donnyProvider(source);
   const tr = await p.getTrend({ title: 'All titles', date: '2026-11-08', days: 3 });

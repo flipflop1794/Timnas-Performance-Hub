@@ -27,6 +27,9 @@ Deno.serve(async (req: Request) => {
   const out = await handle(
     { method: req.method, query: Object.fromEntries(u.searchParams), headers: Object.fromEntries(req.headers), json: () => req.json() },
     { env, db, fetch, now: () => new Date(), redirectUri: Deno.env.get('WHOOP_REDIRECT_URI') || `${URL_}/functions/v1/whoop`,
+      // V1.62: the year of history after an athlete connects runs after the page is sent.
+      // deno-lint-ignore no-explicit-any
+      background: (p: Promise<unknown>) => { (globalThis as any).EdgeRuntime?.waitUntil?.(p); },
       userClient: (auth: string) => createClient(URL_, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false, autoRefreshToken: false } }) },
   ).catch((e: Error) => ({ status: 500, body: { error: `Server error: ${e.message}` } }));
   // deno-lint-ignore no-explicit-any

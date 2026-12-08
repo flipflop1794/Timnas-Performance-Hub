@@ -3,13 +3,15 @@
 // strain, HRV and Donny's readiness index (IKB), a link to send each athlete, pull now, disconnect, and the one-time
 // setup of the Whoop app. A title's coaches: one line per connected athlete (recovery % and sleep) in My team.
 // Numbers come from the "whoop" server function only (src/web/main.ts → PLATFORM.whoop); logic in src/core/wearable.js.
+// V1.62 "Panel atlet": Coach Donny's own athlete panel (his code, src/readiness/donny/wearables.tsx) for one connected
+// athlete, from that athlete's Whoop records (up to a year). The hub passes the mount in as ctx.panelMount.
 import { wearSummary, recoveryBand, hours, inviteText } from '../core/wearable.js';
 import { playersOf, coachesOf, fullName } from '../core/people.js';
 
 export function wearableUi(ctx) {
   const { S, esc, tag, setMsg, render, PLATFORM, today } = ctx;
-  S.wear ||= { cache: {}, title: 'MLBB Women', open: '', arm: '' };
-  const W = S.wear;
+  S.wear ||= { cache: {}, recs: {}, title: 'MLBB Women', open: '', arm: '', panel: '' };
+  const W = S.wear; W.recs ||= {};
   const T = (en, id) => (S.lang === 'id' ? id : en);
   const MON = { en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], id: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'] };
   const dm = (d) => `${Number(d.slice(8, 10))} ${MON[S.lang === 'id' ? 'id' : 'en'][Number(d.slice(5, 7)) - 1]}`;
@@ -25,7 +27,16 @@ export function wearableUi(ctx) {
       .finally(() => { c.busy = false; c.at = Date.now(); render(); });
     return c;
   }
-  const refresh = () => { for (const c of Object.values(W.cache)) c.at = 0; };
+  const refresh = () => { for (const c of [...Object.values(W.cache), ...Object.values(W.recs)]) c.at = 0; };
+  // V1.62 one athlete's Whoop records for the panel, kept 5 minutes
+  function loadRecords(k) {
+    const c = (W.recs[k] ||= { res: null, at: 0, err: '', busy: false });
+    if (!PLATFORM?.whoop || c.busy || Date.now() - c.at < 300000) return c;
+    c.busy = true; const [title, athlete] = k.split('|');
+    PLATFORM.whoop.call({ action: 'records', title, athlete }).then((res) => { c.res = res; c.err = ''; }, (e) => { c.err = e.message; })
+      .finally(() => { c.busy = false; c.at = Date.now(); render(); });
+    return c;
+  }
 
   const ring = (v) => { const b = recoveryBand(v); return `<span class="wr-ring ${b}" style="--p:${v ?? 0}" aria-label="${esc(T(`Recovery ${v ?? '—'}%`, `Recovery ${v ?? '—'}%`))}"><b>${v ?? '—'}</b></span>`; };
   const IKB_LABEL = { normal: ['normal', 'normal'], watch: ['watch', 'perhatian'], low: ['low', 'rendah'] };
@@ -53,9 +64,16 @@ export function wearableUi(ctx) {
         <span class="wr-tags">${a.link?.needs_reconnect ? tag('c-Blocked', T('Log in again', 'Perlu login ulang')) : ikbTag(a.ikb)}</span></button>
         ${open ? `<div class="wr-more">${dots(a)}<p class="note" data-no-tr>${esc(T('Recovery, last 14 days', 'Recovery 14 hari terakhir'))}${a.avg7 != null ? ` · ${esc(T(`7-day average ${a.avg7}%`, `rata-rata 7 hari ${a.avg7}%`))}` : ''}</p>
           ${d ? `<p class="note" data-no-tr>${esc([d.rhr != null && `RHR ${d.rhr}`, d.spo2 != null && `SpO2 ${d.spo2}%`, d.sleepPerf != null && `${T('Sleep performance', 'Performa tidur')} ${d.sleepPerf}%`, d.resp != null && `${T('Breathing', 'Napas')} ${d.resp}/min`].filter(Boolean).join(' · '))}${d.calibrating ? ` · ${esc(T('Whoop still calibrating', 'Whoop masih kalibrasi'))}` : ''}</p>` : ''}
-          <div class="toolbar">${a.link?.needs_reconnect ? `<button type="button" class="btn small" data-wr-copy="${esc(k)}">${esc(T('Copy a new link', 'Salin link baru'))}</button>` : ''}
+          <div class="toolbar"><button type="button" class="btn small primary" data-wr-panel="${esc(k)}" aria-pressed="${W.panel === k}">${esc(T('Athlete panel', 'Panel atlet'))}</button>
+          ${a.link?.needs_reconnect ? `<button type="button" class="btn small" data-wr-copy="${esc(k)}">${esc(T('Copy a new link', 'Salin link baru'))}</button>` : ''}
           <button type="button" class="btn small" data-wr-off="${esc(k)}">${esc(W.arm === k ? T('Sure? Tap again', 'Yakin? Ketuk lagi') : T('Disconnect', 'Putuskan'))}</button></div></div>` : ''}</li>`;
     };
+    // V1.62 Coach Donny's athlete panel for the athlete picked with "Panel atlet" (his screen, mounted after the redraw)
+    const pa = W.panel && mine.find((a) => a.link && `${a.title}|${a.athlete}` === W.panel);
+    const panelBox = pa ? `<div class="wr-panel-box" id="wrPanel"><div class="wr-panel-head"><div class="h3" data-no-tr>${esc(T(`Athlete panel · ${pa.athlete}`, `Panel atlet · ${pa.athlete}`))}</div>
+      <button type="button" class="btn small" data-wr-panel="">${esc(T('Close', 'Tutup'))}</button></div>
+      <p class="note">${esc(T("Coach Donny's own panel and formulas, from this athlete's Whoop data (up to a year): readiness to play (IKB), sleep, heart rate, activities, and his list of terms at the bottom. His session load index (IBMS) needs a session log (start and end time, sRPE, mental fatigue), which the hub does not collect yet.", 'Panel dan rumus Coach Donny sendiri, dari data Whoop atlet ini (sampai setahun): kesiapan bermain (IKB), tidur, detak jantung, aktivitas, dan kamus istilahnya di bagian bawah. Indeks beban sesinya (IBMS) butuh log sesi (jam mulai dan selesai, sRPE, kelelahan mental), yang belum dicatat di hub.'))}</p>
+      <div id="wrPanelMount" class="wr-panel-mount"></div></div>` : '';
     const setup = !R.configured ? `<div class="wr-setup"><div class="h3">${esc(T('One-time setup: the Whoop app', 'Sekali saja: aplikasi Whoop'))}</div>
       <p class="note">${esc(T('From developer-dashboard.whoop.com (the app Coach Donny already made): copy its Client ID and Client Secret here, and add this Redirect URL to that app.', 'Dari developer-dashboard.whoop.com (aplikasi yang sudah dibuat Coach Donny): salin Client ID dan Client Secret ke sini, dan tambahkan Redirect URL ini ke aplikasi itu.'))}</p>
       <p class="wr-url" data-no-tr><code>${esc(R.redirectUri || '')}</code> <button type="button" class="linkbtn" data-wr-copyurl="1">${esc(T('Copy', 'Salin'))}</button></p>
@@ -66,6 +84,7 @@ export function wearableUi(ctx) {
       ${titles.length > 1 ? `<nav class="subnav" aria-label="Team">${titles.map((x) => `<button type="button" data-wr-title="${esc(x)}" aria-pressed="${x === t}">${esc(x)}</button>`).join('')}</nav>` : ''}
       ${setup}
       ${linked.size ? `<ul class="plain wr-list">${mine.filter((a) => a.link).map(row).join('')}</ul>` : `<p class="note" data-no-tr>${esc(T(`No ${t} athlete connected yet: send each one their link below.`, `Belum ada atlet ${t} yang terhubung: kirim link masing-masing di bawah.`))}</p>`}
+      ${panelBox}
       ${R.configured && waiting.length ? `<details class="sw-more" ${linked.size ? '' : 'open'}><summary data-no-tr>${esc(T(`Not connected yet (${waiting.length})`, `Belum terhubung (${waiting.length})`))}</summary>
         <p class="note">${esc(T('Copy the link and send it to the athlete on WhatsApp: they open it on their phone and sign in to Whoop once. Each link works once, for 7 days.', 'Salin link lalu kirim ke atlet lewat WhatsApp: atlet membukanya di HP dan login Whoop sekali. Satu link untuk satu kali, berlaku 7 hari.'))}</p>
         <ul class="plain wr-wait">${waiting.map((n) => `<li><span data-no-tr>${esc(n)}</span><button type="button" class="btn small" data-wr-copy="${esc(`${t}|${n}`)}">${esc(T('Copy Whoop link', 'Salin link Whoop'))}</button></li>`).join('')}</ul></details>` : ''}
@@ -90,8 +109,19 @@ export function wearableUi(ctx) {
   }
   async function onClick(t) {
     const ds = t.dataset;
-    if ('wrTitle' in ds) { W.title = ds.wrTitle; W.open = ''; render(); return true; }
+    if ('wrTitle' in ds) { W.title = ds.wrTitle; W.open = ''; W.panel = ''; render(); return true; }
     if ('wrOpen' in ds) { W.open = W.open === ds.wrOpen ? '' : ds.wrOpen; W.arm = ''; render(); return true; }
+    if ('wrPanel' in ds) {
+      W.panel = ds.wrPanel && ds.wrPanel !== W.panel ? ds.wrPanel : ''; render();
+      const box = W.panel && document.getElementById('wrPanel');
+      if (box) {
+        // On wide screens the top bar stays on screen: stop the panel's heading (and its Close button) just below it.
+        const bar = document.querySelector('header.top');
+        box.style.scrollMarginTop = `${(bar && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().height : 0) + 12}px`;
+        box.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+      }
+      return true;
+    }
     if ('wrCopyurl' in ds) { await copy(W.cache.all?.res?.redirectUri || '', 'wrSetMsg', T('Copied.', 'Tersalin.')); return true; }
     if ('wrSave' in ds) {
       const id = document.getElementById('wrCid')?.value || ''; const sec = document.getElementById('wrSec')?.value || '';
@@ -111,10 +141,17 @@ export function wearableUi(ctx) {
     if ('wrOff' in ds) {
       if (W.arm !== ds.wrOff) { W.arm = ds.wrOff; render(); return true; }
       const [title, athlete] = ds.wrOff.split('|'); W.arm = '';
-      try { await PLATFORM.whoop.call({ action: 'disconnect', title, athlete }); W.open = ''; refresh(); render(); setMsg('wrMsg', T(`${athlete} disconnected; their Whoop numbers are deleted from the hub.`, `${athlete} diputus; data Whoop-nya dihapus dari hub.`), 'ok'); } catch (e) { setMsg('wrMsg', e.message, 'err'); }
+      try { await PLATFORM.whoop.call({ action: 'disconnect', title, athlete }); W.open = ''; if (W.panel === ds.wrOff) W.panel = ''; delete W.recs[ds.wrOff]; refresh(); render(); setMsg('wrMsg', T(`${athlete} disconnected; their Whoop numbers are deleted from the hub.`, `${athlete} diputus; data Whoop-nya dihapus dari hub.`), 'ok'); } catch (e) { setMsg('wrMsg', e.message, 'err'); }
       return true;
     }
     return false;
   }
-  return { donnyPanel, coachPanel, onClick };
+  // After each hub redraw: put Coach Donny's panel (still running, so it keeps the day picked in it) into its slot.
+  function attach() {
+    const slot = document.getElementById('wrPanelMount'); if (!slot || !W.panel || !ctx.panelMount) return;
+    const m = ctx.panelMount(); const c = loadRecords(W.panel);
+    m.show({ key: W.panel, athlete: W.panel.split('|').slice(1).join('|'), loading: c.busy, error: c.err, records: c.res?.records || null, historyDone: c.res ? !!c.res.history_done : true });
+    if (m.node.parentNode !== slot) slot.appendChild(m.node);
+  }
+  return { donnyPanel, coachPanel, onClick, attach };
 }

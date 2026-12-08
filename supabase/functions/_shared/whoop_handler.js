@@ -3,11 +3,13 @@
 // Ported from Coach Donny's whoop-esport server (OAuth 2.0, Whoop API v2), with the hub's own rules:
 //
 //   GET  ?go=<invite>          the athlete's link: sends them to Whoop's own login page
-//   GET  ?code=…&state=…       Whoop sends them back: tokens saved (encrypted), last 30 days pulled
+//   GET  ?code=…&state=…       Whoop sends them back: tokens saved (encrypted), last 30 days pulled, then (V1.62) a
+//                              year of history in the background
 //   POST {action:'read'}       Coach Donny, Head Coach, admins: every number; a title's coaches: recovery and sleep only
+//   POST {action:'records'}    V1.62 readers: one athlete's Whoop records (up to 400 days) for Coach Donny's panel
 //   POST {action:'invite'}     readers: a link for one athlete (7 days, once)
 //   POST {action:'sync'}       readers: pull now
-//   POST {action:'disconnect'} readers: revoke at Whoop, delete the tokens and that athlete's numbers
+//   POST {action:'disconnect'} readers: revoke at Whoop, delete the tokens and that athlete's numbers and records
 //   POST {action:'config'}     readers: the Whoop app's Client ID and Secret (from developer-dashboard.whoop.com)
 //   POST {action:'sync_all'}   the database's 3-hourly job (x-cron-secret)
 //
@@ -15,8 +17,14 @@
 import { dailyFromWhoop } from './whoop_map.js';
 
 export const WHOOP = { auth: 'https://api.prod.whoop.com/oauth/oauth2/auth', token: 'https://api.prod.whoop.com/oauth/oauth2/token', api: 'https://api.prod.whoop.com/developer' };
-export const SCOPES = ['offline', 'read:recovery', 'read:cycles', 'read:sleep', 'read:profile'];
-const COLLECTIONS = [['sleeps', '/v2/activity/sleep'], ['recoveries', '/v2/recovery'], ['cycles', '/v2/cycle']];
+// V1.62: workouts too (Coach Donny's panel lists them as activities; his session index reads their heart rate).
+export const SCOPES = ['offline', 'read:recovery', 'read:cycles', 'read:sleep', 'read:workout', 'read:profile'];
+// [record kind as in his server, key in the raw pull, Whoop API v2 path]
+const COLLECTIONS = [['sleep', 'sleeps', '/v2/activity/sleep'], ['recovery', 'recoveries', '/v2/recovery'], ['cycle', 'cycles', '/v2/cycle'], ['workout', 'workouts', '/v2/activity/workout']];
+// V1.62: the first full pull after an athlete connects goes back a year, as in Coach Donny's own server.
+export const HISTORY_DAYS = 365;
+const PAGES = { recent: 20, history: 40 };   // 25 records a page: 40 pages cover a year of sleeps with naps
+const CHUNK = 250;                            // rows per database write
 const json = (status, body) => ({ status, body });
 const fail = (status, error) => json(status, { error });
 const txt = (v, n) => String(v ?? '').trim().slice(0, n);
@@ -80,6 +88,7 @@ export async function handle(req, deps) {
   if (!uid) return fail(401, 'Sign in first.');
   const reader = !!(await uc.rpc('can_support_read')).data;
   if (action === 'read') return read(body, uc, reader, deps, cfg);
+  if (action === 'records') return reader ? records(body, deps) : fail(403, 'Only Coach Donny, the Head Coach and admins see the athlete panel.');
   if (!reader) return fail(403, 'Only Coach Donny, the Head Coach and admins manage Whoop links.');
   if (action === 'config') {
     const id = txt(body.clientId, 200); const sec = txt(body.clientSecret, 300);
@@ -106,6 +115,7 @@ export async function handle(req, deps) {
     if (link) { try { const t = await open(link.tokens_enc, secret); await deps.fetch(`${WHOOP.api}/v2/user/access`, { method: 'DELETE', headers: { Authorization: `Bearer ${t.access}` } }); } catch { /* revoke is best effort */ } }
     await db.from('wearable_links').delete().eq('title', title).eq('athlete', athlete).eq('vendor', VENDOR);
     await db.from('wearable_days').delete().eq('title', title).eq('athlete', athlete).eq('vendor', VENDOR);
+    await db.from('wearable_records').delete().eq('title', title).eq('athlete', athlete).eq('vendor', VENDOR);
     return json(200, { ok: true });
   }
   return fail(400, 'Unknown action');
@@ -113,6 +123,22 @@ export async function handle(req, deps) {
 
 async function one(q) { const { data } = await q.maybeSingle(); return data || null; }
 async function all(q) { const { data } = await q; return data || []; }
+// The database answers at most 1000 rows per request: read in pages, in a fixed order.
+async function pages(make, orderBy) {
+  const out = [];
+  for (let i = 0; i < 50; i++) {
+    const { data, error } = await make().order(orderBy).range(i * 1000, i * 1000 + 999);
+    if (error) throw new Error(error.message);
+    out.push(...(data || [])); if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+async function upsertAll(db, table, rows, onConflict) {
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const { error } = await db.from(table).upsert(rows.slice(i, i + CHUNK), { onConflict });
+    if (error) throw new Error(`${table}: ${error.message}`);
+  }
+}
 async function config(db, secret, env) {
   const row = await one(db.from('wearable_config').select('client_id, client_secret_enc').eq('id', 1));
   let clientSecret = env.WHOOP_CLIENT_SECRET || '';
@@ -144,10 +170,14 @@ async function callback(code, state, deps, cfg, secret) {
   let who = '';
   try { const r = await deps.fetch(`${WHOOP.api}/v2/user/profile/basic`, { headers: { Authorization: `Bearer ${tok.access}` } }); if (r.ok) who = String((await r.json()).user_id ?? ''); } catch { /* optional */ }
   const link = { title: inv.title, athlete: inv.athlete, vendor: VENDOR, vendor_user: who || null, tokens_enc: await seal(tok, secret), access_expires_at: new Date(tok.exp).toISOString(),
-    needs_reconnect: false, connected_at: deps.now().toISOString(), last_error: null };
+    needs_reconnect: false, connected_at: deps.now().toISOString(), last_error: null, history_done: false };
   await db.from('wearable_links').upsert(link, { onConflict: 'title,athlete,vendor' });
   await db.from('wearable_invites').update({ used_at: deps.now().toISOString() }).eq('nonce', inv.nonce);
-  await syncMany([link], deps, cfg, secret, 30);
+  // The last 30 days now, so the athlete's line fills at once; then a year of history after the page is sent
+  // (EdgeRuntime.waitUntil). If that is cut short, the 3-hourly job finishes it (history_done stays false).
+  await syncMany([link], deps, cfg, secret, 30, 0);
+  const history = syncMany([link], deps, cfg, secret, 30, 1).catch(() => null);
+  if (deps.background) deps.background(history); else await history;
   return html(200, 'Whoop tersambung', `Terima kasih, ${inv.athlete}. Data recovery, tidur dan strain Anda masuk ke hub tim secara otomatis. Halaman ini boleh ditutup.`, true);
 }
 
@@ -159,11 +189,15 @@ async function token(deps, params) {
   return { access: j.access_token, refresh: j.refresh_token, exp: deps.now().getTime() + Math.max(0, Number(j.expires_in || 0) - 120) * 1000 };
 }
 
-// ---- pull the last few days for each link; one failure never stops the others
-async function syncMany(links, deps, cfg, secret, days) {
+// ---- pull the last few days for each link; one failure never stops the others.
+// V1.62 history: a link whose year of history is not in yet (history_done false) gets a 365-day pull instead, at most
+// `history` links per run, so one run stays well inside Whoop's 100 requests a minute.
+async function syncMany(links, deps, cfg, secret, days, history = 1) {
   const out = { synced: 0, failed: 0, reconnect: 0 };
+  let budget = history;
   for (const l of links) {
-    try { await syncOne(l, deps, cfg, secret, l.last_sync ? days : 30); out.synced++; } catch (e) {
+    const full = !l.history_done && budget > 0; if (full) budget--;
+    try { await syncOne(l, deps, cfg, secret, full ? HISTORY_DAYS : l.last_sync ? days : 30, full); out.synced++; } catch (e) {
       const again = e.status === 400 || e.status === 401;
       await deps.db.from('wearable_links').update({ last_error: txt(e.message, 200), ...(again ? { needs_reconnect: true } : {}) }).eq('title', l.title).eq('athlete', l.athlete).eq('vendor', VENDOR);
       if (again) out.reconnect++; else out.failed++;
@@ -171,7 +205,22 @@ async function syncMany(links, deps, cfg, secret, days) {
   }
   return out;
 }
-async function syncOne(l, deps, cfg, secret, days) {
+// One page from Whoop; on "too many requests" wait as Whoop asks (at most 20 s) and try again, up to 3 times.
+async function getPage(deps, url, access) {
+  for (let i = 0; ; i++) {
+    const r = await deps.fetch(url, { headers: { Authorization: `Bearer ${access}`, Accept: 'application/json' } });
+    if (r.status !== 429 || i >= 3) return r;
+    const wait = Math.min(Number(r.headers?.get?.('x-ratelimit-reset')) || 5, 20);
+    await (deps.sleep || ((ms) => new Promise((ok) => setTimeout(ok, ms))))(wait * 1000);
+  }
+}
+// The raw Whoop record → one row of wearable_records, keyed as in Coach Donny's server (a recovery by its sleep).
+const recordRow = (l, kind, r, at) => {
+  const id = kind === 'recovery' ? r.sleep_id : r.id; const when = r.start || r.created_at || r.updated_at;
+  if (id == null || !when || !Number.isFinite(Date.parse(when))) return null;
+  return { title: l.title, athlete: l.athlete, vendor: VENDOR, kind, rec_id: txt(id, 80), at: new Date(Date.parse(when)).toISOString(), data: r, updated_at: at };
+};
+async function syncOne(l, deps, cfg, secret, days, full = false) {
   const { db } = deps;
   let tok; try { tok = await open(l.tokens_enc, secret); } catch { throw Object.assign(new Error('saved login unreadable'), { status: 401 }); }
   if (deps.now().getTime() >= tok.exp) {
@@ -181,18 +230,24 @@ async function syncOne(l, deps, cfg, secret, days) {
   // one extra day so the sleep that ended this morning has its evening start
   const start = new Date(deps.now().getTime() - (days + 1) * 86400000).toISOString();
   const raw = {};
-  for (const [k, path] of COLLECTIONS) {
+  for (const [kind, k, path] of COLLECTIONS) {
     raw[k] = []; let next = '';
-    for (let p = 0; p < 20; p++) {
+    for (let p = 0; p < (full ? PAGES.history : PAGES.recent); p++) {
       const q = new URLSearchParams({ limit: '25', start }); if (next) q.set('nextToken', next);
-      const r = await deps.fetch(`${WHOOP.api}${path}?${q}`, { headers: { Authorization: `Bearer ${tok.access}`, Accept: 'application/json' } });
+      const r = await getPage(deps, `${WHOOP.api}${path}?${q}`, tok.access);
+      // A login made before V1.62 has no workout permission: keep pulling everything else.
+      if (kind === 'workout' && (r.status === 401 || r.status === 403)) break;
       if (!r.ok) throw Object.assign(new Error(`${path} ${r.status}`), { status: r.status });
       const j = await r.json(); raw[k].push(...(j.records || [])); next = j.next_token || ''; if (!next) break;
     }
   }
-  const rows = dailyFromWhoop(raw).map((d) => ({ title: l.title, athlete: l.athlete, vendor: VENDOR, day: d.day, data: d, updated_at: deps.now().toISOString() }));
-  if (rows.length) await db.from('wearable_days').upsert(rows, { onConflict: 'title,athlete,vendor,day' });
-  await db.from('wearable_links').update({ last_sync: deps.now().toISOString(), last_error: null, needs_reconnect: false }).eq('title', l.title).eq('athlete', l.athlete).eq('vendor', VENDOR);
+  const at = deps.now().toISOString();
+  const rows = dailyFromWhoop(raw).map((d) => ({ title: l.title, athlete: l.athlete, vendor: VENDOR, day: d.day, data: d, updated_at: at }));
+  await upsertAll(db, 'wearable_days', rows, 'title,athlete,vendor,day');
+  // V1.62: the records themselves, for Coach Donny's athlete panel (his harmonizer reads Whoop's own fields).
+  const recs = COLLECTIONS.flatMap(([kind, k]) => raw[k].map((r) => recordRow(l, kind, r, at))).filter(Boolean);
+  await upsertAll(db, 'wearable_records', recs, 'title,athlete,vendor,kind,rec_id');
+  await db.from('wearable_links').update({ last_sync: at, last_error: null, needs_reconnect: false, ...(full ? { history_done: true } : {}) }).eq('title', l.title).eq('athlete', l.athlete).eq('vendor', VENDOR);
 }
 
 // ---- what the hub shows. Readers: everything. A title's coaches: recovery % and sleep hours of their titles.
@@ -200,8 +255,8 @@ async function read(body, uc, reader, deps, cfg) {
   const { db } = deps;
   const days = Math.min(90, Math.max(7, Number(body.days) || 42));
   const from = new Date(deps.now().getTime() - days * 86400000).toISOString().slice(0, 10);
-  let links = await all(db.from('wearable_links').select('title, athlete, vendor, needs_reconnect, connected_at, last_sync, last_error').eq('vendor', VENDOR));
-  let rows = await all(db.from('wearable_days').select('title, athlete, day, data').eq('vendor', VENDOR).gte('day', from));
+  let links = await all(db.from('wearable_links').select('title, athlete, vendor, needs_reconnect, connected_at, last_sync, last_error, history_done').eq('vendor', VENDOR));
+  let rows = await pages(() => db.from('wearable_days').select('title, athlete, day, data').eq('vendor', VENDOR).gte('day', from), 'day');
   if (!reader) {
     const want = [...new Set((Array.isArray(body.titles) ? body.titles : []).map((t) => txt(t, 60)).filter(Boolean))].slice(0, 12);
     const ok = []; for (const t of want) if ((await uc.rpc('can_read_title', { t })).data) ok.push(t);
@@ -210,4 +265,19 @@ async function read(body, uc, reader, deps, cfg) {
     rows = rows.filter((r) => ok.includes(r.title)).map((r) => ({ title: r.title, athlete: r.athlete, day: r.day, data: { recovery: r.data?.recovery ?? null, sleepMin: r.data?.sleepMin ?? null } }));
   }
   return json(200, { configured: !!(cfg.clientId && cfg.clientSecret), manage: reader, redirectUri: reader ? deps.redirectUri : undefined, links, days: rows });
+}
+
+// ---- V1.62 Coach Donny's athlete panel: one athlete's Whoop records, shaped as his server returns them
+// ({ type, id, ...the Whoop record }), so his harmonizer and index code read them unchanged. Readers only.
+async function records(body, deps) {
+  const { db } = deps;
+  const title = txt(body.title, 60); const athlete = txt(body.athlete, 120);
+  if (!title || !athlete) return fail(400, 'Pick the athlete.');
+  const link = (await all(db.from('wearable_links').select('title, athlete, connected_at, last_sync, history_done, needs_reconnect').eq('vendor', VENDOR))).find((l) => l.title === title && l.athlete === athlete);
+  if (!link) return fail(404, 'This athlete has not connected Whoop.');
+  const days = Math.min(400, Math.max(7, Number(body.days) || 400));
+  const from = new Date(deps.now().getTime() - days * 86400000).toISOString();
+  const rows = await pages(() => db.from('wearable_records').select('kind, rec_id, data').eq('title', title).eq('athlete', athlete).eq('vendor', VENDOR).gte('at', from), 'at');
+  return json(200, { title, athlete, connected_at: link.connected_at, last_sync: link.last_sync, history_done: !!link.history_done,
+    records: rows.map((r) => ({ type: r.kind, id: r.rec_id, ...(r.data || {}) })) });
 }
