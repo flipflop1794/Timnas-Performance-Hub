@@ -12,6 +12,9 @@ import { afterMaterial, afterFromAi, canAfter, decideNote, sessionBrief, briefTe
 
 const COLL = { briefs: 'leadership_briefs', packs: 'prep_packs', wtags: 'weakness_tags' };
 
+// The newest rows, with the older ones folded: the page stays short in a busy fortnight.
+const firstRows = (items, k) => `<ul class="plain">${items.slice(0, k).join('')}</ul>${items.length > k ? `<details class="fold"><summary>Older reports (${items.length - k})</summary><ul class="plain">${items.slice(k).join('')}</ul></details>` : ''}`;
+
 export function coachAiUi(ctx) {
   const { S, esc, tag, banner, setMsg, val, render, sid, PLATFORM, HUB_USER, CAN_APPROVE, today, titles, titleVisible, cardFor, meName, prepImage, saveScrims, propose, onSaved } = ctx;
   for (const k of Object.keys(COLL)) S[k] ||= [];
@@ -95,9 +98,9 @@ export function coachAiUi(ctx) {
       ${counts.map((w) => `<tr><td><b>${esc(w.tag)}</b> ${w.flagged ? tag('c-Blocked', 'keeps coming back') : ''}${w.rising && w.prev ? ' <span class="note">▲ rising</span>' : ''}</td><td class="n">${w.n}</td><td class="n">${w.prev}</td>
         <td>${w.flagged && writes(title) ? (inCycle.has(label(w)) ? tag('c-Medium', 'in the coaching cycle') : `<button class="btn" type="button" data-co-weak-propose="${esc(`${title}|${w.tag}`)}">Make it a proposal</button>`) : ''}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="empty">No labelled reports in the last 28 days.</p>'}</div>
-    <div class="panel"><h2>Reports and their labels</h2>${recent.length ? `<ul class="plain">${recent.map((r) => { const t = tagsFor(r); const have = t?.tags || [];
+    <div class="panel"><h2>Reports and their labels</h2>${recent.length ? firstRows(recent.map((r) => { const t = tagsFor(r); const have = t?.tags || [];
       return `<li><span class="note">${esc(r.date)} · vs ${esc(r.partner)}${t ? ` · ${esc(t.source === 'ai' ? 'AI' : t.by)}` : ''}</span><br>${esc(r.failed || '—')}
-        <div class="chips">${tagsOf(title).map((x) => `<button type="button" class="chip${have.includes(x) ? ' planned' : ''}" aria-pressed="${have.includes(x)}" ${writes(title) ? '' : 'disabled'} data-co-wt="${esc(`${r.id}|${x}`)}">${esc(x)}</button>`).join('')}</div></li>`; }).join('')}</ul>` : '<p class="empty">No reports in the last 14 days.</p>'}</div>`;
+        <div class="chips">${tagsOf(title).map((x) => `<button type="button" class="chip${have.includes(x) ? ' planned' : ''}" aria-pressed="${have.includes(x)}" ${writes(title) ? '' : 'disabled'} data-co-wt="${esc(`${r.id}|${x}`)}">${esc(x)}</button>`).join('')}</div></li>`; }), 4) : '<p class="empty">No reports in the last 14 days.</p>'}</div>`;
   }
   // V1.52 after a report is saved: ONE call returns its weakness labels and three lines for the coach (what
   // repeated, one focus, one question). The lines sit on the saved report until the coach taps Use or Ignore.

@@ -3,14 +3,13 @@
 // basketball hubs open with (docs/HUB_V1_63.md), drawn from the records the staff already keep: nothing new to type,
 // team level only, no scores of people and no win chances. Text is written here in both languages.
 import { MONO } from './icons.js';
-import { countdown, upcomingEvents, onLine } from '../core/season.js';
+import { countdown, upcomingEvents, onLine, lastEvent, ANNOUNCED, FINISH } from '../core/season.js';
 import { MONTHS, niceDay, niceRange, shiftDay, weekdayOf } from '../core/dates.js';
 import { headCoachOf } from '../core/people.js';
 import { round } from '../core/stats.js';
+// The mark on every practice quality bar: a reference line, not a grade; the Head Coach decides whether it stays.
+import { PQ_TARGET } from '../core/milestones.js';
 
-// The mark on every practice quality bar: the target proposed on the product roadmap (milestone 13). A reference line,
-// not a grade; the Head Coach decides whether it stays.
-export const PQ_TARGET = 70;
 // A label on the season line is this wide, in % of the line at its narrowest (900px, see .sn-line in index.html).
 const LABEL_W = 13.2;
 
@@ -45,6 +44,16 @@ export function squadUi({ S, esc, tag }) {
   const when = (e) => (e.month ? `${MONTHS[S.lang === 'id' ? 'id' : 'en'][+e.start.slice(5, 7) - 1]} ${e.start.slice(0, 4)}` : e.end ? niceRange(e.start, e.end, S.lang) : T(`from ${day(e.start)}`, `mulai ${day(e.start)}`));
   const eventTitles = (e) => (e.titles.length >= 7 ? T('All titles', 'Semua title') : e.titles.join(', '));
 
+  // How the last event went, and what is announced without a date: the line under the season.
+  function past(asOf, titles) {
+    const l = lastEvent(asOf, titles); const soon = ANNOUNCED.filter((e) => !titles || e.titles.some((t) => titles.includes(t)));
+    // For the whole squad only the medals; a title's own staff see how their team finished.
+    const MEDAL = ['gold', 'silver', 'bronze']; const shown = l ? l.results.filter(([, f]) => titles || MEDAL.includes(f)) : [];
+    const fin = ([title, f]) => `<span class="tag${MEDAL.includes(f) ? ` medal ${f}` : ' v-none'}">${esc(title)}: ${esc(T(FINISH[f].en, FINISH[f].id))}</span>`;
+    if (!l && !soon.length) return '';
+    return `<div class="sn-last">${l ? `<div><span>${T('Last event', 'Event terakhir')}: <b>${esc(l.event.name)}</b>${!titles ? `, ${esc(T(l.event.overall.en, l.event.overall.id))}` : ''}</span>${shown.map(fin).join('')}</div>` : ''}
+      ${soon.length ? `<span class="note">${T('Announced, no dates yet', 'Sudah diumumkan, belum bertanggal')}: ${soon.map((e) => `${esc(e.name)} (${place(e)})`).join(', ')}</span>` : ''}</div>`;
+  }
   // The season: the next event with its countdown, and every event after it on one line, spaced by real time.
   function season(asOf, titles = null) {
     const list = upcomingEvents(asOf, titles); const c = countdown(asOf, titles);
@@ -60,7 +69,7 @@ export function squadUi({ S, esc, tag }) {
       : `<div><div class="sn-n">${T('Next event not dated yet', 'Event berikutnya belum bertanggal')}</div><span class="note">${esc(titles?.length === 1 ? T(`Nothing with confirmed days for ${titles[0]}. What is announced so far:`, `Belum ada tanggal pasti untuk ${titles[0]}. Yang sudah diumumkan:`) : T('What is announced so far:', 'Yang sudah diumumkan:'))}</span></div>`;
     return `<section class="season" data-no-tr aria-label="${T('Season', 'Musim')}"><div class="sn-top">${head}</div>
       <ol class="sn-line"><li class="sn-axis" aria-hidden="true"><i class="t0" data-m="${T('Today', 'Hari ini')}"></i>${months.join('')}</li>
-      ${list.map((e, i) => `<li class="${[c && e === c.event ? 'next' : '', flip[i] ? 'end' : ''].filter(Boolean).join(' ')}" style="--x:${xs[i].toFixed(1)}%"${T(e.note.en, e.note.id) ? ` title="${esc(T(e.note.en, e.note.id))}"` : ''}><div><b>${esc(e.short)}</b><span class="note">${esc(eventTitles(e) || T('Titles not announced', 'Title belum diumumkan'))}</span></div><span class="d">${esc(when(e))}${e.reported ? `<span class="note">${T('one source only', 'baru satu sumber')}</span>` : ''}</span></li>`).join('')}</ol></section>`;
+      ${list.map((e, i) => `<li class="${[c && e === c.event ? 'next' : '', flip[i] ? 'end' : ''].filter(Boolean).join(' ')}" style="--x:${xs[i].toFixed(1)}%"${T(e.note.en, e.note.id) ? ` title="${esc(T(e.note.en, e.note.id))}"` : ''}><div><b>${esc(e.short)}</b><span class="note">${esc(eventTitles(e) || T('Titles not announced', 'Title belum diumumkan'))}</span></div><span class="d">${esc(when(e))}${e.reported ? `<span class="note">${T('one source only', 'baru satu sumber')}</span>` : ''}</span></li>`).join('')}</ol>${past(asOf, titles)}</section>`;
   }
 
   const LETTER = () => ({ w: T('W', 'M'), d: T('D', 'S'), l: T('L', 'K') });
@@ -84,10 +93,10 @@ export function squadUi({ S, esc, tag }) {
     const none = '<span class="note">—</span>'; const cell = (k, html, cls = '') => `<td data-l="${esc(H[k])}"${cls ? ` class="${cls}"` : ''}>${html}</td>`;
     const row = (r) => `<tr><td><a href="${esc(r.href)}" data-mono="${MONO[r.title] || ''}"><b>${esc(r.title)}</b></a></td>
       ${cell('last', last5(r.title), 'f5')}
-      ${cell('week', `${week(r.title, asOf)}<span class="wkr">${r.sessions ? `<b>${esc(r.record)}</b>` : `<span class="note">${T('no report', 'belum ada laporan')}</span>`}</span>`)}
+      ${cell('week', `${week(r.title, asOf)}<span class="wkr">${r.sessions ? `<b>${esc(r.record)}</b>` : `<span class="note">${T('no report', 'belum ada laporan')}</span>`}</span>`, 'w')}
       ${cell('plan', r.progress != null ? `${r.progress}/5` : none, `n${r.progress != null ? '' : ' nil'}`)}
-      ${cell('q', r.q.score == null ? none : `<span class="q"><a href="#staff-quality"><b>${r.q.score}</b></a>${r.q.change != null ? `<span class="note">${r.q.change > 0 ? '▲' : r.q.change < 0 ? '▼' : '='}${Math.abs(r.q.change)}</span>` : '<span></span>'}${meter(r.q.score, T(`Practice quality ${r.q.score} of 100, proposed target ${PQ_TARGET}`, `Kualitas latihan ${r.q.score} dari 100, target usulan ${PQ_TARGET}`))}</span>`)}
-      ${cell('tr', r.trend ? `<a href="${esc(r.trendHref)}">${r.trend}</a>` : none)}
+      ${cell('q', r.q.score == null ? none : `<span class="q"><a href="#staff-quality"><b>${r.q.score}</b></a>${r.q.change != null ? `<span class="note">${r.q.change > 0 ? '▲' : r.q.change < 0 ? '▼' : '='}${Math.abs(r.q.change)}</span>` : '<span></span>'}${meter(r.q.score, T(`Practice quality ${r.q.score} of 100, proposed target ${PQ_TARGET}`, `Kualitas latihan ${r.q.score} dari 100, target usulan ${PQ_TARGET}`))}</span>`, 'qc')}
+      ${cell('tr', r.trend ? `<a href="${esc(r.trendHref)}">${r.trend}</a>` : none, /v-(better|worse)/.test(r.trend) ? '' : 'nil')}
       ${cell('next', r.next ? `<span class="nx">${esc(day(r.next.date))}</span><span class="note">vs ${esc(r.next.opponent)}</span>` : none, r.next ? '' : 'nil')}
       ${cell('od', r.overdue ? tag('c-Blocked', String(r.overdue)) : '0', `n${r.overdue ? '' : ' nil'}`)}</tr>`;
     return `<div class="tw" data-no-tr><table class="squad"><thead><tr><th>${T('Team', 'Tim')}</th><th>${H.last}</th><th>${H.week}</th><th class="n">${H.plan}</th><th>${H.q}</th><th>${H.tr}</th><th>${H.next}</th><th class="n">${H.od}</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>`;

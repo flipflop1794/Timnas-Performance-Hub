@@ -61,7 +61,7 @@ import { VOD_TAGS, vod, reviewVod, LEVELS, partner as partnerRec, partnerStats, 
 import { weeklyBrief } from '../core/brief.js';
 import { localDay, shiftDay } from '../core/dates.js';
 import { streak, coachBadges, newlyEarned } from '../core/streaks.js';
-import { countdown, nextEvent, matchEvents } from '../core/season.js';
+import { countdown, eventById, nextEvent, matchEvents, FINISH } from '../core/season.js';
 import { scrimReport, addNote as reportNote, byDay as reportDays, reportSummary, reportsCsv, reportsSheets, tableCsv, scrimLogCsv, resultText, reportWhatsApp, GAME_SPEC, PROGRESS, ROSTER_PLAYED, FIX_CHECK } from '../core/reports.js';
 import { isScrimLog, TIME_SLOTS } from '../core/scrim_log.js';
 import { makeXlsx } from '../core/xlsx.js';
@@ -93,6 +93,7 @@ import { numbersIn, numbersOk, grounded, aiFeedback, aiEdit, feedbackFor, feedba
 import { draftRoomUi } from './draftroom_ui.js';
 import { pelatnasUi } from './pelatnas_ui.js';
 import { squadUi } from './squad_ui.js';
+import { roadmapUi } from './roadmap_ui.js';
 import { campPlanUi } from './camp_plan_ui.js';
 import { guidePage } from './guide.js';
 import { dailySessionsUi, dailyLink } from './daily_sessions_ui.js';
@@ -133,7 +134,7 @@ const S = {
   roster: { 'Dota 2': ['Whitemon', 'Fbz', 'Jhocam', 'jikroy', 'Mikoto'], 'PUBG Mobile': ['AKxSatarrrGOLD', 'AKxAmetzGOLD', 'AKxVinzGOLD', 'AKxZaoo7GOLD'],
     MLBB: ['Aran', 'Kevin', 'Drichel', 'Lyoni', 'Jull.'], 'MLBB Women': ['Cinnyyy', 'Chel', 'Fumi Eko', 'Vival', 'Vivian'], eFootball: ['ELGA'], CS2: [], 'CS2 Women': [] },
   rivals: [], tiers: {}, scrims: [], reports: [],
-  runbooks: {}, wecMatches: [], tourTitle: 'Dota 2', tourMatch: null, vods: [], partners: [], plans: {}, planTitle: 'Dota 2', planPlayer: null, lang: (() => { try { return localStorage.getItem('hub-lang') === 'en' ? 'en' : 'id'; } catch { return 'id'; } })(), /* V1.21: Bahasa Indonesia unless the viewer chose English */ rd: { title: 'All titles', date: localDay(), data: null, key: null }, rivalSeed: seedRosters(DATA.rivalRosters), rosterEdits: {}, oppCards: {}, crTitle: 'Dota 2', crNation: 'All', ocTitle: 'Dota 2', ocNation: 'Mongolia', compNation: 'Egypt', compAllEf: false, briefDate: localDay(),
+  runbooks: {}, wecMatches: [], tourTitle: nextEvent(localDay())?.titles[0] || 'Dota 2', tourMatch: null, vods: [], partners: [], plans: {}, planTitle: 'Dota 2', planPlayer: null, lang: (() => { try { return localStorage.getItem('hub-lang') === 'en' ? 'en' : 'id'; } catch { return 'id'; } })(), /* V1.21: Bahasa Indonesia unless the viewer chose English */ rd: { title: 'All titles', date: localDay(), data: null, key: null }, rivalSeed: seedRosters(DATA.rivalRosters), rosterEdits: {}, oppCards: {}, crTitle: 'Dota 2', crNation: 'All', ocTitle: 'Dota 2', ocNation: 'Mongolia', compNation: 'Egypt', compAllEf: false, briefDate: localDay(),
   showAll: (() => { try { return localStorage.getItem('hub-showall') === '1'; } catch { return false; } })(),
   well: { checkins: [], loads: [] }, wellTitle: 'Dota 2', wellDate: localDay(),
   selMatch: 9057681759, selNation: 'MGL', selDay: null, freshPools: {}, importReport: null, lastFlag: null,
@@ -264,7 +265,7 @@ const DEMO_BANNER = banner('synth', '<div><b>DEMO SANDBOX — synthetic data.</b
 function rulesFlag(view) {
   const p = provisional(S.rules, view);
   if (!p.length) return '';
-  return banner(p.some((r) => r.status === 'blocked') ? 'block' : 'synth', `<div><b>Provisional rules affect this view:</b> ${p.map((r) => `${esc(r.label)} — ${esc(r.version)} (${esc(r.status)})`).join('; ')}. <a href="#staff-rules">Rules &amp; decisions</a></div>`);
+  return banner('warn', `<div><b>Provisional rules affect this view:</b> ${p.map((r) => `${esc(r.label)} — ${esc(r.version)} (${esc(r.status)})`).join('; ')}. <a href="#staff-rules">Rules &amp; decisions</a></div>`);
 }
 
 // ---------- capabilities / persistence ----------
@@ -380,7 +381,7 @@ const TITLES = [
   ...GAME_HUBS.map((h) => ({ id: h.id, label: h.label, tabs: hubTabs(h) })),
   { id: 'well', label: 'Performance', tabs: [['readiness', 'Athlete readiness'], ['support', SUPPORT_WRITER ? 'Daily report' : 'Support staff'], ...(SUPPORT_WRITER ? [['support-week', 'Weekly progress']] : []), ['players', 'Player plans'], ['well-day', 'Wellbeing check'], ['well-log', 'Log check-in & load']] },
   { id: 'guide', label: 'Guide', tabs: [['guide', 'How to use the hub']] },
-  { id: 'staff', label: 'Staff', tabs: [['staff-cycle', 'Coaching cycle'], ['staff-quality', 'Practice quality'], ['staff-measure', 'Is it working?'], ['staff-rules', 'Rules & decisions'], ['staff-sources', 'Sources & limits'], ...(HUB_USER?.isAdmin ? [['admin-users', 'Users & access']] : [])] },
+  { id: 'staff', label: 'Staff', tabs: [['staff-cycle', 'Coaching cycle'], ['staff-quality', 'Practice quality'], ['staff-measure', 'Is it working?'], ['staff-rules', 'Rules & decisions'], ['staff-sources', 'Sources & limits'], ...(CAN_APPROVE ? [['staff-roadmap', 'Roadmap']] : []), ...(HUB_USER?.isAdmin ? [['admin-users', 'Users & access']] : [])] },
 ];
 const viewOf = () => { const h = location.hash.slice(1).split('?')[0]; return TITLES.some((t) => t.tabs.some(([id]) => id === h)) || (V[h] && (coachNav() || []).some((t) => t.tabs.some(([id]) => id === h))) ? h : 'today'; };
 const viewParams = () => new URLSearchParams(location.hash.split('?')[1]);
@@ -616,21 +617,24 @@ V.board = () => {
     if (t.id === 'Dota 2') { const nat = Object.values(S.matches).filter((r) => { try { return dotaMatchPipeline(r, accounts(), S.heroes).context.context === 'national'; } catch { return false; } }).length; evidence = nat ? `${nat} national match(es) imported` : 'Club data only — no national scrims yet'; }
     else if (t.id === 'PUBG Mobile') { const n = new Set(S.pubgm.logged.matches.map((r) => r.match_id)).size; evidence = n ? `${n} scrim match(es) logged` : 'No scrims logged'; }
     else evidence = 'Staff observations only';
+    // V1.63: what the coaches write in their scrim reports is the main evidence now, in every title.
+    const reps = S.reports.filter((r) => r.title === t.id); if (reps.length) evidence = `${reps.length} scrim report${reps.length === 1 ? '' : 's'}, last ${reps.reduce((a, r) => (r.date > a ? r.date : a), '')}`;
     const blockers = [...provisional(S.rules, t.id === 'Dota 2' ? 'dota-draft' : t.id === 'PUBG Mobile' ? 'pubgm-team' : 'none').filter((r) => r.status === 'blocked' || r.status === 'unverified').map((r) => r.label)];
     if (!roster.length) blockers.push('Roster not entered in hub');
-    if (t.id === 'eFootball') blockers.push('Coach not named; entry not on IESF site');
     const rb = rivalBoard(t.id, S.rivals, S.tiers); const ss = scrimSummary(S.scrims, t.id, localDay());
     return { t, own: ownerNote(t.id), objs: objs.length, active, pending, sess7, met, wd, roster, evidence, blockers, rb, ss };
   });
+  const wec = eventById('wec-2026'); const over = today > wec.end;
+  const finish = (f) => (f ? tag(['gold', 'silver', 'bronze'].includes(f) ? `medal ${f}` : 'v-none', TL(FINISH[f].en, FINISH[f].id)) : '');
   return `<div class="panel"><div class="lead">Road to <em>Juara Umum</em></div>
-    <p>One line per title: who owns it, what evidence exists, whether the coaching cycle is running, and what blocks it. The overall-title scoring rule is not published yet, so the board does not compute medal tables.</p>
-    ${banner('block', '<div><b>Overall-title (Juara Umum) scoring: not published.</b> Owner: PB ESI intl. relations. Until it is, gold count is the working target (BOD plan: Juara Umum primary, 4 golds stretch).</div>')}
-    <div class="tw"><table class="board-t"><thead><tr><th>Title</th><th>Focus owner</th><th>Title coach</th><th>Evidence</th><th class="n">Objectives (active / to review)</th><th class="n">Sessions 7 d</th><th class="n">Scrims 7 d / planned</th><th class="n">Rivals with notes</th><th class="n">Wellbeing check-ins today</th><th>Blockers</th></tr></thead><tbody>
+    <p>One line per title: who owns it, what evidence exists, whether the coaching cycle is running, and what blocks it. Medal tables are not computed here: no scoring rule for an overall title has been entered.</p>
+    ${over ? banner('info', `<div data-no-tr><b>${TL('IESF WEC 2026 is over: Indonesia is overall champion, with 3 golds and 1 bronze.', 'IESF WEC 2026 selesai: Indonesia juara umum, dengan 3 emas dan 1 perunggu.')}</b> ${TL('This board was set up for it. Write the review, then set the target for the SEA Games.', 'Papan ini dibuat untuk event itu. Tulis evaluasinya, lalu tentukan target untuk SEA Games.')}</div>`) : banner('warn', '<div><b>Overall-title (Juara Umum) scoring: not published.</b> Owner: PB ESI intl. relations. Until it is, gold count is the working target (BOD plan: Juara Umum primary, 4 golds stretch).</div>')}
+    <div class="tw"><table class="board-t text"><thead><tr><th>Title</th><th>Focus owner</th><th>Title coach</th><th>Evidence</th><th class="n">Objectives (active / to review)</th><th class="n">Sessions 7 d</th><th class="n">Scrims 7 d / planned</th><th class="n">Rivals with notes</th><th class="n">Wellbeing check-ins today</th><th>Blockers</th></tr></thead><tbody>
     ${rows.map((r) => `<tr><td><b>${esc(r.t.id)}</b></td><td>${esc(r.own)}</td><td>${esc(r.t.coach)}</td><td>${esc(r.evidence)}</td><td class="n">${r.active} / ${r.pending}</td><td class="n">${r.sess7}</td><td class="n">${r.ss.last7} / ${r.ss.upcoming.length}</td><td class="n">${r.rb.covered}/${r.rb.field}</td><td class="n">${r.roster.length ? `${r.wd.done}/${r.wd.total}` : '—'}</td><td class="note">${r.blockers.map(esc).join('; ') || '—'}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="cols"><div class="panel"><h2>Where the cycle is not running</h2><ul class="plain">${rows.filter((r) => !r.active).map((r) => `<li><b>${esc(r.t.id)}</b> — no accepted objective. ${r.pending ? `${r.pending} waiting for ${esc(owner(r.t.id).name)}.` : 'Nothing proposed yet.'}</li>`).join('') || '<li>Every title has an accepted objective.</li>'}</ul></div>
-    <div class="panel"><h2>BOD planning assumptions (29 Oct, v3)</h2><p class="note">Staff estimates of each title's gold chance from the BOD plan. Not computed by the hub and not evidence: shown so the staff can see where the plan expects golds and revise it.</p>
-      <div class="tw"><table><thead><tr><th>Title</th><th class="n">Plan estimate</th></tr></thead><tbody>${Object.entries(PLAN_V3).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${v}%</td></tr>`).join('')}</tbody></table></div>
-      <p class="note">v3 total ≈ 2.4 golds base, 16% chance of 4+ (decision log). Revise in the planning workbook, not here.</p></div></div>`;
+    <div class="panel"><h2>BOD planning assumptions for WEC 2026 (29 Oct, v3)</h2><p class="note">Staff estimates of each title's gold chance from the BOD plan. Not computed by the hub and not evidence: shown so the staff can see where the plan expects golds and revise it.</p>
+      <div class="tw"><table><thead><tr><th>Title</th><th class="n">Plan estimate</th>${over ? '<th>Result</th>' : ''}</tr></thead><tbody>${Object.entries(PLAN_V3).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${v}%</td>${over ? `<td data-no-tr>${finish(wec.results[k])}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+      <p class="note">${over ? `The plan expected about 2.4 golds. Indonesia won ${Object.values(wec.results).filter((x) => x === 'gold').length}.` : 'v3 total ≈ 2.4 golds base, 16% chance of 4+ (decision log). Revise in the planning workbook, not here.'}</p></div></div>`;
 };
 
 // ---------- competitors & scrims (all titles) ----------
@@ -646,7 +650,7 @@ function fieldFormPanel(title) {
   const inField = (n) => (n && (FIELDS[title] || []).includes(n) ? `<b>${esc(n)}</b>` : esc(n || '—'));
   return `<div class="panel"><h2>Recent results on record — ${esc(title)}</h2>
     <p class="note">Published national-team results (desk research, read ${esc(FORM_READ)}). Context for the staff, not scouting: it does not count towards scouting coverage. Nations in our WEC field are in bold. "To confirm": read from a summary; open the source before relying on it. "Club": a club result, the players may differ.</p>
-    ${F.events.length ? `<div class="tw"><table><thead><tr><th>Event</th><th>Gold</th><th>Silver</th><th>Bronze</th><th>Note</th></tr></thead><tbody>${F.events.map((e) => `<tr><td>${esc(e.event)} <span class="note">${esc(e.date)}</span>${e.check ? ` ${tag('c-Low', 'to confirm')}` : ''}</td><td>${inField(e.gold)}</td><td>${inField(e.silver)}</td><td>${(e.bronze || []).map(inField).join(', ') || '—'}</td><td class="note">${esc(e.extra || '')} ${esc(e.source)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${F.events.length ? `<div class="tw"><table class="text"><thead><tr><th>Event</th><th>Gold</th><th>Silver</th><th>Bronze</th><th>Note</th></tr></thead><tbody>${F.events.map((e) => `<tr><td>${esc(e.event)} <span class="note">${esc(e.date)}</span>${e.check ? ` ${tag('c-Low', 'to confirm')}` : ''}</td><td>${inField(e.gold)}</td><td>${inField(e.silver)}</td><td>${(e.bronze || []).map(inField).join(', ') || '—'}</td><td class="note">${esc(e.extra || '')} ${esc(e.source)}</td></tr>`).join('')}</tbody></table></div>` : ''}
     <p class="note">${F.withResults.length} of ${F.withResults.length + F.without.length} nations in our field have a public result on record.${F.without.length && F.without.length <= 20 ? ` No public result found yet: ${F.without.map(esc).join(', ')}. These are the gaps to fill with VODs and scrim intel.` : ''}</p></div>`;
 }
 // V1.21 iteration 4: when did anything last change for a rival in this title? Staff notes, tier, a roster
@@ -733,7 +737,7 @@ function partnerPlanPanel(title) {
   return `<div class="panel"><h2>Sparring partner plan — ${esc(title)}</h2>
     <p class="note">From scrim reports and the partner bank. Suggestions say why: a recurring weakness to re-test against the partner where it showed up, a stand-in for every rival the staff rate as main threat or contender (within ${STANDIN_DAYS} days), enough sessions against Tier 1, Tier 1 contacts not played for ${IDLE_DAYS}+ days.</p>
     ${P.suggestions.length ? `<ul class="plain">${P.suggestions.map((s) => `<li>${tag(s.kind.startsWith('standin') ? 'c-Medium' : s.kind === 'weakness' ? 'c-Blocked' : 'c-Low', ({ weakness: 'weakness', standin: 'stand-in', 'standin-missing': 'stand-in', level: 'level', idle: 'contact' })[s.kind])} ${esc(s.text)}</li>`).join('')}</ul>` : '<p class="note">No suggestion right now.</p>'}
-    ${P.rows.length ? `<div class="tw"><table><thead><tr><th>Partner</th><th>Level</th><th>Plays like</th><th class="n">Sessions</th><th>Record</th><th class="n">Plan followed</th><th>Last</th><th>Labels against them</th></tr></thead><tbody>${P.rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.level)}</td><td>${esc(r.resembles || '—')}</td><td class="n">${r.sessions}</td><td>${r.sessions ? (r.matches ? `${r.points} pts / ${r.matches}` : `${r.won}-${r.lost}`) : '—'}</td><td class="n">${r.progress ?? '—'}</td><td class="note">${esc(r.last || '—')}</td><td class="note">${esc(Object.entries(r.labels).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k} ${n}`).join(', ') || '—')}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${P.rows.length ? `<div class="tw"><table class="text"><thead><tr><th>Partner</th><th>Level</th><th>Plays like</th><th class="n">Sessions</th><th>Record</th><th class="n">Plan followed</th><th>Last</th><th>Labels against them</th></tr></thead><tbody>${P.rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.level)}</td><td>${esc(r.resembles || '—')}</td><td class="n">${r.sessions}</td><td>${r.sessions ? (r.matches ? `${r.points} pts / ${r.matches}` : `${r.won}-${r.lost}`) : '—'}</td><td class="n">${r.progress ?? '—'}</td><td class="note">${esc(r.last || '—')}</td><td class="note">${esc(Object.entries(r.labels).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k} ${n}`).join(', ') || '—')}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${P.unbanked.length ? `<p class="note">In reports but not in the partner bank: ${P.unbanked.map(esc).join(', ')}. Add them to the bank to see them here.</p>` : ''}</div>`;
 }
 // 8. End-of-day summary (Today page), with a message to paste in the staff group.
@@ -763,7 +767,7 @@ function competitorsPanel(title) {
   return `${fieldFormPanel(title)}<div class="panel"><h2>Competitors — ${esc(title)}</h2>
     <p class="note">Field: ${B.field} nations (${esc(FIELD_SOURCE)}). ${B.covered} with notes. Threat tiers are staff judgements with a reason, never computed.</p>
     <div class="drseg" role="group" aria-label="Sort"><button type="button" data-comp-sort="tier" aria-pressed="${!recent}">By threat tier</button><button type="button" data-comp-sort="recent" aria-pressed="${recent}">Latest change first</button></div>
-    ${shown.length ? `<div class="tw"><table class="comp-t"><thead><tr><th>Nation</th><th>Staff tier</th><th class="n">Titles entered</th><th>Last change</th><th>What we know</th><th>Recent results</th></tr></thead><tbody>
+    ${shown.length ? `<div class="tw"><table class="comp-t text"><thead><tr><th>Nation</th><th>Staff tier</th><th class="n">Titles entered</th><th>Last change</th><th>What we know</th><th>Recent results</th></tr></thead><tbody>
       ${shown.map((r) => { const c = ch[r.nation]; return `<tr><td><b>${esc(r.nation)}</b>${c.rosterChanged ? `<br>${tag('c-Blocked', 'roster changed')}` : ''}</td><td>${tag(r.tier === 'main threat' ? 'c-Blocked' : r.tier === 'contender' ? 'c-Low' : r.tier === 'watch' ? 'c-Medium' : 'k-observed', r.tier)}${r.tierBy ? `<br><span class="note">${esc(r.tierBy)}: ${esc(r.tierWhy)}</span>` : ''}</td><td class="n">${r.multi}</td>
         <td class="note">${c.last ? `${esc(c.last.date)}<br>${esc(CHANGE_LABEL[c.last.what])}` : '—'}</td>
         <td>${r.notes.length ? firstOf(r.notes, 3, noteLine) : '<span class="note">Nothing yet</span>'}</td><td>${formCell(r)}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">No nation assessed yet.</p>'}
@@ -861,7 +865,7 @@ function weeklyPanel(title) {
   const draft = S.weekly?.[title]; const ok = S.weeklyOk?.[title];
   return `<div class="panel"><h2>Weekly trend — ${esc(title)}</h2>
     <p class="note">Last 14 days against the 14 before, from scrim reports, weakness labels and drill results. ${w.lowSample ? `Small sample (${w.reports} report(s)): early signs only.` : `${w.reports} report(s).`}</p>
-    <pre class="note" style="white-space:pre-wrap">${esc(weeklyText(w, S.lang))}</pre>
+    <div class="lines" data-no-tr>${weeklyText(w, S.lang).split('\n').map((l) => `<p>${esc(S.lang === 'id' ? l : plural(l))}</p>`).join('')}</div>
     ${practiceAiOn() ? `<div class="toolbar"><button class="btn" type="button" data-wk-draft="${esc(title)}">${draft ? 'Draft again (AI)' : 'Draft the wording (AI)'}</button><span class="msg" id="wkMsg-${fid}" role="status"></span></div>` : ''}
     ${draft ? `<div class="obj"><header><div><span class="note">AI draft · every number comes from the trend above</span><h3>${esc(draft.headline || '')}</h3></div>${tag(ok ? 'c-Verified' : 'c-Low', ok ? 'approved' : 'draft')}</header>
       <ul class="plain">${(draft.lines || []).map((l) => `<li>${esc(l.text)} <span class="note">— ${esc((l.sources || []).join(', '))}</span></li>`).join('')}</ul>
@@ -1113,12 +1117,12 @@ V['reports-all'] = () => {
   return `<div class="panel"><div class="lead">Scrim <em>reports</em></div>
     <p>What every coach filed in the last seven days, all titles. Open a title's <b>Scrim reports</b> tab to file or read the details.</p>
     ${S.reports.length ? '' : '<p class="empty">No reports filed yet. Coaches file them from each title\'s Scrim reports tab.</p>'}
-    <div class="tw"><table><thead><tr><th>Title</th><th>Title coach</th>${dayList.map((d) => `<th class="n">${esc(d)}</th>`).join('')}<th class="n">Sessions 7 d</th><th class="n">Result 7 d</th><th class="n">Plan followed</th><th class="n">Streak</th><th>Last report</th></tr></thead><tbody>
-    ${rows.map((r) => `<tr><td><b>${esc(r.t.id)}</b></td><td>${esc(r.t.coach)}</td>${r.per.map((n) => `<td class="n">${n || '<span class="note">—</span>'}</td>`).join('')}<td class="n">${r.s.sessions}</td><td class="n">${r.s.sessions ? (r.pts ? `${r.s.points} pts` : `${r.s.won}-${r.s.lost}`) : '—'}</td><td class="n">${r.s.progress ?? '—'} ${trendTag(r.s.trend)}</td><td class="n" data-no-tr>🔥 ${streak(titleDaySet(r.t.id), t0).n}</td><td>${r.s.last ? `${esc(r.s.last.date)} · ${esc(r.s.last.by)}` : '<span class="note">none</span>'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="tw"><table><thead><tr><th>Title</th><th class="opt">Title coach</th>${dayList.map((d) => `<th class="n">${esc(d)}</th>`).join('')}<th class="n">Sessions 7 d</th><th class="n">Result 7 d</th><th class="n">Plan followed</th><th class="n">Streak</th><th class="nw">Last report</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td><b>${esc(r.t.id)}</b></td><td class="opt">${esc(r.t.coach)}</td>${r.per.map((n) => `<td class="n">${n || '<span class="note">—</span>'}</td>`).join('')}<td class="n">${r.s.sessions}</td><td class="n">${r.s.sessions ? (r.pts ? `${r.s.points} pts` : `${r.s.won}-${r.s.lost}`) : '—'}</td><td class="n">${r.s.progress ?? '—'} ${trendTag(r.s.trend)}</td><td class="n" data-no-tr>🔥 ${streak(titleDaySet(r.t.id), t0).n}</td><td class="nw">${r.s.last ? `${esc(r.s.last.date)} · ${esc(r.s.last.by)}` : '<span class="note">none</span>'}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">Numbers in the day columns are sessions reported that day. Not every title trains every day, so an empty day is not automatically a miss.</p>
     ${coachLogins(t0)}
     ${S.reports.length ? '<div class="toolbar"><button class="btn primary" type="button" data-report-xlsx="*">Download all (Excel)</button><button class="btn" type="button" data-report-csv="*">CSV</button><span class="msg" id="rpCsvMsg-all"></span></div><p class="note">Excel: a summary sheet, then one sheet per title, newest first, with filters on every column.</p>' : ''}</div>
-  <div class="cols"><div class="panel"><h2>No report yet today</h2>${missing.length ? `<ul class="plain rows teams">${missing.map((r) => `<li><b class="r-n">${esc(r.t.id)}</b><div class="r-m"><span class="note">last ${r.s.last ? esc(r.s.last.date) : 'never'}</span></div><a class="btn small" href="#${REPORT_TAB[r.t.id]}">File</a></li>`).join('')}</ul>` : '<p class="note">Every title has a report for today.</p>'}</div>
+  <div class="cols"><div class="panel"><h2>No report yet today</h2>${missing.length ? `<ul class="plain rows teams short">${missing.map((r) => `<li><b class="r-n">${esc(r.t.id)}</b><div class="r-m"><span class="note">last ${r.s.last ? esc(r.s.last.date) : 'never'}</span></div><a class="btn small" href="#${REPORT_TAB[r.t.id]}">File</a></li>`).join('')}</ul>` : '<p class="note">Every title has a report for today.</p>'}</div>
   <div class="panel"><h2>Next session starts from</h2>${rows.filter((r) => r.s.carryOver).length ? `<ul class="plain rows teams">${rows.filter((r) => r.s.carryOver).map((r) => `<li><b class="r-n">${esc(r.t.id)}</b><div class="r-m">${esc(r.s.carryOver.adjust)} <span class="note">${esc(r.s.carryOver.by)}, ${esc(r.s.carryOver.date)}</span></div></li>`).join('')}</ul>` : '<p class="empty">Nothing yet.</p>'}</div></div>`;
 };
 
@@ -1476,7 +1480,7 @@ function aiFeedbackPanel() {
   const rows = feedbackStats(S.rivals);
   return `<div class="panel"><h2>AI feedback from the staff</h2>
     <p class="note">From "Was this useful?" under every AI output, and from coaches' edits of AI drafts before approving. It is the base for each title's team preferences (approved by the Head Coach) and a monthly AI quality review.</p>
-    ${rows.length ? `<div class="tw"><table><thead><tr><th>AI feature</th><th class="n">Useful</th><th class="n">Not useful</th><th class="n">Wrong</th><th class="n">Edited before approval</th><th class="n">Useful share</th><th>Latest reasons</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="n">${r.useful}</td><td class="n">${r.notUseful}</td><td class="n">${r.wrong}</td><td class="n">${r.edited}</td><td class="n">${r.usefulShare != null ? `${r.usefulShare}%` : '—'}${r.rated && r.rated < 10 ? ' <span class="note">(few)</span>' : ''}</td><td class="note">${r.reasons.map((x) => `${esc(x.title)}: ${esc(x.reason)}`).join(' · ') || '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No feedback yet.</p>'}</div>`;
+    ${rows.length ? `<div class="tw"><table class="text"><thead><tr><th>AI feature</th><th class="n">Useful</th><th class="n">Not useful</th><th class="n">Wrong</th><th class="n">Edited before approval</th><th class="n">Useful share</th><th>Latest reasons</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="n">${r.useful}</td><td class="n">${r.notUseful}</td><td class="n">${r.wrong}</td><td class="n">${r.edited}</td><td class="n">${r.usefulShare != null ? `${r.usefulShare}%` : '—'}${r.rated && r.rated < 10 ? ' <span class="note">(few)</span>' : ''}</td><td class="note">${r.reasons.map((x) => `${esc(x.title)}: ${esc(x.reason)}`).join(' · ') || '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No feedback yet.</p>'}</div>`;
 }
 function usagePanel(rows) {
   if (!rows) return '';
@@ -1575,7 +1579,7 @@ V['comp-title'] = () => {
 V['dota-team'] = () => {
   const d = dotaTeam(); LAST.recs['Dota 2'] = d.recs;
   return `${S.mode === 'demo' ? '' : teamPage('Dota 2')}<div class="panel"><h2>Dota 2 national five — club evidence</h2>${CLUB_BANNER}${rulesFlag('dota-team')}
-    <div class="tw"><table><thead><tr><th>Player</th><th>Club position</th><th class="n">Club games</th><th>Most-played in club tournaments (6+ games, last 120 days)</th><th>Data</th></tr></thead><tbody>
+    <div class="tw"><table class="text"><thead><tr><th>Player</th><th>Club position</th><th class="n">Club games</th><th>Most-played in club tournaments (6+ games, last 120 days)</th><th>Data</th></tr></thead><tbody>
     ${d.pools.map((p) => `<tr><td><b data-no-tr>${esc(nameLabel('Dota 2', p.player))}</b><br><span class="note">acc ${p.account}</span></td><td>${esc(p.posLabel)}</td><td class="n">${p.games}</td>
       <td><div class="chips">${p.pool.filter((e) => e.tier === 'Established').sort((a, b) => b.games - a.games).slice(0, 7).map((e) => `<span class="chip ${e.stale ? 'stale' : ''}" title="last played ${e.daysSince} days before ${esc(SHIPPED)}">${esc(e.name)} <small>${e.games}</small></span>`).join('')}</div></td>
       <td class="note">${S.freshPools[p.player] ? `refreshed ${esc(S.freshPools[p.player].slice(0, 10))}` : `retrieved ${SHIPPED}`}</td></tr>`).join('')}</tbody></table></div>
@@ -1631,16 +1635,16 @@ V['dota-draft'] = () => {
 function goldChart(m, a) {
   if (!m.gadv) return '';
   const sign = a.side === 'radiant' ? 1 : -1; const g = m.gadv.map((v) => v * sign);
-  const W = 720, H = 220, L = 52, R = 12, T = 14, B = 26;
+  const W = Math.max(280, Math.min(720, (window.innerWidth || 1024) - 70)), H = 220, L = 52, R = 12, T = 14, B = 26;
   const lim = Math.ceil(Math.max(2000, ...g.map(Math.abs)) / 5000) * 5000;
   const x = (i) => L + (i / (g.length - 1)) * (W - L - R), y = (v) => T + (1 - (v + lim) / (2 * lim)) * (H - T - B);
-  const mins = g.length - 1, step = mins > 40 ? 10 : 5, roshTeamOurs = a.side === 'radiant' ? 2 : 3;
+  const mins = g.length - 1, step = mins > 40 || W < 480 ? 10 : 5, roshTeamOurs = a.side === 'radiant' ? 2 : 3;
   const say = (i) => `${i}': ${g[i] > 0 ? '+' : ''}${(g[i] / 1000).toFixed(1)}k`; const bw = (W - L - R) / (g.length - 1);
   return `<figure class="trend chart"><figcaption><span>Net worth difference by minute, our side positive</span><span class="tv" data-no-tr>${say(g.length - 1)}</span></figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Net worth difference by minute, our side positive">
     ${[-lim, -lim / 2, 0, lim / 2, lim].map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="${t === 0 ? 1.5 : 1}"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${t > 0 ? '+' : ''}${t / 1000}k</text>`).join('')}
     ${Array.from({ length: Math.floor(mins / step) + 1 }, (_, k) => k * step).map((mm) => `<text x="${x(mm)}" y="${H - 8}" text-anchor="middle">${mm}'</text>`).join('')}
     <path d="${g.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('')}" class="tline"/>
-    ${m.obj.filter((o) => o[1] === 'CHAT_MESSAGE_ROSHAN_KILL').map((r) => { const xi = x(Math.min(mins, r[0] / 60)); const us = +r[3] === roshTeamOurs; return `<line x1="${xi}" x2="${xi}" y1="${T}" y2="${H - B}" stroke="${us ? 'var(--good)' : 'var(--bad)'}" stroke-dasharray="3 3"/><text x="${xi + 3}" y="${T + 10}">${us ? 'Our' : 'Their'} Rosh</text>`; }).join('')}
+    ${m.obj.filter((o) => o[1] === 'CHAT_MESSAGE_ROSHAN_KILL').map((r) => { const xi = x(Math.min(mins, r[0] / 60)); const us = +r[3] === roshTeamOurs; return `<line x1="${xi}" x2="${xi}" y1="${T}" y2="${H - B}" stroke="${us ? 'var(--good)' : 'var(--bad)'}" stroke-dasharray="3 3"/><text x="${xi > W - 76 ? xi - 4 : xi + 3}" y="${T + 10}"${xi > W - 76 ? ' text-anchor="end"' : ''}>${us ? 'Our' : 'Their'} Rosh</text>`; }).join('')}
     ${g.map((v, i) => `<g class="tm"><rect x="${(x(i) - bw / 2).toFixed(1)}" y="${T}" width="${bw.toFixed(1)}" height="${H - T - B}" class="th"/><title>${say(i)}</title></g>`).join('')}
   </svg><p class="note">Dashed lines: Roshan kills.</p></figure>`;
 }
@@ -1684,7 +1688,7 @@ function dotaScout() {
     const o = runCoaches(r.findings, [], dotaAdapter, { clubData: true, matchupsLoaded: false });
     body = `<div class="panel"><h2>Scouting report — ${esc(r.nation)}</h2>${banner('real', '<div><b>Club evidence of their players.</b> No national-team draft data exists for this five.</div>')}${rulesFlag('dota-scout')}
       <p class="note">Coach: ${esc(r.coach)}. ${esc(agg._source)}</p>
-      <div class="tw"><table><thead><tr><th>Player</th><th>Likely role</th><th class="n">Club games</th><th>Most played</th><th class="n">Heroes with 5+ games</th></tr></thead><tbody>
+      <div class="tw"><table class="text"><thead><tr><th>Player</th><th>Likely role</th><th class="n">Club games</th><th>Most played</th><th class="n">Heroes with 5+ games</th></tr></thead><tbody>
       ${r.players.map((p) => `<tr><td><b>${esc(p.player)}</b></td><td>${esc(p.posLabel)}</td><td class="n">${p.games}</td><td><div class="chips">${[...p.pool].sort((a, b) => b.games - a.games).slice(0, 5).map((e) => `<span class="chip">${esc(e.name)} <small>${e.games}</small></span>`).join('')}</div></td><td class="n">${p.depth}</td></tr>`).join('')}
       ${agg.roster.filter((x) => !x.account).map((x) => `<tr><td><b>${esc(x.ign)}</b></td><td colspan="4">${tag('v-none', 'No data')} <span class="note">${esc(x.match_status)}</span></td></tr>`).join('')}</tbody></table></div></div>
       <div><div class="panel"><h2>Countermeasures to consider</h2><div class="h3">Ban candidates (most played)</div><ol class="plain">${r.banPlan.map((b) => `<li><b>${esc(b.name)}</b> — ${esc(b.player)}, ${b.games} games (${pct(b.share)} of his games)</li>`).join('')}</ol>
@@ -1763,7 +1767,7 @@ const FIGHT_GUIDE = [
 ];
 function guideTable(rows, template) {
   const [head, ex] = template.split('\n').map((l) => l.split(',')); const exOf = (cols) => cols.split(', ').map((c) => ex[head.indexOf(c)] ?? '').join(', ');
-  return `<div class="tw"><table><thead><tr><th>Column</th><th>What to write</th><th>Example</th><th>Needed</th></tr></thead><tbody>${rows.map(([c, what, need]) => `<tr><td><code data-no-tr>${esc(c)}</code></td><td>${esc(what)}</td><td data-no-tr data-iso>${esc(exOf(c))}</td><td>${need ? '✓' : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="tw"><table class="text"><thead><tr><th>Column</th><th>What to write</th><th>Example</th><th>Needed</th></tr></thead><tbody>${rows.map(([c, what, need]) => `<tr><td><code data-no-tr>${esc(c)}</code></td><td>${esc(what)}</td><td data-no-tr data-iso>${esc(exOf(c))}</td><td>${need ? '✓' : ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 V['pubgm-log'] = () => `${FEAT.coachAi ? coUi().brSection() : ''}<div class="panel"><h2>Log scrims and fights</h2>
   ${S.mode === 'demo' ? DEMO_BANNER + '<p class="empty">Logging is switched off in the demo sandbox.</p>' : `
@@ -1906,6 +1910,13 @@ V['staff-quality'] = () => {
       <td class="n">${r.sessions} (${r.days})</td>${PQ_PARTS.map(([k]) => `<td class="n">${pc(r.parts[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <p class="note">Score: the average of the parts that have records, 0–100. ▲▼: change from the ${win} days before, shown only when both periods have at least ${PQ_MIN} sessions. "Reports filed by next day" counts scrim reports and daily reports entered by the end of the day after the session (WIB). "Plan followed" is the coach's 1–5 rating on scrim reports.</p></div>`;
 };
+// V1.63: the product roadmap (src/core/milestones.js), for the people who run the hub: admins, Head Coach, assistants.
+let RM;
+V['staff-roadmap'] = () => {
+  if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">The roadmap uses operational records only.</p></div>`;
+  return (RM ||= roadmapUi({ S, esc, tag, banner })).page(today(), { reports: S.reports, scrims: S.scrims, cycle: S.cycle, briefs: S.briefs || [], matches: S.wecMatches, cards: S.oppCards },
+    { broken: S.scrimLoad === 'error' || S.reportLoad === 'error' });
+};
 // V1.33: proposals the hub draws from the Dota 2 club data (were on the Dota Team page), next to the review queue.
 function dotaSuggestPanel() {
   if (!titleVisible('Dota 2')) return '';
@@ -1953,7 +1964,7 @@ V['staff-rules'] = () => {
   const r = rule('pubgm-scoring');
   return `<div class="panel"><div class="lead">Rules &amp; decisions</div><p>Every analysis names the rules it depends on. Changing a profile flags the affected views and every objective proposed under the old version.</p>
     ${S.lastFlag ? banner('synth', `<div><b>Changed:</b> ${esc(S.lastFlag.label)}. Affected views: ${S.lastFlag.affected.map(screenName).join(', ')}. Objectives flagged: ${S.lastFlag.objs}.</div>`) : ''}
-    <div class="tw"><table><thead><tr><th>Rule</th><th>Version</th><th>Status</th><th>Source</th><th>Affects</th></tr></thead><tbody>
+    <div class="tw"><table class="text"><thead><tr><th>Rule</th><th>Version</th><th>Status</th><th>Source</th><th>Affects</th></tr></thead><tbody>
     ${S.rules.map((x) => `<tr><td><b>${esc(x.label)}</b><br><span class="note">${esc(x.title)}</span></td><td>${esc(x.version)}</td><td>${tag(x.status === 'confirmed' ? 'c-Verified' : x.status === 'blocked' ? 'c-Blocked' : 'c-Low', x.status)}</td><td class="note">${esc(x.source)}${x.history?.length ? `<br>Last change: ${esc(x.history.at(-1).by)}, ${esc(x.history.at(-1).at.slice(0, 10))} — ${esc(x.history.at(-1).reason)}` : ''}</td><td class="note">${x.affects.map((a) => `<div>${screenName(a)}</div>`).join('')}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="panel"><h2>Update a rule</h2><div class="form">
     <label class="field" for="ruId">Rule<select id="ruId">${S.rules.map((x) => `<option value="${esc(x.id)}">${esc(x.label)} (${esc(x.title)})</option>`).join('')}</select></label>
@@ -1969,7 +1980,7 @@ V['staff-rules'] = () => {
     <p class="note">Recorded from the project decision log; the hub does not change these.</p></div>`;
 };
 
-V['staff-sources'] = () => `<div class="panel"><div class="lead">Sources &amp; limits</div><p>Every dataset the hub reads: when it was collected, how complete it is, and who may see it.</p><div class="tw"><table><thead><tr><th>Source</th><th>Collected</th><th>Scope</th><th>Status</th><th>Access</th></tr></thead><tbody>
+V['staff-sources'] = () => `<div class="panel"><div class="lead">Sources &amp; limits</div><p>Every dataset the hub reads: when it was collected, how complete it is, and who may see it.</p><div class="tw"><table class="text"><thead><tr><th>Source</th><th>Collected</th><th>Scope</th><th>Status</th><th>Access</th></tr></thead><tbody>
   ${SOURCES.map((s) => `<tr><td><b>${esc(s.name)}</b><br><span class="note">${/^https?:/.test(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a>` : esc(s.url)}</span></td><td>${esc(s.collected)}</td><td>${esc(s.scope)}<br><span class="note">${esc(s.completeness)}</span></td><td class="note">${esc(s.status)}</td><td class="note">${esc(s.access)}</td></tr>`).join('')}</tbody></table></div>
   <p class="note">Built ${esc(DATA.builtAt.slice(0, 16).replace('T', ' '))} UTC${$('.edition')?.textContent ? ` · ${esc($('.edition').textContent)}` : ''}.</p></div>`;
 
@@ -2157,7 +2168,7 @@ function metaPage(title) {
     <p>${patch ? `Current patch: <b>${esc(patch.version)}</b> <span class="note">(${esc(patch.source)}${patch.check ? ', to confirm' : ''})</span>` : 'Current patch: <b>TBD</b> — add a "patch" entry.'}</p>
     <p class="note">What is strong, weak, changed or working in the current patch, each with its source. Everything starts "to confirm" until an analyst checks it. Nothing here is our own data: see "Good for us / bad for us" below.</p></div>
   <div class="panel"><h2>Tracker (${entries.length})</h2>
-    ${entries.length ? `<div class="tw"><table><thead><tr><th>Kind</th><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>${entries.map(row).join('')}</tbody></table></div>` : '<p class="empty">No entries yet.</p>'}
+    ${entries.length ? `<div class="tw"><table class="text"><thead><tr><th>Kind</th><th>Item</th><th>Source</th><th>Status</th></tr></thead><tbody>${entries.map(row).join('')}</tbody></table></div>` : '<p class="empty">No entries yet.</p>'}
     <details><summary class="btn">Add an entry</summary><div class="form">
       <label class="field" for="mtC-${fid}">Kind<select id="mtC-${fid}">${META_CATEGORIES.map((c) => `<option value="${c}">${esc(META_LABEL[c])}</option>`).join('')}</select></label>
       <label class="field" for="mtI-${fid}">Hero / map / item / strategy<input type="text" id="mtI-${fid}" list="mtHeroes-${fid}"></label>
@@ -2257,7 +2268,7 @@ V['tour-runbook'] = () => {
   const card = (m) => {
     const n = rb.filter((x) => m.done[x.id]).length;
     return `<div class="obj"><header><div><span class="note">${esc(m.date)}${m.time ? ` ${esc(m.time)}` : ''}${m.stage ? ` · ${esc(m.stage)}` : ''}${m.format ? ` · ${esc(m.format)}` : ''}</span><h3>vs ${esc(m.opponent)}</h3></div>${m.result ? tag(m.result.result === 'won' ? 'c-High' : m.result.result === 'lost' ? 'c-Blocked' : 'c-Medium', `${m.result.result}${m.result.score ? ` ${m.result.score}` : ''}`) : tag('c-Low', `${n}/${rb.length} ready`)}</header>
-      <ul class="plain check">${rb.map((x) => `<li><button type="button" class="tick ${m.done[x.id] ? 'on' : ''}" data-tick="${esc(m.id)}|${esc(x.id)}" aria-pressed="${!!m.done[x.id]}">${m.done[x.id] ? '✓' : ''}</button> <span class="mono">${esc(tLabel(x.t))}</span> ${esc(x.item)} <span class="note">— ${esc(x.owner)}${m.done[x.id] ? ` · ticked by ${esc(m.done[x.id].by)}` : ''}</span></li>`).join('')}</ul>
+      <ul class="plain check">${rb.map((x) => `<li><button type="button" class="tick ${m.done[x.id] ? 'on' : ''}" data-tick="${esc(m.id)}|${esc(x.id)}" aria-pressed="${!!m.done[x.id]}">${m.done[x.id] ? '✓' : ''}</button><b class="ck-t">${esc(tLabel(x.t))}</b><span>${esc(x.item)}${x.owner && x.owner !== '—' ? ` <span class="note">${esc(x.owner)}${m.done[x.id] ? ` · ticked by ${esc(m.done[x.id].by)}` : ''}</span>` : ''}</span></li>`).join('')}</ul>
       ${m.result ? `<p class="note">Result recorded by ${esc(m.result.by)}.</p>` : `<div class="form"><label class="field" for="wrR-${m.id}">Result<select id="wrR-${m.id}"><option value="">—</option><option>won</option><option>lost</option><option>draw</option><option>placed</option></select></label><label class="field" for="wrS-${m.id}">Score / placement<input type="text" id="wrS-${m.id}" placeholder="2-1 or 3rd, 45 pts"></label></div>`}
       <div class="toolbar">${m.result ? '' : `<button class="btn" type="button" data-wm-result="${esc(m.id)}">Save result</button>`}${m.opponent !== 'TBD' ? `<button class="btn" type="button" data-card="${esc(m.title)}|${esc(m.opponent)}">Opponent card</button>` : ''}<button class="btn" type="button" data-series="${esc(m.id)}">Between-games sheet (${m.games.length})</button><span class="msg" id="wmMsg-${m.id}"></span></div></div>`;
   };
@@ -2284,7 +2295,7 @@ V['tour-runbook'] = () => {
 function reportedPanel(t) {
   const rs = REPORTED_SCHEDULE[t]; if (!rs) return '';
   return `<div class="panel"><h2>Reported schedule — not official</h2><p class="note">${esc(rs.source)}</p>
-    <div class="tw"><table><thead><tr><th>Date</th><th>Stage</th><th>Opponent</th><th>Format</th><th></th></tr></thead><tbody>${rs.matches.map((r, i) => `<tr><td class="mono">${esc(r.date)}</td><td>${esc(r.stage)}<div class="note">${esc(r.when)}</div></td><td><b>${esc(r.opponent)}</b></td><td>${esc(r.format)}</td><td>${onTracker(S.wecMatches, t, r) ? '<span class="note">on the tracker</span>' : `<button class="btn small" type="button" data-wm-reported="${i}">Add to match tracker</button>`}</td></tr>`).join('')}</tbody></table></div>
+    <div class="tw"><table class="text"><thead><tr><th>Date</th><th>Stage</th><th>Opponent</th><th>Format</th><th></th></tr></thead><tbody>${rs.matches.map((r, i) => `<tr><td class="mono">${esc(r.date)}</td><td>${esc(r.stage)}<div class="note">${esc(r.when)}</div></td><td><b>${esc(r.opponent)}</b></td><td>${esc(r.format)}</td><td>${onTracker(S.wecMatches, t, r) ? '<span class="note">on the tracker</span>' : `<button class="btn small" type="button" data-wm-reported="${i}">Add to match tracker</button>`}</td></tr>`).join('')}</tbody></table></div>
     <span class="msg" id="wmRepMsg"></span></div>`;
 }
 
@@ -2318,7 +2329,7 @@ function vodPanel(title) {
   const list = S.vods.filter((v) => v.title === title && v.kind !== 'own').sort((a, b) => a.nation.localeCompare(b.nation) || (b.date || '').localeCompare(a.date || ''));
   return `<div class="panel"><h2>Rival VOD library — ${esc(title)}</h2>
     <p class="note">Links to rival games, tagged so any coach can find them. A reviewed VOD can become a competitor note with the link as its source. The hub stores links only, not video.</p>
-    ${list.length ? `<div class="tw"><table><thead><tr><th>Nation</th><th>Event</th><th>Tags</th><th>Notes</th><th>Review</th></tr></thead><tbody>${list.map((v) => `<tr><td><b>${esc(v.nation)}</b>${v.players ? `<br><span class="note">${esc(v.players)}</span>` : ''}</td>
+    ${list.length ? `<div class="tw"><table class="text"><thead><tr><th>Nation</th><th>Event</th><th>Tags</th><th>Notes</th><th>Review</th></tr></thead><tbody>${list.map((v) => `<tr><td><b>${esc(v.nation)}</b>${v.players ? `<br><span class="note">${esc(v.players)}</span>` : ''}</td>
       <td><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.event)}</a><br><span class="note">${esc(v.date)}${v.game ? ` · ${esc(v.game)}` : ''} · added by ${esc(v.by)}</span></td>
       <td>${v.tags.map((x) => tag('k-observed', x)).join(' ')}</td><td>${esc(v.notes)}${v.reviewNote ? `<br><b>Review:</b> ${esc(v.reviewNote)}` : ''}</td>
       <td>${v.reviewed ? `${tag('c-Verified', 'reviewed')}<br><span class="note">${esc(v.reviewedBy)}</span>${S.mode === 'demo' ? '' : `<br><button class="btn small" type="button" data-vod-note="${esc(v.id)}">Make competitor note</button>`}` : S.mode === 'demo' ? '' : `<input type="text" id="vrN-${esc(v.id)}" aria-label="Review note" placeholder="Key takeaway"><button class="btn small" type="button" data-vod-review="${esc(v.id)}">Mark reviewed</button>`}<span class="msg" id="vrMsg-${esc(v.id)}"></span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No VOD added for this title yet.</p>'}
@@ -2340,7 +2351,7 @@ function partnerPanel(title) {
   const list = S.partners.filter((p) => p.title === title);
   return `<div class="panel"><h2>Sparring partner bank — ${esc(title)}</h2>
     <p class="note">Teams we can scrim, how strong they are, and which rival nation they play like. Record which staff member holds the contact; no phone numbers or personal details here. Partners appear as suggestions when planning a scrim.</p>
-    ${list.length ? `<div class="tw"><table><thead><tr><th>Team</th><th>Level</th><th>Plays like</th><th>Availability</th><th>Contact held by</th><th class="n">Scrims done</th></tr></thead><tbody>${list.map((p) => { const st = partnerStats(p, S.scrims); return `<tr><td><b>${esc(p.name)}</b>${p.region ? `<br><span class="note">${esc(p.region)}</span>` : ''}</td><td>${esc(p.level)}</td><td>${p.resembles ? `${esc(p.resembles)}${p.why ? `<br><span class="note">${esc(p.why)}</span>` : ''}` : '—'}</td><td>${esc(p.availability || '—')}</td><td>${esc(p.contactOwner)}</td><td class="n">${st.scrims}${st.last ? `<br><span class="note">last ${esc(st.last)}</span>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">No partner in the bank yet.</p>'}
+    ${list.length ? `<div class="tw"><table class="text"><thead><tr><th>Team</th><th>Level</th><th>Plays like</th><th>Availability</th><th>Contact held by</th><th class="n">Scrims done</th></tr></thead><tbody>${list.map((p) => { const st = partnerStats(p, S.scrims); return `<tr><td><b>${esc(p.name)}</b>${p.region ? `<br><span class="note">${esc(p.region)}</span>` : ''}</td><td>${esc(p.level)}</td><td>${p.resembles ? `${esc(p.resembles)}${p.why ? `<br><span class="note">${esc(p.why)}</span>` : ''}` : '—'}</td><td>${esc(p.availability || '—')}</td><td>${esc(p.contactOwner)}</td><td class="n">${st.scrims}${st.last ? `<br><span class="note">last ${esc(st.last)}</span>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">No partner in the bank yet.</p>'}
     ${S.mode === 'demo' ? '' : `<details><summary class="btn">Add a partner</summary><div class="form">
       <label class="field" for="ptN-${fid}">Team<input type="text" id="ptN-${fid}"></label>
       <label class="field" for="ptL-${fid}">Level<select id="ptL-${fid}">${LEVELS.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>
@@ -2393,7 +2404,8 @@ function mdHtml(md) {
   const out = []; let tbl = null, ul = false;
   // A column of short values (counts, records, dates) reads from the right, a column of words from the left.
   const flush = () => { if (tbl) { const num = tbl[0].map((c, i) => i > 0 && tbl.slice(1).every((r) => (r[i] || '').length <= 22 && /^([\d—]|no\b|none)/.test(r[i] || '—'))); const n = (i) => (num[i] ? ' class="n"' : '');
-    out.push(`<div class="tw"><table><thead><tr>${tbl[0].map((c, i) => `<th${n(i)}>${esc(c)}</th>`).join('')}</tr></thead><tbody>${tbl.slice(1).map((r) => `<tr>${r.map((c, i) => `<td${n(i)}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`); tbl = null; } if (ul) { out.push('</ul>'); ul = false; } };
+    const words = tbl.slice(1).some((r) => r.some((c) => c.length > 28));   // a column of sentences: one block per row on phones
+    out.push(`<div class="tw"><table${words ? ' class="text"' : ''}><thead><tr>${tbl[0].map((c, i) => `<th${n(i)}>${esc(c)}</th>`).join('')}</tr></thead><tbody>${tbl.slice(1).map((r) => `<tr>${r.map((c, i) => `<td${n(i)}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`); tbl = null; } if (ul) { out.push('</ul>'); ul = false; } };
   for (const l of md.split('\n')) {
     if (l.startsWith('|')) { if (/^\|[-| ]+\|$/.test(l)) continue; (tbl ||= []).push(l.slice(1, -1).split('|').map((x) => x.trim())); continue; }
     if (l.startsWith('- ')) { if (tbl) flush(); if (!ul) { out.push('<ul class="plain">'); ul = true; } out.push(`<li>${esc(l.slice(2))}</li>`); continue; }
@@ -2427,9 +2439,9 @@ V['comp-overview'] = () => {
   return `${compHead('Competitor <em>analysis</em>', 'Every nation we have met or may meet, across all seven titles, in one place. Pick a nation to see everything the staff hold on it.')}
   <div class="stats"><div class="stat"><span class="k">Nations in our fields</span><span class="v">${crossTitle(compData(), { includeEfootballUnscouted: true }).length}</span></div><div class="stat"><span class="k">In 2+ of our titles</span><span class="v">${multi.length}</span></div><div class="stat"><span class="k">Main threats set</span><span class="v">${threats.length}</span></div><div class="stat"><span class="k">Nations with notes</span><span class="v">${rows.filter((r) => r.notes).length}</span></div></div>
   ${threats.length ? `<div class="panel"><h2>Main threats (staff)</h2><ul class="plain">${threats.map((x) => `<li>${tierTag('main threat', SHORT[x.title])} <b>${esc(x.nation)}</b> — ${esc(x.tierWhy)} <span class="note">(${esc(x.tierBy)})</span></li>`).join('')}</ul></div>` : ''}
-  <div class="panel"><h2>All nations</h2>
-    <p class="note">Sorted by main threats, then how many of our titles they enter, then notes. ${S.compAllEf ? '' : 'eFootball-only nations are hidden until someone scouts them.'} <button class="btn small" type="button" id="compEf">${S.compAllEf ? 'Hide' : 'Show'} eFootball-only nations</button></p>
-    <div class="tw"><table><thead><tr><th>Nation</th><th>Titles (staff tier)</th><th class="n">Notes</th><th class="n">VODs</th><th class="n">Stand-in scrims</th><th>Last update</th></tr></thead><tbody>
+  <div class="panel"><div class="ph"><h2>All nations</h2><button class="btn small" type="button" id="compEf">${S.compAllEf ? 'Hide' : 'Show'} eFootball-only nations</button></div>
+    <p class="note">Sorted by main threats, then how many of our titles they enter, then notes. ${S.compAllEf ? '' : 'eFootball-only nations are hidden until someone scouts them.'}</p>
+    <div class="tw"><table class="text"><thead><tr><th>Nation</th><th>Titles (staff tier)</th><th class="n">Notes</th><th class="n">VODs</th><th class="n">Stand-in scrims</th><th>Last update</th></tr></thead><tbody>
     ${rows.map((r) => `<tr><td><button class="linkbtn" type="button" data-nation="${esc(r.nation)}">${esc(r.nation)}</button></td><td>${r.per.map((x) => tierTag(x.tier, `${SHORT[x.title]}${x.tier === 'not assessed' ? '' : ` · ${x.tier}`}`)).join(' ')}</td><td class="n">${r.notes || '—'}</td><td class="n">${r.vods || '—'}</td><td class="n">${r.scrimsDone || '—'}</td><td class="note">${esc(r.updated || '—')}</td></tr>`).join('')}</tbody></table></div></div>`;
 };
 
@@ -2457,7 +2469,7 @@ V['comp-coverage'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">Operational records only.</p></div>`;
   const C = coverage(compData());
   return `${compHead('Scouting coverage', 'How much of each field the staff have scouted, and who to scout next. Suggestions: nations with no notes first, then notes older than 21 days; within each, the staff\'s threat tier first, then nations we meet in several titles (one piece of work helps more coaches).')}
-  <div class="panel"><div class="tw"><table><thead><tr><th>Title</th><th>Focus owner</th><th class="n">Field</th><th class="n">With notes</th><th class="n">Tier set</th><th class="n">VOD reviewed</th><th class="n">Notes over 21 days old</th><th>Scout next (suggestion)</th></tr></thead><tbody>
+  <div class="panel"><div class="tw"><table class="text"><thead><tr><th>Title</th><th>Focus owner</th><th class="n">Field</th><th class="n">With notes</th><th class="n">Tier set</th><th class="n">VOD reviewed</th><th class="n">Notes over 21 days old</th><th>Scout next (suggestion)</th></tr></thead><tbody>
   ${C.map((c) => `<tr><td><b>${esc(c.title)}</b></td><td>${esc(owner(c.title).name)}</td><td class="n">${c.field}</td><td class="n">${c.noted} (${c.field ? Math.round((c.noted / c.field) * 100) : 0}%)</td><td class="n">${c.tiered}</td><td class="n">${c.vodRev}</td><td class="n">${c.stale.length || '—'}</td><td>${c.next.map((x) => `<button class="linkbtn" type="button" data-nation="${esc(x)}">${esc(x)}</button>`).join(', ') || 'Field covered'}</td></tr>`).join('')}</tbody></table></div>
   <p class="note">eFootball's finals format is not published; its 96-nation list is the entry list, not the bracket.</p></div>`;
 };
@@ -2572,7 +2584,7 @@ V['comp-rosters'] = () => {
     return `<div class="obj"><header><div><span class="note">${tm.coach ? `Coach ${esc(tm.coach)} · ` : ''}last checked ${esc(st.last.date)} (${esc(st.last.by)})</span><h3>${esc(n)}</h3></div>${st.due ? tag('c-Low', 'check due') : tag('c-Verified', 'checked')}${st.changed.length ? ` ${tag('c-Blocked', 'roster changed')}` : ''}</header>
       ${tm.note ? `<p class="note">${esc(tm.note)}</p>` : ''}
       ${st.changed.map((c) => `<p class="flag-check">${esc(c.date)} (${esc(c.by)}): ${c.added.length ? `added ${c.added.map(esc).join(', ')}` : ''}${c.added.length && c.removed.length ? '; ' : ''}${c.removed.length ? `removed ${c.removed.map(esc).join(', ')}` : ''}${c.coachTo ? `${c.added.length || c.removed.length ? '; ' : ''}coach ${esc(c.coachFrom || '—')} → ${esc(c.coachTo)}` : ''}</p>`).join('')}
-      <div class="tw"><table><thead><tr><th>Player</th><th>Role</th><th>Club</th><th>${esc(ACCOUNT_KIND[t] || 'Account')}</th>${t === 'Dota 2' ? '<th>Most played since 7.41 (club tournament games)</th>' : ''}</tr></thead><tbody>
+      <div class="tw"><table class="text"><thead><tr><th>Player</th><th>Role</th><th>Club</th><th>${esc(ACCOUNT_KIND[t] || 'Account')}</th>${t === 'Dota 2' ? '<th>Most played since 7.41 (club tournament games)</th>' : ''}</tr></thead><tbody>
       ${tm.players.map((p) => { const pool = t === 'Dota 2' ? dotaPool(n, p.ign, DATA) : null;
         return `<tr><td><b>${esc(p.ign)}</b>${p.captain ? ' <span class="note">(C)</span>' : ''}${p.flags.map((f) => `<div class="note">⚠ ${esc(f)}</div>`).join('')}${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}</td><td>${esc(p.role || '—')}</td><td>${esc(p.club || '—')}</td>
         <td>${p.account ? (t === 'Dota 2' && /^\d+$/.test(p.account) ? `<a href="https://www.opendota.com/players/${esc(p.account)}" target="_blank" rel="noopener">${esc(p.account)}</a>` : esc(p.account)) : '<span class="note">not found yet</span>'}${p.accountNote ? `<div class="note">${esc(p.accountNote)}</div>` : ''}</td>
@@ -2738,6 +2750,7 @@ function render() {
   if (S.lang !== 'id') pluralDom($('#main'));
   // V1.63: every day on screen reads "23 Nov" (last, so the translations above still match the original text).
   dateDom($('#main'), S.lang, localDay());
+  labelCells($('#main'));
   if (!sameRoute) centreTab();
   if (kept) restoreForms(kept);
   if (!sameRoute) S.focusSessionHeading = view === 'daily-sessions' || viewParams().has('record');
@@ -2752,6 +2765,18 @@ function render() {
   attachDonny();
   if (WR) WR.attach();
   if (CAP) CAP.attachLocalScanner();
+}
+// On phones a table of sentences (table.text) becomes one block per row, so each cell carries its column name, and an
+// empty cell is left out. Done after the translation: the names are then in the reader's language.
+function labelCells(root) {
+  for (const t of root.querySelectorAll('table.text')) {
+    const names = [...t.tHead.rows[0].cells].map((c) => c.textContent.trim());
+    for (const tr of t.tBodies[0].rows) [...tr.cells].forEach((c, i) => {
+      if (!i) return;
+      c.dataset.l = names[i] || ''; if (/^[—-]?$/.test(c.textContent.trim())) c.classList.add('nil');
+      const v = document.createElement('div'); v.append(...c.childNodes); c.append(v);
+    });
+  }
 }
 // The tab bar scrolls sideways on narrow screens: bring the page you opened into sight.
 function centreTab() {

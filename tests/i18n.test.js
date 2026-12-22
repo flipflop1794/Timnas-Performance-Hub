@@ -46,6 +46,8 @@ test('page in Bahasa Indonesia: toggle, stable redraws, option values kept, logi
   d.getElementById('rdT').value = 'CS2'; d.getElementById('rdT').dispatchEvent(new dom.window.Event('change', { bubbles: true })); await wait();
   await wait(); assert.match(main(), /Achmad Rismana Handachnie/); assert.doesNotMatch(main(), /Risalma/); // his CS2 list only
   dom.window.location.hash = 'tour-runbook'; dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange')); await wait();
+  // V1.63: it opens on the title of the next event; the rest of this test is about Dota 2.
+  const pick = d.getElementById('tourT'); pick.value = 'Dota 2'; pick.dispatchEvent(new dom.window.Event('change', { bubbles: true })); await wait();
   assert.match(main(), /Runbook hari pertandingan — Dota 2/); assert.match(main(), /Pekan turnamen/);
   d.getElementById('wmD').value = '2026-12-01'; d.getElementById('wmAdd').click(); await wait();
   assert.equal(d.getElementById('wmAddMsg').textContent, 'Date must fall within WEC (2026-12-15 to 2026-12-20).'); // validation messages stay in English

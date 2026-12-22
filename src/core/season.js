@@ -9,7 +9,9 @@ const ALL = ['Dota 2', 'PUBG Mobile', 'MLBB', 'MLBB Women', 'eFootball', 'CS2', 
 
 export const SEASON = [
   { id: 'wec-2026', name: 'IESF WEC 2026', short: 'WEC', start: '2026-12-15', end: '2026-12-20', place: L('ICE BSD City, Banten', 'ICE BSD City, Banten'), titles: ALL,
-    note: L('', ''), source: 'https://wec.iesf.org/' },
+    note: L('', ''), source: 'https://wec.iesf.org/',
+    // Final results, 20 Dec 2026: https://iesf.org/news/indonesia-grand-champion-wec26-main (the quarterfinals and playoffs: Indonesian press).
+    overall: L('overall champion', 'juara umum'), results: { 'Dota 2': 'gold', MLBB: 'gold', 'MLBB Women': 'gold', 'PUBG Mobile': 'bronze', eFootball: 'quarterfinal', CS2: 'quarterfinal', 'CS2 Women': 'playoffs' } },
   { id: 'fifae-2026', name: 'FIFAe Finals 2026', short: 'FIFAe Finals', start: '2027-01-11', end: '2027-01-17', place: L('Tokyo, Japan', 'Tokyo, Jepang'), titles: ['eFootball'],
     note: L('eFootball is played on 15–17 January. Indonesia qualified on console before the event was moved from Jeddah; confirm the entry with PB ESI.', 'eFootball dimainkan 15–17 Januari. Indonesia lolos di konsol sebelum event dipindah dari Jeddah; konfirmasi keikutsertaan ke PB ESI.'),
     source: 'https://www.fifa.gg/fifae-finals-2026' },
@@ -23,6 +25,14 @@ export const SEASON = [
     note: L('Moved from 2026. The days in November are not published.', 'Dipindah dari 2026. Tanggal pastinya di bulan November belum diumumkan.'),
     source: 'https://esportsnationscup.com/en' },
 ];
+
+// Announced without dates, so they cannot be counted down to or placed on the line.
+export const ANNOUNCED = [
+  { id: 'wec-2027', name: 'IESF WEC 2027', place: L('Astana, Kazakhstan', 'Astana, Kazakhstan'), titles: ALL, source: 'https://iesf.org/news/wec27-host-astana' },
+];
+// How a team finished, for the last event played.
+export const FINISH = { gold: L('gold', 'emas'), silver: L('silver', 'perak'), bronze: L('bronze', 'perunggu'), quarterfinal: L('quarterfinal', 'perempat final'), playoffs: L('playoffs', 'playoff') };
+const LAST_DAYS = 60;
 
 const dayN = (d) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86400000);
 const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
@@ -53,6 +63,14 @@ export function matchEvents(asOf, title) {
   const mine = SEASON.filter((e) => !e.month && !e.reported && e.titles.includes(title));
   const ahead = mine.filter((e) => lastDay(e) >= asOf); const past = mine.filter((e) => lastDay(e) < asOf).reverse();
   return [...ahead, ...past];
+}
+
+// The last event played, while it is still news (60 days): { event, results: [[title, finish]] } for the titles asked
+// for, best finish first. Null when there is none with results written down.
+export function lastEvent(asOf, titles = null) {
+  const e = SEASON.filter((x) => x.results && lastDay(x) < asOf && daysUntil(lastDay(x), asOf) <= LAST_DAYS).sort((a, b) => lastDay(b).localeCompare(lastDay(a)))[0]; if (!e) return null;
+  const order = Object.keys(FINISH); const results = Object.entries(e.results).filter(([t]) => !titles || titles.includes(t)).sort((a, b) => order.indexOf(a[1]) - order.indexOf(b[1]));
+  return results.length ? { event: e, results } : null;
 }
 
 // Position (0-100) of a day on the line from asOf to the end of the calendar, for the season strip.

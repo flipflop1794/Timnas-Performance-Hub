@@ -85,7 +85,9 @@ test('page: MLBB observation goes to Aufa, MLBB Women to Fayad; board covers all
   await h.as('fayad'); assert.match(h.text(), /Late turtle setups/);
   await h.go('board');
   for (const t of ['Dota 2', 'MLBB', 'MLBB Women', 'PUBG Mobile', 'eFootball', 'CS2', 'CS2 Women']) assert.match(h.text(), new RegExp(t));
-  assert.match(h.text(), /Overall-title \(Juara Umum\) scoring: not published/);
+  // V1.63: WEC 2026 is over, so the board opens with how it went, and puts the results beside the plan's estimates.
+  assert.match(h.text(), /IESF WEC 2026 is over: Indonesia is overall champion, with 3 golds and 1 bronze/); assert.match(h.text(), /The plan expected about 2\.4 golds\. Indonesia won 3\./);
+  assert.deepEqual([...h.d.querySelectorAll('.medal')].map((x) => x.textContent), ['gold', 'gold', 'bronze', 'gold']);
   assert.match(h.text(), /Not computed by the hub and not evidence/);
 });
 

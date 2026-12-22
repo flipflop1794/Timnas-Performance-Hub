@@ -408,6 +408,20 @@ test('V1.19 leadership: lands on the Main dashboard, sees every title, cannot sa
   assert.deepEqual([...indra.d.querySelectorAll('#main tbody tr')].map((tr) => tr.cells[0].textContent), ['MLBB'], 'a title coach sees only his title on the dashboard');
 });
 
+test('V1.63 roadmap: for the people who run the hub, counted from their records; nobody else gets the page', async () => {
+  const B = world(); const day = localDay(); const at = new Date().toISOString();
+  people.ketua = { id: 'u-ketua', email: 'ketua@example.test', password: 'pw-ketua-123', name: 'Ketua BTN', roles: ['leadership'], titles: [] }; B.addUser(people.ketua);
+  for (let i = 0; i < 4; i++) B.tables.scrim_reports.push({ id: `rm${i}`, title: 'MLBB', data: { id: `rm${i}`, title: 'MLBB', date: shiftDay(day, -i), by: 'x', partner: 'p', result: { mode: 'wl', won: 1, lost: 0, drawn: 0 }, focus: 'f', progress: 5, worked: 'w', adjust: 'a', notes: [], origin: 'operational', createdAt: at }, created_by: 'u-aufa', created_at: at, updated_at: at });
+  const f = await open(B, 'fayad', 'staff-roadmap'); for (let i = 0; i < 40 && !/MLBB 1,/.test(f.text()); i++) await sleep(50);
+  assert.match(f.d.getElementById('tabs').textContent, /Roadmap/); assert.equal(f.d.querySelectorAll('.rm > li').length, 20); assert.equal(f.d.querySelectorAll('.rm-cells i').length, 20);
+  assert.match(f.text(), /Weeks reached, of the last 4: MLBB 1, MLBB Women 0, eFootball 0, PUBG Mobile 0/);
+  // Phones show a table of sentences as blocks: every cell knows its column, an empty one is marked to be left out.
+  const row = f.d.querySelector('table.rm-build tbody tr'); assert.deepEqual([...row.cells].slice(1).map((c) => c.dataset.l), ['What it does', 'Size', 'Checks', 'Pattern from']); assert.ok(row.cells[4].classList.contains('nil'));
+  // In Indonesian the page is Indonesian.
+  await f.click('#langBtn'); assert.match(f.d.getElementById('tabs').textContent, /Peta jalan/); assert.match(f.text(), /Dua puluh pemeriksaan/); assert.doesNotMatch(f.text(), /Under way|What to build/);
+  for (const who of ['indra', 'ketua']) { const p = await open(B, who, 'staff-roadmap'); assert.doesNotMatch(p.d.getElementById('tabs').textContent, /Roadmap/, who); assert.doesNotMatch(p.text(), /Twenty checks/, who); }
+});
+
 test('V1.16 practice quality: leadership compares titles; a title coach sees only his own', async () => {
   const B = world();
   const day = localDay();

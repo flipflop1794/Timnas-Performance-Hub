@@ -74,7 +74,7 @@ export function pelatnasUi(ctx) {
     const head = `${esc(s.time || 'Time TBD')} · <b>${esc(s.title)}</b> · ${esc(KIND_LABEL[s.kind] || s.kind)}${s.partner ? ` vs ${esc(s.partner)}` : ''}`;
     return `<div class="panel"><h3 class="h3">${head}</h3>
       <p class="note">Owner: ${esc(s.owner || '—')}${s.status === 'done' ? ' · logged' : ''}${rec ? ` · attendance saved by ${esc(rec.by)} at ${esc(rec.at.slice(11, 16))} UTC` : ''}</p>
-      ${players.length ? `<div class="tw"><table><thead><tr><th>Player</th><th>Attendance</th></tr></thead><tbody>${players.map(row).join('')}</tbody></table></div>
+      ${players.length ? `<div class="tw"><table class="att"><thead><tr><th>Player</th><th>Attendance</th></tr></thead><tbody>${players.map(row).join('')}</tbody></table></div>
         <div class="toolbar"><button class="btn" type="button" data-pl-allpresent="${esc(s.id)}">Everyone present</button>
           <input id="plNote-${esc(sid(s.id))}" placeholder="Note (optional, no health details)" value="${esc(rec?.note || '')}" aria-label="Note">
           <button class="btn primary" type="button" data-pl-saveatt="${esc(s.id)}">Save attendance</button><span class="msg" id="msg-pl-${esc(sid(s.id))}" role="status"></span></div>`
@@ -92,7 +92,7 @@ export function pelatnasUi(ctx) {
     return `${campPanel()}
       <div class="panel"><h2>Player availability</h2>
         <p>${total.answered} of ${total.players} players have answered.</p>
-        <div class="tw"><table><thead><tr><th>Title</th><th class="n">Players</th><th class="n">All of it</th><th class="n">Part</th><th class="n">Not available</th><th>Still to answer</th></tr></thead><tbody>
+        <div class="tw"><table class="text"><thead><tr><th>Title</th><th class="n">Players</th><th class="n">All of it</th><th class="n">Part</th><th class="n">Not available</th><th>Still to answer</th></tr></thead><tbody>
         ${sum.map((r) => `<tr><td><button type="button" class="linkish" data-pl-title="${esc(r.title)}">${esc(r.title)}</button></td><td class="n">${r.players}</td><td class="n">${r.full}</td><td class="n">${r.part}</td><td class="n">${r.none}</td><td>${r.open.length ? esc(r.open.join(', ')) : tag('c-High', 'all answered')}</td></tr>`).join('')}
         </tbody></table></div></div>
       <div class="panel"><h2>Ask the players</h2>

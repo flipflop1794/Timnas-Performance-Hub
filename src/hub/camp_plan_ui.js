@@ -62,7 +62,7 @@ export function campPlanUi(ctx) {
       const cls = `cp-day cp-${day.level}${d === today ? ' cp-today' : ''}${d === sel ? ' cp-sel' : ''}${d < today && day.level !== 'off' && !day.status ? ' cp-miss' : ''}`;
       return `<td><button type="button" class="${cls}" data-cp-day="${d}" aria-pressed="${d === sel}" aria-label="${esc(`${d}, ${C.LEVELS[day.level].label}${day.status ? `, ${C.STATUS_LABEL[day.status]}` : ''}`)}">
         <span class="cp-n">${n}${day.status ? ` <b class="cp-m cp-m-${day.status}">${MARK[day.status]}</b>` : ''}</span>
-        <span class="cp-l">${esc(C.LEVELS[day.level].label)}</span>${first ? `<span class="cp-ph">W${wi + 1} · ${esc(C.PHASE[plan.weeks[wi].phase].label)}</span>` : ''}</button></td>`;
+        <span class="cp-l" data-h="${day.level === 'off' ? (S.lang === 'id' ? 'Libur' : 'Off') : `${C.LEVELS[day.level].hours} ${S.lang === 'id' ? 'jam' : 'h'}`}">${esc(C.LEVELS[day.level].label)}</span>${first ? `<span class="cp-ph">W${wi + 1}<span class="cp-pn">${esc(C.PHASE[plan.weeks[wi].phase].label)}</span></span>` : ''}</button></td>`;
     };
     return `<div class="panel"><h2>Monthly timeline</h2>
       <div class="cp-legend">${C.LEVEL_IDS.map((l) => `<span class="cp-key cp-${l}">${esc(C.LEVELS[l].label)} · ${C.LEVELS[l].hours} h</span>`).join('')}${near.map((e) => `<span class="cp-key cp-event" data-no-tr>${esc(e.short)} ${esc(niceRange(e.start, e.end, S.lang))}</span>`).join('')}<span class="note">✓ as planned · ½ partly · ✗ not run · dashed = past day not marked</span></div>

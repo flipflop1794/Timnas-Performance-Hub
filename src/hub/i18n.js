@@ -57,7 +57,7 @@ const EXACT = {
   'see WEC roster': 'lihat roster WEC', 'Scoring table': 'Tabel poin', 'Live coaching / external tools during matches': 'Live coaching / alat eksternal saat pertandingan',
    'Where the cycle is not running': 'Title yang siklusnya belum berjalan',
   '— no accepted objective. Nothing proposed yet.': '— belum ada objektif diterima. Belum ada usulan.', 'Every title has an accepted objective.': 'Semua title sudah punya objektif yang diterima.',
-  'BOD planning assumptions (29 Oct, v3)': 'Asumsi perencanaan BOD (29 Okt, v3)', 'Plan estimate': 'Estimasi rencana',
+  'BOD planning assumptions for WEC 2026 (29 Oct, v3)': 'Asumsi perencanaan BOD untuk WEC 2026 (29 Okt, v3)', 'Plan estimate': 'Estimasi rencana',
   'v3 total ≈ 2.4 golds base, 16% chance of 4+ (decision log). Revise in the planning workbook, not here.': 'Total v3 ≈ 2,4 emas (dasar), peluang 4+ emas 16% (log keputusan). Revisi di workbook perencanaan, bukan di sini.',
   // Brief
   'Week ending': 'Pekan berakhir', 'Copy text': 'Salin teks', 'Download .md': 'Unduh .md', 'By title': 'Per title', Owner: 'Penanggung jawab',
@@ -528,7 +528,7 @@ const EXACT = {
   'Preview — Coach Donny\'s Athlete Readiness System (Future Integration).': 'Pratinjau — Sistem Kesiapan Atlet Coach Donny (Integrasi Mendatang).',
   'Freshness (low = tired) (1–5)': 'Kesegaran (rendah = lelah) (1–5)', 'Body (low = sore) (1–5)': 'Kondisi badan (rendah = nyeri) (1–5)', 'Stress (low = stressed) (1–5)': 'Stres (rendah = stres) (1–5)',
   'Lobby (BR)': 'Lobi (BR)', 'Custom scenario': 'Skenario khusus', 'Internal (5v5 / split)': 'Internal (5v5 / bagi tim)', 'Aufa / Dota 2 coach': 'Aufa / pelatih Dota 2', 'Aufa / MLBB coach': 'Aufa / pelatih MLBB',
-  'MLBB Women coach': 'Pelatih MLBB Women', 'Fayad / PUBGM coach': 'Fayad / pelatih PUBGM', 'eFootball coach (TBD)': 'Pelatih eFootball (TBD)', 'CS2 coach': 'Pelatih CS2', 'CS2 Women coach': 'Pelatih CS2 Women',
+  'MLBB Women coach': 'Pelatih MLBB Women', 'Fayad / PUBGM coach': 'Fayad / pelatih PUBGM', 'eFootball coach (TBD)': 'Pelatih eFootball (TBD)', 'eFootball coach': 'Pelatih eFootball', 'CS2 coach': 'Pelatih CS2', 'CS2 Women coach': 'Pelatih CS2 Women',
   'Games it is based on': 'Jumlah game yang mendasari', 'Send to review': 'Kirim untuk review',  
   'Scrim ID, VOD link, match': 'ID scrim, link VOD, pertandingan', 'e.g. Red-side drafts lose the lane-priority heroes in phase 1': 'mis. di red side, hero prioritas lane hilang di fase 1',
   '(off). Rows stay in this browser tab only and are lost on reload.': '(tidak aktif). Baris hanya tersimpan di tab browser ini dan hilang saat dimuat ulang.', '1–5 staff estimate ·': '1–5 estimasi staf ·', '0 = alive at end ·': '0 = hidup sampai akhir ·',
@@ -650,7 +650,7 @@ const PREFIX = [
   ["One report per sparring partner.", "Satu laporan per lawan sparring. Tulis di hari yang sama selagi masih segar. Laporan tidak bisa diedit setelahnya: tambahkan catatan koreksi. Hanya catatan performa: tanpa data kesehatan, pribadi, atau kontak (wellbeing lewat Coach Donny)."],
   ["Progress is the coach's rating", "Progres adalah penilaian pelatih tentang seberapa dekat tim mengikuti rencana hari itu. Tidak dihitung otomatis, dan nilai dari pelatih berbeda tidak bisa dibandingkan langsung."],
   ["Numbers in the day columns", "Angka di kolom hari adalah jumlah sesi yang dilaporkan pada hari itu. Tidak setiap title berlatih tiap hari, jadi hari kosong belum tentu terlewat."],
-  ['One line per title: who owns it', 'Satu baris per title: siapa penanggung jawabnya, bukti apa yang ada, apakah siklus coaching berjalan, dan apa hambatannya. Aturan poin Juara Umum belum dipublikasikan, jadi papan ini tidak menghitung klasemen medali.'],
+  ['One line per title: who owns it', 'Satu baris per title: siapa penanggung jawabnya, bukti apa yang ada, apakah siklus coaching berjalan, dan apa hambatannya. Klasemen medali tidak dihitung di sini: aturan poin Juara Umum belum dimasukkan.'],
   ['Staff estimates of each title\'s gold chance', 'Estimasi staf tentang peluang emas tiap title dari rencana BOD. Tidak dihitung oleh hub dan bukan bukti: ditampilkan agar staf bisa melihat di mana rencana mengharapkan emas dan merevisinya.'],
   ['One page for Fayad and the BOD', 'Satu halaman untuk Fayad dan BOD, dibuat dari data yang sama dengan yang dipakai staf. Hanya angka tingkat tim: tanpa nilai wellbeing individu, tanpa peluang menang. Tidak ada yang dikirim dari sini; Fayad yang memutuskan apa yang disampaikan ke BOD.'],
   ['WEC finals: 2026-12-15 to 2026-12-20', 'Final WEC: 15–20 Desember 2026, ICE BSD City, Banten. Satu runbook hari pertandingan per title, lalu satu kartu per pertandingan WEC dengan checklist yang dicentang oleh yang mengerjakannya.'],
@@ -1076,6 +1076,7 @@ Object.assign(LEADS, {
 Object.assign(EXACT, {
   // Main dashboard, My day
   "Where each national team stands, from the staff's own records. Team level only: no individual wellbeing values, no compensation, no win probabilities.": 'Posisi tiap tim nasional, dari catatan staf sendiri. Tingkat tim saja: tanpa nilai wellbeing individu, tanpa kompensasi, tanpa peluang menang.',
+  Roadmap: 'Peta jalan', 'The roadmap uses operational records only.': 'Peta jalan hanya memakai data operasional.',
   'National teams': 'Tim nasional', 'Matches coming up': 'Pertandingan berikutnya', 'Weekly summary for leadership': 'Ringkasan mingguan untuk pimpinan', 'next actions past their due date': 'tindak lanjut lewat tenggat',
   'No match entered yet (Tournament → Match-day runbook).': 'Belum ada pertandingan (Turnamen → Runbook hari pertandingan).', 'No clear change': 'Belum jelas berubah', 'Not enough data': 'Data belum cukup', Better: 'Membaik', Worse: 'Memburuk', improving: 'membaik', slipping: 'menurun', Improving: 'Membaik', Slipping: 'Menurun',
   'Last five: the newest session is on the right; PUBG Mobile shows points per match. Last 7 days: a filled day had a session, a darker one two or more. Practice quality: how rigorously the title practises (sessions held, objectives, reports, follow-ups), 0–100, ▲▼ against the week before; the mark on the bar is 70, the target proposed on the roadmap. Results trend: last 2 weeks against the 2 before; "Better" or "Worse" only when the change is beyond chance.':
@@ -1173,4 +1174,6 @@ RULES.push(
   [/^Scrim trail — (.+)$/, 'Jejak scrim — $1'], [/^\((\d) of (\d)\) →$/, '($1 dari $2) →'], [/^for (Aufa Bassam|Fayad|Donny|the .+)$/, 'untuk $1'],
   [/^(Awaiting review|In practice|In practice \(modified\)|Gathering evidence|Rejected|Closed) \((\d+)\)$/, (m, g, n) => `${{ 'Awaiting review': 'Menunggu tinjauan', 'In practice': 'Sedang dilatih', 'In practice (modified)': 'Sedang dilatih (diubah)', 'Gathering evidence': 'Mengumpulkan bukti', Rejected: 'Ditolak', Closed: 'Selesai' }[g]} (${n})`],
   [/^Matches — (.+)$/, 'Pertandingan — $1'], [/^Staff · (\d+)$/, 'Staf · $1'], [/^Roster — (.+)$/, 'Roster — $1'],
+  [/^(\d+) scrim reports?, last (.+)$/, '$1 laporan scrim, terakhir $2'], [/^The plan expected about 2\.4 golds\. Indonesia won (\d+)\.$/, 'Rencana memperkirakan sekitar 2,4 emas. Indonesia meraih $1.'],
+  [/^Older reports \((\d+)\)$/, 'Laporan sebelumnya ($1)'], [/^last (\d{4}-\d\d-\d\d|never)$/, (m, d) => `terakhir ${d === 'never' ? 'belum pernah' : d}`], [/^(.+) · proposed (\d{4}-\d\d-\d\d) by (.+?) ·$/, '$1 · diusulkan $2 oleh $3 ·'],
 );

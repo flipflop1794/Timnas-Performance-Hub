@@ -72,6 +72,8 @@ test('page: runbook, WEC match, between-games, VOD, partner, player plan and bri
   const wait = () => new Promise((r) => setTimeout(r, 25)); await wait();
   const d = dom.window.document; const main = () => d.getElementById('main').textContent;
   const go = async (h) => { dom.window.location.hash = h; dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange')); await wait(); };
+  // V1.63: the runbook opens on the title of the next event; this test is about Dota 2.
+  const pick = d.getElementById('tourT'); pick.value = 'Dota 2'; pick.dispatchEvent(new dom.window.Event('change', { bubbles: true })); await wait();
   assert.match(main(), /No match entered for this title yet/); assert.match(main(), /Reported schedule — not official/); assert.match(main(), /Confirm against the official schedule/);
   assert.match(main(), /Starting template proposed by the hub/);
   // edit runbook
