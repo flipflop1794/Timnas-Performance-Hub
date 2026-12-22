@@ -1,7 +1,8 @@
-// V1.20 screens for the coach AI: weekly leadership summary (Main dashboard), preparation packs per WEC match
+// V1.20 screens for the coach AI: weekly leadership summary (Main dashboard), preparation packs per match
 // (Tournament → Preparation packs), recurring weaknesses (a tab per title) and PUBG Mobile results from
 // screenshots (PUBG Mobile → Log & import). Logic and checks live in src/core/coach_ai.js, weakness.js and
 // src/pubgm/screenshot.js; this file only draws, calls the AI and saves.
+import { nextEvent } from '../core/season.js';
 import { summaryMaterial, briefFromAi, publishBrief, briefFlagged, prepMaterial, packFromAi, packSessions } from '../core/coach_ai.js';
 import { allowedNumbers, checkLine } from '../core/ai_check.js';
 import { tagsOf, tagRecord, untagged, weaknessCounts, cleanTags, FLAG_AT } from '../core/weakness.js';
@@ -12,7 +13,7 @@ import { afterMaterial, afterFromAi, canAfter, decideNote, sessionBrief, briefTe
 const COLL = { briefs: 'leadership_briefs', packs: 'prep_packs', wtags: 'weakness_tags' };
 
 export function coachAiUi(ctx) {
-  const { S, esc, tag, banner, setMsg, val, render, sid, PLATFORM, HUB_USER, CAN_APPROVE, today, EVENT, titles, titleVisible, cardFor, meName, prepImage, saveScrims, propose, onSaved } = ctx;
+  const { S, esc, tag, banner, setMsg, val, render, sid, PLATFORM, HUB_USER, CAN_APPROVE, today, titles, titleVisible, cardFor, meName, prepImage, saveScrims, propose, onSaved } = ctx;
   for (const k of Object.keys(COLL)) S[k] ||= [];
   const ai = () => (ctx.aiOn() ? PLATFORM?.ai : null);
   const live = () => S.mode === 'live';
@@ -72,9 +73,9 @@ export function coachAiUi(ctx) {
           <span class="msg" id="ppMsg-${esc(sid(m.id))}" role="status"></span></div></article>`;
     };
     return `<div class="panel"><div class="lead">Preparation <em>packs</em></div>
-      <p>One page per WEC match: what the opponent tends to do, our focus for the days before, and suggested scrims. The AI drafts it from the opponent card, our results against stand-ins, our recurring weaknesses, the draft book and the partner bank; a Head Coach or assistant coach approves it, then the sessions go into the plan.</p>
+      <p>One page per match: what the opponent tends to do, our focus for the days before, and suggested scrims. The AI drafts it from the opponent card, our results against stand-ins, our recurring weaknesses, the draft book and the partner bank; a Head Coach or assistant coach approves it, then the sessions go into the plan.</p>
       ${ai() ? '' : banner('warn', '<div>Drafting needs the AI on the website. Approved packs can still be read here.</div>')}</div>
-      ${matches.length ? matches.map(card).join('') : `<div class="panel"><p class="empty">No upcoming WEC match entered. Add them under Tournament → Match-day runbook.</p></div>`}`;
+      ${matches.length ? matches.map(card).join('') : `<div class="panel"><p class="empty">No upcoming match entered. Add them under Tournament → Match-day runbook.</p></div>`}`;
   }
 
   // ---------------------------------------------------------------- recurring weaknesses (per title)
@@ -200,7 +201,7 @@ export function coachAiUi(ctx) {
     try {
       if (ds.coBrief) {
         setMsg('coBriefMsg', 'Writing… (10–20 s)');
-        const material = summaryMaterial(state(), today(), EVENT);
+        const material = summaryMaterial(state(), today(), nextEvent(today()));
         const out = await ai().call({ action: 'summary', title: '', material });
         S.briefMaterial = material; S.briefDraft = briefFromAi(out.raw, material, HUB_USER?.name || meName()); render(); return true;
       }

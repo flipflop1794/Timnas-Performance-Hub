@@ -14,7 +14,7 @@ const gap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 const clip = (v, n = 300) => String(v ?? '').slice(0, n);
 
 // ---------------------------------------------------------------- weekly leadership summary
-// state: { titles, scrims, reports, cycle, wecMatches, tags }, event: { start, end }
+// state: { titles, scrims, reports, cycle, wecMatches, tags }, event: the next one on the season calendar, or null
 export function summaryMaterial(state, asOf, event) {
   const W = weeks(asOf, 4);
   const pq = practiceQuality(state.titles, state, asOf, 7);
@@ -29,10 +29,10 @@ export function summaryMaterial(state, asOf, event) {
       record_7d: sm.sessions ? (spec.mode === 'points' ? `${sm.points} points in ${sm.matches} matches` : `${sm.won}-${sm.lost}${sm.drawn ? `-${sm.drawn}` : ''}`) : 'no report',
       plan_followed: sm.progress, results_trend: tr ? tr.verdict : 'no data', overdue_follow_ups: overdue,
       recurring_weaknesses: weaknessCounts(state.tags || [], title, asOf, 14).filter((w) => w.flagged).slice(0, 3).map((w) => `${w.tag} (${w.n} reports)`),
-      next_wec_match: next ? `${next.date} vs ${next.opponent}` : 'none entered',
+      next_match: next ? `${next.date} vs ${next.opponent}` : 'none entered',
     };
   });
-  return { week_ending: asOf, days_to_wec: Math.max(0, gap(asOf, event.start)), wec_dates: `${event.start} to ${event.end}`, titles };
+  return { week_ending: asOf, next_event: event ? event.name : 'none with confirmed dates', ...(event ? { days_to_event: Math.max(0, gap(asOf, event.start)), event_dates: `${event.start} to ${event.end || event.start}`, event_titles: event.titles } : {}), titles };
 }
 
 // The AI's answer as a draft brief: every line checked against the material.
@@ -57,7 +57,7 @@ export function publishBrief(brief, { by }) {
 }
 export const briefFlagged = (b) => [b.headline, ...b.titles, ...b.attention, ...b.nextWeek].filter((x) => x && !x.ok).length;
 
-// ---------------------------------------------------------------- preparation pack for one WEC match
+// ---------------------------------------------------------------- preparation pack for one match
 // card: { observed, hypotheses, vods, banCandidates, tier, plan } from the opponent card; standIn: patterns.standInRecord;
 // weaknesses: weaknessCounts rows; reports: latest of the title; book: approved draft book or null; partners: bank.
 export function prepMaterial({ match, card = {}, standIn = null, weaknesses = [], reports = [], book = null, partners = [], asOf, rules = [] }) {

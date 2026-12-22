@@ -64,8 +64,8 @@ export function draftRoomUi(ctx) {
     if (!m) {
       return `<div class="panel"><h2>Start a mock draft</h2>
         <div class="grid3"><label class="field" for="drSide">Our side<select id="drSide"><option value="blue">Blue (first ban, first pick)</option><option value="red">Red</option></select></label>
-        <label class="field" for="drOpp">Opponent (partner or WEC nation)<input id="drOpp" list="drOppList" placeholder="e.g. Myanmar"></label>
-        <label class="field" for="drStand">Stand-in for (WEC nation, optional)<select id="drStand"><option value="">—</option>${opponents(title).map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
+        <label class="field" for="drOpp">Opponent (partner or nation)<input id="drOpp" list="drOppList" placeholder="e.g. Myanmar"></label>
+        <label class="field" for="drStand">Stand-in for (nation, optional)<select id="drStand"><option value="">—</option>${opponents(title).map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
         <label class="field" for="drSec">Seconds per step<input id="drSec" type="number" inputmode="numeric" min="10" max="120" value="${D.STEP_SECONDS}"></label>
         <label class="field" for="drBy">Run by<input id="drBy" value="${esc(meName())}"></label></div>
         <datalist id="drOppList">${opponents(title).map((n) => `<option value="${esc(n)}">`).join('')}</datalist>

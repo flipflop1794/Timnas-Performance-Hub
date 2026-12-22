@@ -9,6 +9,7 @@ import { JSDOM } from 'jsdom';
 import { backend } from './fake-supabase.js';
 import { localDay, shiftDay } from '../../src/core/dates.js';
 import { supportReport } from '../../src/core/support.js';
+import { countdown } from '../../src/core/season.js';
 
 let html;
 before(async () => {
@@ -56,7 +57,9 @@ test('support staff: opening the hub is today\'s login; Progres mingguan shows t
   await p.go('support-week');
   await p.wait(() => /My achievements/.test(p.text()) && /login days? in a row/.test(p.text()));
   const ach = p.d.querySelector('.ach').textContent;
-  assert.match(ach, /🔥 2\s*days reported in a row/); assert.match(ach, /✅ 1\s*login day in a row/); assert.match(ach, /days to WEC/);
+  assert.match(ach, /🔥 2\s*days reported in a row/); assert.match(ach, /✅ 1\s*login day in a row/);
+  // The countdown always names the next event on the calendar (this test failed on 21 December, when it still said WEC).
+  const next = countdown(t0); if (next) assert.ok(ach.includes(next.event.short), `the next event is named: ${next.event.short}`); assert.doesNotMatch(ach, /-\d+\s*days/);
   const on = [...p.d.querySelectorAll('.ach-b.on')].map((b) => b.textContent);
   assert.ok(on.some((x) => /First report/.test(x)), 'first report reached');
   assert.match([...p.d.querySelectorAll('.ach-b')].map((b) => b.textContent).join('|'), /7 days in a row 2\/7/);

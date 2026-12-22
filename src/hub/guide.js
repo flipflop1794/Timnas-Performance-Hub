@@ -9,14 +9,14 @@ export const GUIDE = [
   S('start', null, { en: 'Everyone', id: 'Semua' }, 'today',
     { title: 'Start here', steps: [
       'Sign in with the email and password from your invite. Forgot it? Use "Forgot password" on the sign-in page.',
-      'The top menu has your areas: Today, your game(s), Performance, Staff. Title coaches see only their own game. Screens not needed before WEC are hidden: "Show all tools" brings them back.',
+      'The red menu (left on a laptop, top on a phone) has your areas: Home, Today, your game(s), Performance, Staff. Title coaches see only their own game. Screens not in use yet are hidden: "Show all tools" brings them back.',
       'EN | ID switches the language. Names, notes and numbers stay as written.',
       'On a phone: open the hub in Chrome or Safari, then "Add to Home screen". It opens like an app.',
       'Want to practise first? Press "Demo sandbox": sample data, nothing is saved, nobody else sees it. Press again to leave.',
     ] },
     { title: 'Mulai di sini', steps: [
       'Masuk dengan email dan kata sandi dari undangan. Lupa? Pakai "Forgot password" di halaman masuk.',
-      'Menu atas berisi area Anda: Today, game Anda, Performance, Staff. Pelatih title hanya melihat game-nya sendiri. Layar yang belum dibutuhkan sebelum WEC disembunyikan: "Tampilkan semua" memunculkannya lagi.',
+      'Menu merah (kiri di laptop, atas di HP) berisi area Anda: Beranda, Hari ini, game Anda, Performa, Staf. Pelatih title hanya melihat game-nya sendiri. Layar yang belum dipakai disembunyikan: "Tampilkan semua" memunculkannya lagi.',
       'EN | ID mengganti bahasa. Nama, catatan dan angka tetap seperti ditulis.',
       'Di HP: buka hub di Chrome atau Safari, lalu "Add to Home screen". Hub terbuka seperti aplikasi.',
       'Mau latihan dulu? Tekan "Demo sandbox": data contoh, tidak disimpan, tidak dilihat orang lain. Tekan lagi untuk keluar.',
@@ -28,7 +28,7 @@ export const GUIDE = [
       'One report per sparring partner, the same day; "Copy setup from last report" saves typing for the next one. Saving also closes the planned session and records the objective results.',
       'Player notes are about performance only. No health, family or contact details (the hub refuses phone and ID numbers).',
       'Made a mistake? Press "Edit" on the saved report (the author, the Head Coach, assistant coaches and admins). The database keeps the old version: "Edited 1×" shows who changed what, and when.',
-      'At the top of Scrim reports, the title\'s coaches see 🔥 days of reports in a row (every report of the title counts, whoever files it), ✅ their own days signed in, the days to WEC and the milestones. Up to 2 days off a week never break a streak.',
+      'At the top of Scrim reports, the title\'s coaches see 🔥 days of reports in a row (every report of the title counts, whoever files it), ✅ their own days signed in, the days to the next event and the milestones. Up to 2 days off a week never break a streak.',
       'MLBB and MLBB Women: step 1 is the Scrim Log. Pick the time slot, then "+ Add game" for every game: side FP / SP, map, our bans and picks (rows in pick order, P1 at the top, with the player), their bans and picks, result, duration (digits only: 2040 = 20:40), VOD link and a note. The report\'s result is counted from the games; "Download games (Scrim Log format)" gives the same columns as the Scrim Log export.',
     ] },
     { title: 'Isi laporan scrim harian', steps: [
@@ -37,14 +37,14 @@ export const GUIDE = [
       'Satu laporan per lawan sparring, di hari yang sama; "Copy setup from last report" menghemat ketikan untuk laporan berikutnya. Menyimpannya juga menutup sesi yang direncanakan dan mencatat hasil objektif.',
       'Catatan pemain hanya soal performa. Tanpa kesehatan, keluarga atau kontak (hub menolak nomor HP dan nomor ID).',
       'Ada yang salah? Tekan "Ubah" pada laporan tersimpan (penulis, Head Coach, asisten pelatih dan admin). Database menyimpan versi lama: "Diubah 1×" menunjukkan siapa mengubah apa, dan kapan.',
-      'Di atas Laporan scrim, pelatih sebuah title melihat 🔥 hari laporan beruntun (semua laporan title itu dihitung, siapa pun yang mengisi), ✅ hari login mereka sendiri, hari menuju WEC dan lencana. Libur sampai 2 hari per minggu tidak memutus streak.',
+      'Di atas Laporan scrim, pelatih sebuah title melihat 🔥 hari laporan beruntun (semua laporan title itu dihitung, siapa pun yang mengisi), ✅ hari login mereka sendiri, hari menuju event berikutnya dan lencana. Libur sampai 2 hari per minggu tidak memutus streak.',
       'MLBB dan MLBB Women: langkah 1 adalah Scrim Log. Pilih slot waktu, lalu "+ Tambah game" untuk setiap game: side FP / SP, map, ban dan pick kita (baris sesuai urutan pick, P1 paling atas, dengan pemainnya), ban dan pick lawan, hasil, durasi (angka saja: 2040 = 20:40), link VOD dan catatan. Hasil laporan dihitung dari game; "Unduh game (format Scrim Log)" memberi kolom yang sama dengan ekspor Scrim Log.',
     ] }),
   S('support', 'support', { en: 'Team doctor, physios, physical coach, psychologist', id: 'Dokter tim, fisio, pelatih fisik, psikolog' }, 'support',
     { title: 'Support staff: the daily report', steps: [
       'Performance → Daily report. One row per athlete: what was done, findings, follow-up. Psychologists also pick the session (formal, informal counselling, observation) and write a prognosis; physios keep body region and VAS.',
       'Your week is on its own tab, "Weekly progress": the days you reported, athletes handled, visits, your recap for WhatsApp, day by day. A day without a report has "Add it": it opens the Daily report on that date.',
-      '"My achievements" on Weekly progress: 🔥 days reported in a row, ✅ days you opened the hub in a row, the days to WEC and your milestones (first report, 7 days in a row, full week, visits, follow-ups closed, Road to WEC). Up to 2 days off a week never break a streak. Only you see your own; the Head Coach team sees the numbers next to each name.',
+      '"My achievements" on Weekly progress: 🔥 days reported in a row, ✅ days you opened the hub in a row, the days to the next event and your milestones (first report, 7 days in a row, full week, visits, follow-ups closed). Up to 2 days off a week never break a streak. Only you see your own; the Head Coach team sees the numbers next to each name.',
       'Fastest: paste the message you send to the WhatsApp group and press "Fill the form (AI)". Check the rows (athlete, finding, treatment, VAS), then "Save report". The group can keep going: "Copy for WhatsApp" gives the same text back.',
       'Only you, Coach Donny, the Head Coach and admins read the details. Tick "Tell the coach" on an athlete to send one neutral line (no diagnosis) to that team\'s coaches.',
       'Each of you sees "My summary" (your own reports only; other support staff cannot see it). Made a mistake? "Edit": the database records who changed what, and when. Coach Donny, the Head Coach and admins see "Support team progress": per person, per team, what to watch and every edit.',
@@ -52,7 +52,7 @@ export const GUIDE = [
     { title: 'Tim pendukung: laporan harian', steps: [
       'Performance → Laporan harian. Satu baris per atlet: yang dilakukan, temuan, tindak lanjut. Psikolog juga memilih jenis sesi (konseling formal, informal, observasi) dan menulis prognosis; fisio tetap mengisi area tubuh dan VAS.',
       'Minggu Anda ada di tab sendiri, "Progres mingguan": hari lapor, atlet ditangani, kunjungan, rekap untuk WhatsApp, hari demi hari. Hari tanpa laporan punya tombol "Tambahkan": membuka Laporan harian pada tanggal itu.',
-      '"Pencapaian saya" di Progres mingguan: 🔥 hari lapor beruntun, ✅ hari login beruntun, hari menuju WEC dan lencana Anda (laporan pertama, 7 hari beruntun, minggu penuh, kunjungan, tindak lanjut tuntas, Road to WEC). Libur sampai 2 hari per minggu tidak memutus streak. Hanya Anda yang melihat milik Anda; tim Head Coach melihat angkanya di samping setiap nama.',
+      '"Pencapaian saya" di Progres mingguan: 🔥 hari lapor beruntun, ✅ hari login beruntun, hari menuju event berikutnya dan lencana Anda (laporan pertama, 7 hari beruntun, minggu penuh, kunjungan, tindak lanjut tuntas). Libur sampai 2 hari per minggu tidak memutus streak. Hanya Anda yang melihat milik Anda; tim Head Coach melihat angkanya di samping setiap nama.',
       'Paling cepat: tempel pesan yang Anda kirim ke grup WhatsApp lalu tekan "Isi formulir (AI)". Cek barisnya (atlet, temuan, tindakan, VAS), lalu "Simpan laporan". Grup tetap jalan: "Salin untuk WhatsApp" memberi teks yang sama.',
       'Detailnya hanya dibaca Anda, Coach Donny, Head Coach dan admin. Centang "Beri tahu pelatih" pada atlet untuk mengirim satu kalimat netral (tanpa diagnosis) ke pelatih timnya.',
       'Masing-masing melihat "Ringkasan saya" (hanya laporan Anda sendiri; staf pendukung lain tidak bisa melihatnya). Ada yang salah? "Ubah": database mencatat siapa mengubah apa, dan kapan. Coach Donny, Head Coach dan admin melihat "Progres tim pendukung": per orang, per tim, yang perlu dipantau dan setiap perubahan.',
@@ -164,24 +164,24 @@ export const GUIDE = [
     ] }),
   S('competitors', null, { en: 'All staff', id: 'Semua staf' }, 'comp-card',
     { title: 'Competitors and the opponent card', steps: [
-      'Competitors → All nations / Nation profile: the published WEC field and our notes. Add notes, tiers and VODs per title under Competitors → Notes per title (with a source; observed or hypothesis).',
+      'Competitors → All nations / Nation profile: the WEC 2026 entry lists and our notes, until the next event publishes its own. Add notes, tiers and VODs per title under Competitors → Notes per title (with a source; observed or hypothesis).',
       'Scouting coverage → "Scout next": unscouted threats first, then notes older than 21 days.',
       'Opponent card: pick title and nation. The hub fills tier, notes, roster, reviewed VODs, heroes both sides play (Dota) and our draft book (MLBB). You add 1–3 key points, likely plan, our answer; the focus owner approves. Print or download.',
     ] },
     { title: 'Kompetitor dan opponent card', steps: [
-      'Competitors → All nations / Nation profile: daftar peserta WEC resmi dan catatan kita. Tambah catatan, tier dan VOD per title di Competitors → Catatan per title (dengan sumber; observed atau hypothesis).',
+      'Competitors → All nations / Nation profile: daftar peserta resmi WEC 2026 dan catatan kita, sampai event berikutnya mengumumkan pesertanya. Tambah catatan, tier dan VOD per title di Competitors → Catatan per title (dengan sumber; observed atau hypothesis).',
       'Scouting coverage → "Scout next": ancaman yang belum di-scout dulu, lalu catatan yang lebih dari 21 hari.',
       'Opponent card: pilih title dan negara. Hub mengisi tier, catatan, roster, VOD, hero yang dimainkan kedua tim (Dota) dan draft book kita (MLBB). Anda menambah 1–3 poin kunci, rencana lawan, jawaban kita; focus owner menyetujui. Cetak atau unduh.',
     ] }),
   S('tournament', null, { en: 'Head Coach, focus owners, Coach Donny', id: 'Head Coach, focus owner, Coach Donny' }, 'tour-runbook',
     { title: 'Tournament week', steps: [
       'Tournament → Match-day runbook: the D-1 to match-start checklist per title. It says "not yet agreed" until the staff edit it.',
-      'Add WEC match cards (15–20 Dec) and tick items by name.',
+      'Pick the event, add a card per match and tick items by name.',
       'Between games: per game, side, outcome, worked, failed, one required adjustment. Coaching-contact rules are still unconfirmed with IESF.',
     ] },
     { title: 'Pekan turnamen', steps: [
       'Tournament → Match-day runbook: checklist H-1 sampai mulai pertandingan per title. Tertulis "not yet agreed" sampai staf mengubahnya.',
-      'Tambahkan kartu pertandingan WEC (15–20 Des) dan centang item dengan nama.',
+      'Pilih event, tambahkan satu kartu per pertandingan dan centang item dengan nama.',
       'Between games: per game, side, hasil, yang berhasil, yang gagal, satu penyesuaian wajib. Aturan kontak pelatih masih belum dikonfirmasi IESF.',
     ] }),
   S('cycle', null, { en: 'All staff', id: 'Semua staf' }, 'staff-cycle',
@@ -231,10 +231,10 @@ export function guidePage({ lang = 'en', feat = {}, isAdmin = false, esc, tag })
   const step = (s) => (L === 'id' ? quoteLabels(s) : s);
   const list = GUIDE.filter((g) => g.key !== 'admin' || isAdmin);
   const pending = (g) => g.feat && feat[g.feat] === false;
-  const toc = list.map((g) => `<button type="button" class="chip" data-guide-jump="${g.key}">${esc(g[L].title)}${pending(g) ? ' ·' : ''}</button>`).join('');
+  const toc = list.map((g) => `<button type="button" class="chip" data-guide-jump="${g.key}">${esc(g[L].title)}</button>`).join('');
   const sec = (g) => `<section class="panel guide-sec" id="guide-${g.key}"><h2>${esc(g[L].title)}</h2>
     <p class="note">${L === 'id' ? 'Untuk' : 'For'}: ${esc(g.who[L])}${pending(g) ? ` ${tag('s-proposed', L === 'id' ? 'belum aktif di situs ini' : 'not switched on yet on this site')}` : ''}${g.open ? ` · <a href="#${g.open}">${L === 'id' ? 'Buka' : 'Open'} →</a>` : ''}</p>
     <ol class="guide-steps">${g[L].steps.map((s) => `<li>${esc(step(s))}</li>`).join('')}</ol></section>`;
   return `<div class="panel hero-panel"><div class="lead">${L === 'id' ? 'Cara memakai <em>hub</em>' : 'How to use the <em>hub</em>'}</div>
-    <p class="note">${L === 'id' ? 'Panduan singkat per tugas. Ganti bahasa dengan EN | ID di atas.' : 'Short how-tos per task. Switch language with EN | ID at the top.'}</p><div class="chips">${toc}</div></div>${list.map(sec).join('')}`;
+    <p class="note">${L === 'id' ? 'Panduan singkat per tugas. Ganti bahasa dengan EN | ID di menu.' : 'Short how-tos per task. Switch language with EN | ID in the menu.'}</p><div class="chips">${toc}</div></div>${list.map(sec).join('')}`;
 }

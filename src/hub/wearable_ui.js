@@ -115,8 +115,8 @@ export function wearableUi(ctx) {
       W.panel = ds.wrPanel && ds.wrPanel !== W.panel ? ds.wrPanel : ''; render();
       const box = W.panel && document.getElementById('wrPanel');
       if (box) {
-        // On wide screens the top bar stays on screen: stop the panel's heading (and its Close button) just below it.
-        const bar = document.querySelector('header.top');
+        // The row of tabs stays on screen: stop the panel's heading (and its Close button) just below it.
+        const bar = document.getElementById('tabs');
         box.style.scrollMarginTop = `${(bar && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().height : 0) + 12}px`;
         box.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
       }

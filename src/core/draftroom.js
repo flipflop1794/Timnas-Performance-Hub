@@ -17,7 +17,7 @@ export const MPL_ORDER = [
   ...['red', 'blue', 'red', 'blue'].map((side) => ({ side, action: 'ban', phase: 2 })),
   ...['red', 'blue', 'blue', 'red'].map((side) => ({ side, action: 'pick', phase: 2 })),
 ];
-export const ORDER_NOTE = 'MPL order (10 bans). WEC draft rules not published yet: confirm with PB ESI before 15 Dec.';
+export const ORDER_NOTE = 'MPL order (10 bans). Each event sets its own draft rules: confirm them with PB ESI.';
 export const STEP_SECONDS = 30;
 export const DRAFT_TITLES = ['MLBB', 'MLBB Women'];
 export const TIERS = ['main', 'can', 'learning'];

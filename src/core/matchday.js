@@ -1,8 +1,10 @@
-// Tournament week: match-day runbooks, the WEC match tracker and between-games series sheets.
-// WEC26 runs 15–20 Dec 2026 (confirmed). The bracket and match times are not published, so matches
-// are entered by staff as IESF announces them. Runbook times are relative to match start (T-minutes).
+// Tournament week: match-day runbooks, the match tracker and between-games series sheets.
+// Matches are entered by staff as the organiser announces them. Runbook times are relative to match start (T-minutes).
+// V1.63: a match belongs to an event on the season calendar (season.js); WEC 2026 when none is named, as before.
+import { eventById } from './season.js';
 
-export const EVENT = { start: '2026-12-15', end: '2026-12-20', venue: 'ICE BSD City, Banten' };
+const WEC = eventById('wec-2026');
+export const EVENT = { start: WEC.start, end: WEC.end, venue: WEC.place.en };
 
 // V1.38: schedules reported by the press before IESF publishes its own (desk research, 21 Nov 2026). Shown as
 // "reported, not official"; a match becomes a match card only when a staff member taps "Add to match tracker".
@@ -53,9 +55,10 @@ const need = (c, m) => { if (!c) throw new Error(m); };
 
 export function wecMatch(x) {
   need(x.title, 'Title is required.');
-  need(x.date >= EVENT.start && x.date <= EVENT.end, `Date must fall within WEC (${EVENT.start} to ${EVENT.end}).`);
+  const ev = x.event ? eventById(x.event) : WEC; need(ev, 'Pick the event.'); const end = ev.end || ev.start;
+  need(x.date >= ev.start && x.date <= end, `Date must fall within ${ev.short} (${ev.start} to ${end}).`);
   need(x.opponent && x.opponent.trim(), 'Opponent is required (or "TBD").');
-  return { id: `WM-${x.date.replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6)}`, title: x.title, date: x.date, time: x.time || '', stage: x.stage || '', opponent: x.opponent.trim(), format: x.format || '', done: {}, result: null, games: [], origin: 'operational' };
+  return { id: `WM-${x.date.replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6)}`, title: x.title, event: ev.id, date: x.date, time: x.time || '', stage: x.stage || '', opponent: x.opponent.trim(), format: x.format || '', done: {}, result: null, games: [], origin: 'operational' };
 }
 export function tick(match, itemId, by) {
   need(by && by.trim(), 'Who ticked it is required.');

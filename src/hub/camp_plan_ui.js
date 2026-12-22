@@ -2,7 +2,8 @@
 // timeline, sets each day's level, keeps a daily unit template, and marks each day as run. Logic and checks
 // live in src/core/camp_plan.js; this file only draws and saves. One record per title in camp_plans.
 import * as C from '../core/camp_plan.js';
-import { EVENT } from '../core/matchday.js';
+import { SEASON, eventOn, daysUntil } from '../core/season.js';
+import { niceRange } from '../core/dates.js';
 import { TITLES as WEC_TITLES } from '../core/staff.js';
 
 const DECK_CAMP = { start: '2026-11-16', end: '2026-12-12' }; // the example camp in the periodisation deck
@@ -48,13 +49,15 @@ export function campPlanUi(ctx) {
   }
 
   function calendar(plan, today) {
-    const until = [plan.end, EVENT.end].sort().at(-1);
+    // V1.63: the calendar runs on to the event the camp prepares for (the title's next one within six weeks of it).
+    const near = SEASON.filter((e) => !e.month && e.end && e.titles.includes(plan.title) && e.end >= plan.start && daysUntil(plan.end, e.start) <= 45);
+    const until = [plan.end, ...near.map((e) => e.end)].sort().at(-1);
     const sel = S.cp.day;
     const cell = (d) => {
       if (!d) return '<td class="cp-empty"></td>';
-      const day = plan.days[d]; const wec = d >= EVENT.start && d <= EVENT.end;
+      const day = plan.days[d]; const ev = near.length ? eventOn(d, plan.title) : null; const mine = ev && near.includes(ev);
       const n = +d.slice(8);
-      if (!day) return `<td class="cp-out${wec ? ' cp-wec' : ''}"><span class="cp-n">${n}</span>${wec ? '<span class="cp-l">WEC</span>' : ''}</td>`;
+      if (!day) return `<td class="cp-out${mine ? ' cp-event' : ''}"><span class="cp-n">${n}</span>${mine ? `<span class="cp-l">${esc(ev.short)}</span>` : ''}</td>`;
       const wi = C.weekIndex(plan, d); const first = d === C.addDays(plan.start, wi * 7);
       const cls = `cp-day cp-${day.level}${d === today ? ' cp-today' : ''}${d === sel ? ' cp-sel' : ''}${d < today && day.level !== 'off' && !day.status ? ' cp-miss' : ''}`;
       return `<td><button type="button" class="${cls}" data-cp-day="${d}" aria-pressed="${d === sel}" aria-label="${esc(`${d}, ${C.LEVELS[day.level].label}${day.status ? `, ${C.STATUS_LABEL[day.status]}` : ''}`)}">
@@ -62,7 +65,7 @@ export function campPlanUi(ctx) {
         <span class="cp-l">${esc(C.LEVELS[day.level].label)}</span>${first ? `<span class="cp-ph">W${wi + 1} · ${esc(C.PHASE[plan.weeks[wi].phase].label)}</span>` : ''}</button></td>`;
     };
     return `<div class="panel"><h2>Monthly timeline</h2>
-      <div class="cp-legend">${C.LEVEL_IDS.map((l) => `<span class="cp-key cp-${l}">${esc(C.LEVELS[l].label)} · ${C.LEVELS[l].hours} h</span>`).join('')}<span class="cp-key cp-wec">WEC ${esc(EVENT.start.slice(8))}–${esc(EVENT.end.slice(8))} Dec</span><span class="note">✓ as planned · ½ partly · ✗ not run · dashed = past day not marked</span></div>
+      <div class="cp-legend">${C.LEVEL_IDS.map((l) => `<span class="cp-key cp-${l}">${esc(C.LEVELS[l].label)} · ${C.LEVELS[l].hours} h</span>`).join('')}${near.map((e) => `<span class="cp-key cp-event" data-no-tr>${esc(e.short)} ${esc(niceRange(e.start, e.end, S.lang))}</span>`).join('')}<span class="note">✓ as planned · ½ partly · ✗ not run · dashed = past day not marked</span></div>
       <div class="cp-months">${C.months(plan.start, until).map((m) => `<div class="cp-month"><h3 class="h3">${esc(m.label)}</h3>
         <table class="cp-cal"><thead><tr>${C.WEEKDAYS.map((w) => `<th>${w}</th>`).join('')}</tr></thead><tbody>${m.rows.map((r) => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table></div>`).join('')}</div>
       <p class="note">Tap a day to set its level, mark it, or read that weekday's units.</p></div>`;
@@ -90,12 +93,12 @@ export function campPlanUi(ctx) {
     const bar = (w) => `<div class="cp-bars" aria-hidden="true"><span class="cp-bar cp-plan" style="width:${Math.min(w.target, 120) / 1.2}%"></span>${w.actual != null ? `<span class="cp-bar cp-act" style="width:${Math.min(w.actual, 120) / 1.2}%"></span>` : ''}</div>`;
     return `<div class="panel"><h2>Weeks: planned and actual</h2>
       <div class="tw"><table><thead><tr><th>Week</th><th>Dates</th><th>Phase</th><th class="n">Target load</th><th class="n">Planned hours</th><th class="n">Days marked</th><th class="n">As planned</th><th class="n">Sessions logged</th>${loadsOn ? '<th class="n">Actual load</th>' : ''}<th>Planned vs actual</th></tr></thead><tbody>
-      ${prog.weeks.map((w) => `<tr${prog.current?.i === w.i ? ' class="cp-now"' : ''}><td>W${w.n}</td><td class="note">${esc(w.from.slice(5))} – ${esc(w.to.slice(5))}</td>
+      ${prog.weeks.map((w) => `<tr${prog.current?.i === w.i ? ' class="cp-now"' : ''}><td>W${w.n}</td><td class="note cp-dates" data-no-tr>${esc(niceRange(w.from, w.to, S.lang))}</td>
         <td>${edit ? `<select id="cpPh-${w.i}" aria-label="Phase, week ${w.n}">${C.PHASES.map((p) => `<option value="${p.id}" ${w.phase === p.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select>` : esc(C.PHASE[w.phase].label)}</td>
         <td class="n">${edit ? `<input id="cpTg-${w.i}" type="number" min="0" max="120" value="${w.target}" aria-label="Target load %, week ${w.n}" style="width:5em"> % <button class="btn small" type="button" data-cp-saveweek="${w.i}">Save</button>` : `${w.target}%`}</td>
         <td class="n">${w.hours}</td><td class="n">${w.marked} / ${w.past}</td><td class="n">${pct(w.adherence)}</td><td class="n">${w.logged}</td>${loadsOn ? `<td class="n">${pct(w.actual)}</td>` : ''}<td>${bar(w)}</td></tr>`).join('')}
       </tbody></table></div><span class="msg" id="msg-cp-week" role="status"></span>
-      <p class="note">Target load is a % of the peak week (the deck: 74 → 100 → 89 → 54). ${loadsOn ? 'Actual load comes from the session-RPE records (minutes × RPE) for this title, put on the same scale: 100 % is the load that matches the weeks already finished, on average. Grey bar planned, red bar actual.' : 'Actual load appears here for staff who can see the session-RPE records (readiness owner, admins). Grey bar: planned.'}</p>
+      <p class="note">Target load is a % of the peak week (the deck: 74 → 100 → 89 → 54). ${loadsOn ? 'Actual load comes from the session-RPE records (minutes × RPE) for this title, put on the same scale: 100 % is the load that matches the weeks already finished, on average. Grey bar planned, blue bar actual.' : 'Actual load appears here for staff who can see the session-RPE records (readiness owner, admins). Grey bar: planned.'}</p>
       <div class="cp-phases">${C.PHASES.map((p) => `<div class="obj"><h3>${esc(p.label)} <span class="note">≈${p.target}%</span></h3><p class="note">${esc(p.hint)}</p></div>`).join('')}</div></div>`;
   }
 
@@ -120,7 +123,7 @@ export function campPlanUi(ctx) {
     const ex = C.EXAMPLE_TITLE;
     const title = S.cp.title === ex || ts.includes(S.cp.title) ? S.cp.title : ts.find((t) => planOf(t)) || ex;
     const plan = title === ex ? C.examplePlan(today) : planOf(title);
-    const seg = `<div class="panel"><div class="drseg" role="tablist">${[ex, ...ts].map((t) => `<button type="button" role="tab" aria-selected="${t === title}" data-cp-title="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
+    const seg = `<div class="drseg" role="tablist">${[ex, ...ts].map((t) => `<button type="button" role="tab" aria-selected="${t === title}" data-cp-title="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
     if (!plan) return overviewPanel(today) + seg + createPanel(title);
     const prog = C.progress(plan, today, { sessions: sessionsOf(title), loads: loadsOf(title) });
     const warn = C.warnings(plan);
@@ -134,7 +137,7 @@ export function campPlanUi(ctx) {
           <div class="stat"><span class="k">Days to go</span><span class="v">${prog.daysLeft}</span></div></div>
         ${warn.length ? banner('synth', `<div><b>Check the plan:</b><ul class="plain">${warn.map((w) => `<li>${esc(w.text)}</li>`).join('')}</ul></div>`) : ''}
         <p class="note">Last changed by ${esc(plan.by)}, ${esc(String(plan.at).slice(0, 10))}.</p></div>
-      ${calendar(plan, today)}${dayPanel(plan, title, today)}${weeksPanel(plan, title, prog)}${unitsPanel(plan, title)}`;
+      <div class="duo"><div>${calendar(plan, today)}</div><div>${dayPanel(plan, title, today)}</div></div>${weeksPanel(plan, title, prog)}${unitsPanel(plan, title)}`;
   }
 
   async function onClick(t) {

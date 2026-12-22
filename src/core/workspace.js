@@ -76,12 +76,12 @@ export function starters(title, opponents = [], lang = 'id') {
 
 // What the assistant always knows, so the coach never explains it: category, our squad, the opponent list, the
 // event, the matches entered so far. Each item has an id the answer can cite.
-export function workspaceContext({ title, squad = [], coaches = [], opponents = [], event = {}, matches = [], asOf = localDay() }) {
+export function workspaceContext({ title, squad = [], coaches = [], opponents = [], event = null, matches = [], asOf = localDay() }) {
   return [
     { id: 'W1', text: `Category: ${title}. Our squad: ${squad.join(', ') || 'not entered'}${coaches.length ? `; coach ${coaches.join(', ')}` : ''}.` },
     { id: 'W2', text: `Opponents in this category (${opponents.length}): ${opponents.join(', ') || 'none listed'}.` },
-    { id: 'W3', text: `Event: IESF WEC 2026, ${event.start || '2026-12-15'} to ${event.end || '2026-12-20'}, ${event.venue || 'Indonesia'}. Today: ${asOf}.` },
-    ...(matches.length ? [{ id: 'W4', text: `WEC matches entered: ${matches.map((m) => `${m.date} vs ${m.opponent}${m.stage ? ` (${m.stage})` : ''}${m.result ? `: ${m.result.result} ${m.result.score || ''}` : ''}`).join('; ')}.` }] : []),
+    { id: 'W3', text: `${event ? `Next event: ${event.name}, ${event.start} to ${event.end || event.start}, ${event.place.en}.` : 'Next event: none with confirmed dates for this category.'} Today: ${asOf}.` },
+    ...(matches.length ? [{ id: 'W4', text: `Matches entered: ${matches.map((m) => `${m.date} vs ${m.opponent}${m.stage ? ` (${m.stage})` : ''}${m.result ? `: ${m.result.result} ${m.result.score || ''}` : ''}`).join('; ')}.` }] : []),
   ];
 }
 // A screenshot read by the hub's screenshot reader, as material the assistant can cite ("S1", "S2"...).

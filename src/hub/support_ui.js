@@ -6,11 +6,11 @@
 import { JOBS, DISCS, DISC_LABEL, ASK, RESPONSES, SESSIONS, SESSION_LABEL, followText, supportReport, usersOfDay, fromParse, whatsappText, anonymise, summarize, perDay,
   weekSignals, repeatAthletes, watchList, dayBoard, weekRange, noticeRecord, groupRows, isBlankRow, REPEAT_AT, HIGH_VAS, calWeek, weekGrid, weekText,
   openFollowUps, closeFollowUp, reportedOn, reminderText, readinessList, myRecap, recapText, myDays, soFar, roleResult, teamBoard, boardText } from '../core/support.js';
-import { EVENT } from '../core/matchday.js';
+import { countdown } from '../core/season.js';
 import { playersOf, coachesOf, fullName } from '../core/people.js';
 import { historyOf } from '../core/history.js';
 import { POINTS, bodySvg, pointLabel, painText, painCounts } from '../core/painmap.js';
-import { streak, supportBadges, newlyEarned, daysToWec } from '../core/streaks.js';
+import { streak, supportBadges, newlyEarned } from '../core/streaks.js';
 
 const DRAFT_KEY = 'hub-support-draft';
 const blankGroup = () => ({ picks: [], others: '', did: '', found: '', region: '', followUp: '', open: false });
@@ -249,17 +249,17 @@ export function supportUi(ctx) {
       <div class="h3 sw-rh" data-no-tr>${esc(T('Day by day', 'Hari demi hari'))}</div>${dayList(me(), w, true)}
       ${off === 0 ? soFarBlock(me(), disc) : ''}</div>`;
   }
-  // V1.59 "My achievements": the report streak, the login streak, the WEC countdown and the milestones, above what
+  // V1.59 "My achievements": the report streak, the login streak, the days to the next event and the milestones, above what
   // they have done so far. Personal: no ranking. Up to two days off a week never break a streak.
   function badgeChips(list) {
     return list.map((b) => `<span class="ach-b${b.earned ? ' on' : ''}${b.lost ? ' lost' : ''}">${b.earned ? '✓' : b.lost ? '✕' : '○'} ${esc(b.label[L()])}${!b.earned && !b.lost && b.need ? ` <small>${b.have || 0}/${b.need}</small>` : ''}</span>`).join('');
   }
   // At the top of Weekly progress, the first thing they see there.
   function achPanel() {
-    const t0 = today(); const s = streak(myDaysSet(), t0); const LG = loginDays(HUB_USER?.id); const lg = LG ? streak(LG, t0) : null; const toGo = daysToWec(t0);
+    const t0 = today(); const s = streak(myDaysSet(), t0); const LG = loginDays(HUB_USER?.id); const lg = LG ? streak(LG, t0) : null; const ev = countdown(t0);
     const n = (v, en, id) => `<div class="ach-n"><b>${v}</b><span>${esc(T(en, id))}</span></div>`;
     return `<div class="panel ach" data-no-tr><h2>${esc(T('My achievements', 'Pencapaian saya'))}</h2>
-      <div class="ach-top">${n(`🔥 ${s.n}`, `day${s.n === 1 ? '' : 's'} reported in a row`, 'hari lapor beruntun')}${lg ? n(`✅ ${lg.n}`, `login day${lg.n === 1 ? '' : 's'} in a row`, 'hari login beruntun') : ''}${toGo > 0 ? n(toGo, 'days to WEC', 'hari lagi menuju WEC') : ''}</div>
+      <div class="ach-top">${n(`🔥 ${s.n}`, `day${s.n === 1 ? '' : 's'} reported in a row`, 'hari lapor beruntun')}${lg ? n(`✅ ${lg.n}`, `login day${lg.n === 1 ? '' : 's'} in a row`, 'hari login beruntun') : ''}${ev?.state === 'soon' ? n(ev.days, `days to ${ev.event.short}`, `hari lagi menuju ${ev.event.short}`) : ''}</div>
       <div class="ach-bs">${badgeChips(myBadges())}</div>
       <p class="note">${esc(T('Up to 2 days off a week never break a streak. A login counts once a day, when you open the hub.', 'Libur sampai 2 hari per minggu tidak memutus streak. Login dihitung sekali sehari, saat Anda membuka hub.'))}</p></div>`;
   }
@@ -279,10 +279,10 @@ export function supportUi(ctx) {
   }
   // ---- Coach Donny, Head Coach, admins: 1 to check · 2 today · 3 this week
   function checkBlock() {
-    const list = readinessList(U.reports, today(), 14); const toGo = Math.round((Date.parse(EVENT.start) - Date.parse(today())) / 86400000);
+    const list = readinessList(U.reports, today(), 14); const ev = countdown(today());
     const cls = { pain: 'c-Blocked', worse: 'c-Blocked', repeat: 'c-Medium', 'follow-up': 'c-Medium' };
     const row = (a) => `<li><b data-no-tr>${esc(a.athlete)}</b>${a.title ? ` <span class="note">${esc(a.title)}</span>` : ''} ${a.why.map((x) => tag(cls[x.kind], x.text)).join(' ')} <span class="note" data-no-tr>${esc(T(`last seen ${dm(a.last)}`, `terakhir ${dm(a.last)}`))}</span></li>`;
-    return `<div class="panel sw"><h2 data-no-tr>${esc(T(`To check${list.length ? ` (${list.length})` : ''}`, `Perlu dicek${list.length ? ` (${list.length})` : ''}`))}${toGo > 0 ? ` <span class="note">${esc(T(`${toGo} days to WEC`, `${toGo} hari lagi ke WEC`))}</span>` : ''}</h2>
+    return `<div class="panel sw"><h2 data-no-tr>${esc(T(`To check${list.length ? ` (${list.length})` : ''}`, `Perlu dicek${list.length ? ` (${list.length})` : ''}`))}${ev?.state === 'soon' ? ` <span class="note">${esc(T(`${ev.days} days to ${ev.event.short}`, `${ev.days} hari lagi ke ${ev.event.short}`))}</span>` : ''}</h2>
       ${list.length ? `<ul class="plain sw-check">${list.slice(0, 6).map(row).join('')}</ul>${list.length > 6 ? `<details class="sw-more"><summary data-no-tr>${esc(T(`${list.length - 6} more`, `${list.length - 6} lainnya`))}</summary><ul class="plain sw-check">${list.slice(6, 30).map(row).join('')}</ul></details>` : ''}`
         : `<p class="note" data-no-tr>${esc(T('Nobody to check from the last 14 days of reports.', 'Tidak ada yang perlu dicek dari laporan 14 hari terakhir.'))}</p>`}
       <p class="note">${esc(T(`Last 14 days: pain ${HIGH_VAS}/10 or more, worse after treatment, ${REPEAT_AT}+ visits, or a follow-up still open.`, `14 hari terakhir: nyeri ${HIGH_VAS}/10 atau lebih, memburuk setelah terapi, ${REPEAT_AT}+ kunjungan, atau tindak lanjut masih terbuka.`))}</p></div>`;
@@ -375,12 +375,12 @@ export function supportUi(ctx) {
     // V1.49: most urgent first. The readers' own report form is folded (they rarely file); staff open on their form.
     if (readsAll()) {
       const d = draft(); const busy = !!d.editing || d.rows.some((r) => !isBlankRow(r));
-      return `<div class="sw-page">${checkBlock()}${ctx.wearPanel?.() || ''}${weekOff() === 0 ? todayBlock() : ''}${weekBlock()}${reportList(recent, true)}
+      return `<div class="sw-page"><div class="panel"><div class="lead" data-no-tr>${esc(T('Support staff', 'Tim pendukung'))}</div></div>${checkBlock()}${ctx.wearPanel?.() || ''}${weekOff() === 0 ? todayBlock() : ''}${weekBlock()}${reportList(recent, true)}
         ${canFile() ? `<details class="panel sw-fold" ${busy ? 'open' : ''}><summary data-no-tr>${esc(d.editing ? T('Edit report', 'Ubah laporan') : T('File my own report', 'Isi laporan saya'))}</summary>${form()}</details>` : ''}${historyOverlay()}</div>`;
     }
     // V1.58 support staff: the Daily report tab is the form and their own reports; their week is on Weekly progress.
     if (canFile()) return `<div class="sw-page">${form()}${reportList(recent.filter((r) => r.by === me()), false, '')}${historyOverlay()}</div>`;
-    return `<div class="panel"><p class="note">The support staff reports are read by the support staff themselves, Coach Donny, the Head Coach and admins.</p></div>`;
+    return `<div class="panel"><div class="lead" data-no-tr>${esc(T('Support staff', 'Tim pendukung'))}</div><p>The support staff reports are read by the support staff themselves, Coach Donny, the Head Coach and admins.</p></div>`;
   }
   // V1.58 Weekly progress (support staff only): the week strip, "My work this week", the recap, day by day, so far.
   function weekPage() {

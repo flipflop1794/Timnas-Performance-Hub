@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import * as C from '../src/core/camp_plan.js';
+import { niceDay } from '../src/core/dates.js';
 
 const deck = () => C.newPlan({ title: 'MLBB', start: '2026-11-16', end: '2026-12-12', by: 'Coach Indra' });
 
@@ -90,7 +91,7 @@ test('camp plan screen: make a plan, set a day, mark it, change a week and a wee
   // nothing planned yet: the worked example opens first, read-only
   assert.match(text(), /Example — not saved/); assert.ok(d.querySelector('.cp-cal'), 'example calendar');
   assert.equal(d.querySelector('[data-cp-saveday]'), null, 'example cannot be edited');
-  await click('[data-cp-day="2026-11-20"]'); assert.match(text(), /Fri 2026-11-20 · Week 1, Accumulation/);
+  await click('[data-cp-day="2026-11-20"]'); assert.ok(text().includes(`Fri ${niceDay('2026-11-20')} · Week 1, Accumulation`));
   assert.equal([...db.store.keys()].length, 0, 'the example is never saved');
   assert.ok([...d.querySelectorAll('#tabs a')].some((a) => a.textContent === 'Camp plan'));
   await click('[data-cp-title="MLBB"]');
@@ -99,9 +100,9 @@ test('camp plan screen: make a plan, set a day, mark it, change a week and a wee
   const saved = () => db.store.get('camp_plans/CP-MLBB');
   assert.equal(saved().weeks.length, 4);
   assert.match(text(), /Monthly timeline/); assert.match(text(), /November 2026/); assert.match(text(), /December 2026/);
-  assert.ok(d.querySelector('td.cp-wec'), 'WEC days shown');
+  assert.ok(d.querySelector('td.cp-event'), 'the days of the event the camp prepares for are shown');
   await click('[data-cp-day="2026-11-17"]');
-  assert.match(text(), /Tue 2026-11-17 · Week 1, Accumulation/);
+  assert.ok(text().includes(`Tue ${niceDay('2026-11-17')} · Week 1, Accumulation`));
   set('cpLevel', 'high'); set('cpNote', 'extra scrim');
   await click('[data-cp-status="as-planned"]');
   await click('[data-cp-saveday="2026-11-17"]');

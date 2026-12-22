@@ -76,13 +76,12 @@ export function dailySessionsUi({ S, user, owners, titles, titleVisible, esc, pa
   }
 
   function overview(rows) {
-    return `<div class="panel"><h2>${T('Discipline readiness')}</h2><div class="daily-grid">
-      ${rows.map(({ title, latest, overdue, next }) => `<section class="obj daily-card"><h3>${esc(title)}</h3>
-        <div><b>${T('Latest report')}</b><br>${latest ? `<a href="${esc(latest.kind === 'session' ? dailyLink('session', latest.record.id) : recordLink(reportTab[title], latest.record.id))}">${sessionLabel(latest.record)}</a>` : `<span class="note">${T('No report filed')}</span>`}</div>
-        <div><b>${T('Overdue actions')}</b>${overdue.length ? `<ul class="plain">${overdue.map((s) => `<li>${sourceLink(s, display(s.dailyReport.nextAction))}</li>`).join('')}</ul>` : ' · 0'}</div>
-        <div><b>${T('Next planned session')}</b><br>${next ? `<a href="${esc(scrimLink(next))}">${sessionLabel(next)}</a>` : `<span class="note">${T('No session planned')}</span>`}</div>
-      </section>`).join('')}
-    </div></div>`;
+    return `<div class="panel"><h2>${T('Discipline readiness')}</h2><div class="tw"><table><thead><tr><th>${T('Discipline')}</th><th>${T('Latest report')}</th><th>${T('Overdue actions')}</th><th>${T('Next planned session')}</th></tr></thead><tbody>
+      ${rows.map(({ title, latest, overdue, next }) => `<tr><td><b>${esc(title)}</b></td>
+        <td>${latest ? `<a href="${esc(latest.kind === 'session' ? dailyLink('session', latest.record.id) : recordLink(reportTab[title], latest.record.id))}">${sessionLabel(latest.record)}</a>` : `<span class="note">${T('No report filed')}</span>`}</td>
+        <td>${overdue.length ? `<ul class="plain">${overdue.map((s) => `<li>${sourceLink(s, display(s.dailyReport.nextAction))}</li>`).join('')}</ul>` : '0'}</td>
+        <td>${next ? `<a href="${esc(scrimLink(next))}">${sessionLabel(next)}</a>` : `<span class="note">${T('No session planned')}</span>`}</td></tr>`).join('')}
+    </tbody></table></div></div>`;
   }
 
   function page() {
@@ -108,8 +107,8 @@ export function dailySessionsUi({ S, user, owners, titles, titleVisible, esc, pa
       ? (S.reportLoad === 'ready' ? overview(rows) : `<div class="panel"><h2>${T('Discipline readiness')}</h2>${S.reportLoad === 'error' ? unavailable() : loading()}</div>`) : '';
     const formTitle = params().get('title');
     const entry = writable.includes(formTitle) || (!user.seesAllTitles && writable.length);
-    return `${entry ? newForm(today) : `<div class="panel"><h2 data-session-heading tabindex="-1">${T('Daily sessions')}</h2>
-      ${writable.length ? `<div class="toolbar"><a class="btn primary" href="${esc(dailyLink('title', writable[0]))}">${T('Log a session')}</a></div>` : ''}</div>`}
+    return `${entry ? newForm(today) : `<div class="panel"><div class="ph"><h2 class="lead" data-session-heading tabindex="-1">${T('Daily sessions')}</h2>
+      ${writable.length ? `<a class="btn primary" href="${esc(dailyLink('title', writable[0]))}">${T('Log a session')}</a>` : ''}</div></div>`}
       ${S.scrimRefreshFailed ? `<div class="panel">${refreshFailed()}</div>` : ''}${board}
       <div class="panel"><h2>${T('Open follow-ups')}</h2>${open.length ? `<div class="daily-grid">${open.map((s) => `<div class="obj daily-card">
         <b>${sourceLink(s, display(s.dailyReport.nextAction))}</b><span class="note">${esc(s.title)} · ${sessionLabel(s)}</span>

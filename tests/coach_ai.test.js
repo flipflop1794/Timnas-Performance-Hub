@@ -8,6 +8,7 @@ import { proposeBr, brRows } from '../src/pubgm/screenshot.js';
 import { proposeGame, heroIndex } from '../src/core/capture.js';
 import { handle } from '../supabase/functions/_shared/scrim_ai_handler.js';
 import { HEROES } from '../supabase/functions/_shared/catalog.gen.js';
+import { eventById } from '../src/core/season.js';
 
 const rep = (id, title, date, failed, extra = {}) => ({ id, title, date, failed, adjust: 'a', progress: 3, partner: 'Team Q', result: { mode: 'wl', won: 1, lost: 2, drawn: 0 }, createdAt: `${date}T10:00:00Z`, origin: 'operational', ...extra });
 
@@ -31,8 +32,8 @@ test('weaknesses: only listed labels; counts, flag at 3, rising against the wind
 test('weekly summary: figures in, unchecked numbers marked and left out when published', () => {
   const state = { titles: ['MLBB', 'eFootball'], scrims: [], cycle: [], wecMatches: [{ title: 'MLBB', date: '2026-12-16', opponent: 'Malaysia' }], tags: [],
     reports: [rep('R1', 'MLBB', '2026-11-18', 'x', { result: { mode: 'wl', won: 2, lost: 1, drawn: 0 } })] };
-  const m = summaryMaterial(state, '2026-11-19', { start: '2026-12-15', end: '2026-12-20' });
-  assert.equal(m.days_to_wec, 26); assert.equal(m.titles[0].record_7d, '2-1'); assert.equal(m.titles[1].record_7d, 'no report');
+  const m = summaryMaterial(state, '2026-11-19', eventById('wec-2026'));
+  assert.deepEqual([m.next_event, m.days_to_event, m.event_dates], ['IESF WEC 2026', 26, '2026-12-15 to 2026-12-20']); assert.equal(m.titles[0].next_match, '2026-12-16 vs Malaysia'); assert.equal(m.titles[0].record_7d, '2-1'); assert.equal(m.titles[1].record_7d, 'no report');
   const b = briefFromAi({ headline: '26 hari menuju WEC.', titles: [{ title: 'MLBB', line: 'Rekor 2-1.' }, { title: 'Fake', line: 'x' }], attention: ['MLBB naik 40 persen.'], next_week: [] }, m, 'Fayad');
   assert.equal(b.titles.length, 1, 'unknown titles dropped'); assert.equal(briefFlagged(b), 1); assert.equal(b.attention[0].ok, false);
   const pub = publishBrief(b, { by: 'Fayad' });

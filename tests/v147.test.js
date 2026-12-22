@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { fieldEdit, fieldOf, nationIn, starters, workspaceContext, shotMaterial, gameKey, WORKSPACE_TITLES } from '../src/core/workspace.js';
 import { MLBB_RANK, mlbbIdeas, HIGH_BAN } from '../src/core/meta_live.js';
 import { FIELDS } from '../src/core/competitors.js';
+import { eventById } from '../src/core/season.js';
 
 test('opponent list: starts from the published field of that category only; hide, add and show again, newest wins', () => {
   assert.deepEqual(fieldOf('MLBB Women').list, ['Egypt', 'Argentina', 'Türkiye'], 'MLBB Women sees its own 3 rivals, not the men\'s');
@@ -36,10 +37,12 @@ test('Ask AI: the opponent comes from the question, in any spelling; starters na
 });
 
 test('Ask AI context: category, squad, opponents, event and matches, each with an id the answer can cite', () => {
-  const ctx = workspaceContext({ title: 'MLBB', squad: ['Aran', 'Kevin'], coaches: ['Indra'], opponents: ['Malaysia', 'Cambodia'], event: { start: '2026-12-15', end: '2026-12-20', venue: 'ICE BSD City' },
+  const ctx = workspaceContext({ title: 'MLBB', squad: ['Aran', 'Kevin'], coaches: ['Indra'], opponents: ['Malaysia', 'Cambodia'], event: eventById('wec-2026'),
     matches: [{ date: '2026-12-15', opponent: 'Malaysia', stage: 'Group A' }], asOf: '2026-11-23' });
   assert.deepEqual(ctx.map((c) => c.id), ['W1', 'W2', 'W3', 'W4']);
   assert.match(ctx[0].text, /Category: MLBB\. Our squad: Aran, Kevin; coach Indra/); assert.match(ctx[1].text, /Opponents in this category \(2\): Malaysia, Cambodia/);
+  assert.match(ctx[2].text, /Next event: IESF WEC 2026, 2026-12-15 to 2026-12-20, ICE BSD City, Banten\. Today: 2026-11-23/);
+  assert.match(workspaceContext({ title: 'Dota 2', asOf: '2026-12-22' })[2].text, /Next event: none with confirmed dates/, 'never a countdown to an event that is over');
   assert.match(ctx[3].text, /2026-12-15 vs Malaysia \(Group A\)/);
   const s = shotMaterial(1, 'draft screen', { bans: ['x'.repeat(5000)] }); assert.equal(s.id, 'S1'); assert.ok(s.text.length <= 4001);
 });

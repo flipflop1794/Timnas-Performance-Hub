@@ -68,7 +68,7 @@ export function pelatnasUi(ctx) {
     const players = roster(s.title);
     const row = (p) => {
       const av = P.availableOn(availOf(s.title, p), day);
-      return `<tr><td>${esc(p)}${av === false ? ` ${tag('c-High', 'not available this day')}` : av === null ? ` ${tag('c-Low', 'availability not known')}` : ''}</td>
+      return `<tr><td>${esc(p)}${av === false ? ` ${tag('c-Blocked', 'not available this day')}` : av === null ? ` ${tag('c-Low', 'availability not known')}` : ''}</td>
         <td class="pl-marks">${P.MARKS.map((m) => `<button type="button" class="chip ${draft[p] === m ? 'on' : ''} pl-${m}" aria-pressed="${draft[p] === m}" data-pl-mark="${esc(`${s.id}|${p}|${m}`)}">${P.MARK_LABEL[m]}</button>`).join('')}</td></tr>`;
     };
     const head = `${esc(s.time || 'Time TBD')} · <b>${esc(s.title)}</b> · ${esc(KIND_LABEL[s.kind] || s.kind)}${s.partner ? ` vs ${esc(s.partner)}` : ''}`;
@@ -93,12 +93,12 @@ export function pelatnasUi(ctx) {
       <div class="panel"><h2>Player availability</h2>
         <p>${total.answered} of ${total.players} players have answered.</p>
         <div class="tw"><table><thead><tr><th>Title</th><th class="n">Players</th><th class="n">All of it</th><th class="n">Part</th><th class="n">Not available</th><th>Still to answer</th></tr></thead><tbody>
-        ${sum.map((r) => `<tr><td><button type="button" class="linkish" data-pl-title="${esc(r.title)}">${esc(r.title)}</button></td><td class="n">${r.players}</td><td class="n">${r.full}</td><td class="n">${r.part}</td><td class="n">${r.none}</td><td>${r.open.length ? esc(r.open.join(', ')) : tag('s-done', 'all answered')}</td></tr>`).join('')}
+        ${sum.map((r) => `<tr><td><button type="button" class="linkish" data-pl-title="${esc(r.title)}">${esc(r.title)}</button></td><td class="n">${r.players}</td><td class="n">${r.full}</td><td class="n">${r.part}</td><td class="n">${r.none}</td><td>${r.open.length ? esc(r.open.join(', ')) : tag('c-High', 'all answered')}</td></tr>`).join('')}
         </tbody></table></div></div>
       <div class="panel"><h2>Ask the players</h2>
         <p class="note">A ready message for WhatsApp. It asks for dates and a reason category only.</p>
-        <div class="toolbar"><button class="btn ${S.pl.msgLang === 'id' ? 'primary' : ''}" type="button" data-pl-msglang="id">Bahasa Indonesia</button><button class="btn ${S.pl.msgLang === 'en' ? 'primary' : ''}" type="button" data-pl-msglang="en">English</button>
-          <button class="btn" type="button" data-pl-copy="1">Copy message</button><span class="msg" id="msg-pl-copy" role="status"></span></div>
+        <div class="toolbar"><div class="drseg" role="group" aria-label="Language"><button type="button" aria-pressed="${S.pl.msgLang === 'id'}" data-pl-msglang="id">Bahasa Indonesia</button><button type="button" aria-pressed="${S.pl.msgLang === 'en'}" data-pl-msglang="en">English</button></div>
+          <button class="btn primary" type="button" data-pl-copy="1">Copy message</button><span class="msg" id="msg-pl-copy" role="status"></span></div>
         <textarea id="plMsg" rows="9" readonly>${esc(msg)}</textarea></div>
       ${playerPanel(title)}`;
   }
@@ -122,7 +122,7 @@ export function pelatnasUi(ctx) {
       <div class="grid3"><label class="field">From<input type="date" id="plCFrom"></label><label class="field">To<input type="date" id="plCTo"></label>
         <label class="field">Reason<select id="plCReason">${P.CONFLICT_REASONS.map((r) => `<option>${esc(r)}</option>`).join('')}</select></label></div>
       <div class="toolbar"><button class="btn" type="button" data-pl-addconf="${esc(key)}">Add these dates</button>
-        <button class="btn primary" type="button" data-pl-saveavail="${esc(key)}">Save ${esc(who)}</button><span class="msg" id="msg-pl-avail" role="status"></span></div>
+        <button class="btn primary" type="button" data-pl-saveavail="${esc(key)}">Save answer</button><span class="msg" id="msg-pl-avail" role="status"></span></div>
       <p class="note">Reason categories only: no health, family or contact details.${a ? ` Last saved by ${esc(a.by)}, ${esc(a.at.slice(0, 10))}.` : ''}</p></div>`;
   }
 

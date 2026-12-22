@@ -16,7 +16,7 @@ const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
 function shell(html: string) {
-  $('#titles').innerHTML = `<button type="button" class="lang" id="authLang"><b${lang() === 'en' ? ' class="on"' : ''}>EN</b><b${lang() === 'id' ? ' class="on"' : ''}>ID</b></button>`;
+  $('#titles').innerHTML = `<button type="button" class="util lang" id="authLang"><b${lang() === 'en' ? ' class="on"' : ''}>EN</b><b${lang() === 'id' ? ' class="on"' : ''}>ID</b></button>`;
   $('#tabs').innerHTML = '';
   $('#main').innerHTML = `<div class="panel auth">${html}</div>`;
 }

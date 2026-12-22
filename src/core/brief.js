@@ -5,17 +5,15 @@ import { TITLES, owner } from './staff.js';
 import { board as rivalBoard } from './competitors.js';
 import { summary as scrimSummary } from './scrims.js';
 import { teamDay } from './wellbeing.js';
-import { EVENT } from './matchday.js';
+import { countdown } from './season.js';
 import { reportSummary, GAME_SPEC } from './reports.js';
-
-const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 
 export function weeklyBrief({ asOf, cycle, scrims, rivals, tiers, checkins, roster, rules, pending, plans = [], reports = null }) {
   const since = new Date(Date.parse(asOf) - 6 * 86400000).toISOString().slice(0, 10);
   const lines = [];
-  const toGo = days(asOf, EVENT.start);
   lines.push(`# Timnas weekly brief — week ending ${asOf}`);
-  lines.push(`${toGo > 0 ? `${toGo} days to WEC (${EVENT.start} – ${EVENT.end}, ${EVENT.venue}).` : 'WEC is under way or finished.'} Generated from the Performance Hub; counts only, no individual health data.`);
+  const c = countdown(asOf); const ev = c?.event;
+  lines.push(`${!c ? 'No event with confirmed dates on the season calendar.' : `${c.state === 'soon' ? `${c.days} day${c.days === 1 ? '' : 's'} to ${ev.short}` : `${ev.short} is under way, day ${c.day} of ${c.total}`} (${ev.start} – ${ev.end || ev.start}, ${ev.place.en}).`} Generated from the Performance Hub; counts only, no individual health data.`);
   lines.push('');
   lines.push('## By title');
   lines.push('| Title | Owner | Objectives active / waiting | Sessions this week | Criterion met | Scrims this week / planned | Rivals with notes | Wellbeing check-in rate |');

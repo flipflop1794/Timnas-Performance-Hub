@@ -56,11 +56,12 @@ if (HUB_USER && !HUB_USER.staffKey) {
 import { staffObservation, recommendationRecord } from '../core/records.js';
 import { FIELDS, FIELD_SOURCE, TIERS, board as rivalBoard, rivalNote, crossTitle, nationProfile, coverage, formOf, fieldForm, FORM_READ, formKey, rivalResult, retireResult, isNote } from '../core/competitors.js';
 import { planScrim, completeScrim, summary as scrimSummary, FORMATS, KINDS as SCRIM_KINDS } from '../core/scrims.js';
-import { EVENT, defaultRunbook, tLabel, wecMatch, tick, setResult, gameNote, markApplied, REPORTED_SCHEDULE, onTracker } from '../core/matchday.js';
+import { defaultRunbook, tLabel, wecMatch, tick, setResult, gameNote, markApplied, REPORTED_SCHEDULE, onTracker } from '../core/matchday.js';
 import { VOD_TAGS, vod, reviewVod, LEVELS, partner as partnerRec, partnerStats, AREAS, GOAL_STATUS, goal as goalRec, updateGoal, plan as newPlan } from '../core/library.js';
 import { weeklyBrief } from '../core/brief.js';
 import { localDay, shiftDay } from '../core/dates.js';
-import { streak, coachBadges, newlyEarned, daysToWec } from '../core/streaks.js';
+import { streak, coachBadges, newlyEarned } from '../core/streaks.js';
+import { countdown, nextEvent, matchEvents } from '../core/season.js';
 import { scrimReport, addNote as reportNote, byDay as reportDays, reportSummary, reportsCsv, reportsSheets, tableCsv, scrimLogCsv, resultText, reportWhatsApp, GAME_SPEC, PROGRESS, ROSTER_PLAYED, FIX_CHECK } from '../core/reports.js';
 import { isScrimLog, TIME_SLOTS } from '../core/scrim_log.js';
 import { makeXlsx } from '../core/xlsx.js';
@@ -73,7 +74,8 @@ import { mountWearPanel } from '../readiness/donny/wearables.tsx';
 import { localSource } from '../readiness/donny/source.ts';
 import { SKOR_FORMULA_VERSION as DONNY_FORMULA } from '../../vendor/donny-monitoring/src/modules/skor.ts';
 import { readinessView } from '../readiness/view.js';
-import { translateDom, tr as trId, plural, pluralDom } from './i18n.js';
+import { translateDom, dateDom, tr as trId, plural, pluralDom } from './i18n.js';
+import { icon, MONO } from './icons.js';
 import { autoCard, cardPlan, approveCard, cardMarkdown, cardWhatsApp } from '../core/oppcard.js';
 import { draftPlan, lineText, draftPlanText, dataDepth, LOW as LOW_SAMPLE } from '../core/draft_plan.js';
 import { WORKSPACE_TITLES, fieldOf, fieldEdit, nationIn, starters, workspaceContext, shotMaterial } from '../core/workspace.js';
@@ -90,6 +92,7 @@ import { BRAIN_MAX, planBrainMaterial, checkReply, sessionText } from '../core/b
 import { numbersIn, numbersOk, grounded, aiFeedback, aiEdit, feedbackFor, feedbackStats, FEEDBACK_RATINGS } from '../core/ai_feedback.js';
 import { draftRoomUi } from './draftroom_ui.js';
 import { pelatnasUi } from './pelatnas_ui.js';
+import { squadUi } from './squad_ui.js';
 import { campPlanUi } from './camp_plan_ui.js';
 import { guidePage } from './guide.js';
 import { dailySessionsUi, dailyLink } from './daily_sessions_ui.js';
@@ -149,6 +152,9 @@ const capUi = () => (FEAT.capture ? capUiReal() : CAP_OFF);
 // V1.38: MLBB and MLBB Women file games the Scrim Log way (needs game capture switched on; otherwise the typed score stays).
 const logMode = (title) => isScrimLog(title) && FEAT.capture;
 const titleOfFid = (fid) => Object.keys(GAME_SPEC).find((t) => sid(t) === fid) || '';
+let SQ = null;
+// V1.63 the season line, the squad board, the team header (src/hub/squad_ui.js).
+const sqUi = () => (SQ ||= squadUi({ S, esc, tag }));
 let DR = null;
 const drUi = () => (DR ||= draftRoomUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, focus: () => focusOn(), HUB_USER, CAN_APPROVE }));
 let PL = null;
@@ -161,11 +167,11 @@ let WR = null;
 let WP = null;
 const wrUi = () => (WR ||= wearableUi({ S, esc, tag, setMsg, render, PLATFORM, today: () => localDay(), panelMount: () => (WP ||= mountWearPanel()) }));
 const supUi = () => (SU ||= supportUi({ S, esc, tag, banner, setMsg, val, render, PLATFORM, HUB_USER, FEAT, wearPanel: () => wrUi().donnyPanel(), checkins: () => S.checkins, today: () => localDay(), meName: () => meName(), titles: () => WEC_TITLES.map((t) => t.id) }));
-const coUi = () => (CO ||= coachAiUi({ S, esc, tag, banner, setMsg, val, render, sid, PLATFORM, HUB_USER, CAN_APPROVE, today: () => today(), EVENT,
+const coUi = () => (CO ||= coachAiUi({ S, esc, tag, banner, setMsg, val, render, sid, PLATFORM, HUB_USER, CAN_APPROVE, today: () => today(),
   titles: () => PQ_ORDER, titleVisible: (t) => titleVisible(t), cardFor: (t, n) => prepCardFor(t, n), meName: () => meName(), prepImage: (f) => capUiReal().prepImage(f),
   saveScrims: (xs) => saveScrimList(xs), propose: (t, label, w) => proposeWeakness(t, label, w), onSaved: (rows) => savePubgmRows(rows),
   aiOn: () => FEAT.ai && FEAT.coachAi && FEAT.coachAiFn && !!PLATFORM?.ai, afterOn: () => FEAT.recapAi }));
-// Focus mode (website only, per device): hide screens that are not used yet, so coaches see what matters before WEC.
+// Focus mode (website only, per device): hide screens that are not used yet, so coaches see what matters first.
 // Nothing is deleted; "Show all tools" brings everything back.
 // V1.41: also the screens with no entries on the live site after the camp's first week (draft rooms, player plans,
 // camp attendance and availability). A tab bar with hidden screens ends in "More · n", which shows them all.
@@ -200,6 +206,8 @@ const hname = (id) => S.heroes[id]?.name || `#${id}`;
 const tag = (cls, text) => `<span class="tag ${cls}">${esc(text)}</span>`;
 const ctxTag = (c) => (c ? tag(`x-${c}`, CONTEXT_LABEL[c] || c) : '');
 const banner = (kind, html) => `<div class="banner ${kind}">${html}</div>`;
+const monogram = (name) => String(name || '').split(/[\s.@]+/).filter((w) => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const lockedPage = (title, html) => `<div class="panel"><div class="lead">${title}</div>${banner('info', html)}</div>`;
 const rule = (id) => S.rules.find((r) => r.id === id);
 const today = () => localDay();
 
@@ -394,20 +402,26 @@ function renderNav(view) {
   const title = inCoach || TITLES.find((t) => t.tabs.some(([id]) => id === view));
   const pending = S.cycle.filter((o) => o.status === 'proposed').length;
   const me = STAFF.find((x) => x.id === S.me);
-  // V1.19: Home always returns to the Main dashboard.
-  const home = SUPPORT_ONLY ? '' : `<button type="button" id="homeBtn" class="home" data-go="overview" aria-label="Home: Main dashboard" aria-pressed="${view === 'overview'}">⌂<span class="lbl"> Home</span></button>`;
-  // V1.57 (owner's ask, 25 Nov): every section the person can open is on the top bar, always, as up to V1.54. No Menu
-  // to open and close (V1.55). Order: Home, the sections, the name, sandbox, focus mode, language, Keluar (last, V1.56).
-  const groups = cn || TITLES.filter(groupVisible);
-  const gbtn = (t) => `<button type="button" data-go="${t.tabs[0][0]}" aria-pressed="${t === title}">${esc(t.label)}${t.id === 'staff' && pending ? ` · ${pending}` : ''}</button>`;
-  const out = HUB_USER ? '<button type="button" id="signOutBtn" class="out">Sign out</button>' : '';
-  const who = HUB_USER ? `<span class="me" title="${esc(HUB_USER.email)}">${esc(HUB_USER.name)}</span>`
+  // V1.19: Home always returns to the Main dashboard. V1.63: on the dashboard only Home is lit, not Today as well.
+  const home = SUPPORT_ONLY ? '' : `<button type="button" id="homeBtn" data-go="overview" aria-label="Home: Main dashboard" aria-pressed="${view === 'overview'}">${icon('home')}<span class="lbl">Home</span></button>`;
+  // V1.57 (owner's ask, 25 Nov): every section the person can open is on the menu, always, as up to V1.54. No Menu
+  // to open and close (V1.55). V1.63: a side menu on laptops, tiles on phones and tablets; still nothing hidden.
+  // Order: Home, the sections (the seven titles together), the name, sandbox, focus mode, language, Keluar (last, V1.56).
+  const groups = cn || TITLES.filter(groupVisible); let rows = home ? 1 : 0; let inTeams = false;
+  const gbtn = (t) => {
+    const ti = cn ? HUB_USER.titles[0] : groupTitle(t.id); const teams = !cn && !!ti;
+    const head = teams === inTeams ? '' : teams ? '<span class="grp">Teams</span>' : '<span class="rule"></span>'; inTeams = teams; rows += head ? 2 : 1;
+    return `${head}<button type="button" data-go="${t.tabs[0][0]}"${ti ? ` data-mono="${MONO[ti] || ''}"` : ''} aria-pressed="${t === title && !(home && view === 'overview')}">${ti ? '' : icon(t.id === 'home' ? 'today' : t.id)}${esc(t.label)}${t.id === 'staff' && pending ? ` · ${pending}` : ''}</button>`;
+  };
+  const out = HUB_USER ? `<button type="button" id="signOutBtn" class="util out">${icon('out')}Sign out</button>` : '';
+  const who = HUB_USER ? `<span class="me" data-no-tr title="${esc(HUB_USER.email)}">${esc(HUB_USER.name)}</span>`
     : `<label class="me" for="meSel">I am <select id="meSel">${STAFF.map((x) => `<option value="${x.id}" ${x.id === S.me ? 'selected' : ''}>${esc(x.name.split(' ')[0])}</option>`).join('')}</select></label>`;
   $('#titles').innerHTML = home + groups.map(gbtn).join('') + who
-    + (cn || SUPPORT_ONLY ? '' : `<button type="button" id="modeBtn" class="mode ${S.mode}" aria-pressed="${S.mode === 'demo'}">${S.mode === 'demo' ? 'Leave demo sandbox' : 'Demo sandbox'}</button>`)
-    + (HUB_USER && !SUPPORT_ONLY ? `<button type="button" id="focusBtn" class="mode" aria-pressed="${!S.showAll}" title="${COACH_MENU ? 'The short menu shows the screens a title coach uses most' : 'Focus mode hides screens not in use yet'}">${COACH_MENU ? (S.showAll ? 'Short menu' : 'More') : S.showAll ? 'Focus mode' : 'Show all tools'}</button>` : '')
-    + `<button type="button" id="langBtn" class="lang" aria-label="${S.lang === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'}"><b${S.lang === 'en' ? ' class="on"' : ''}>EN</b><b${S.lang === 'id' ? ' class="on"' : ''}>ID</b></button>`
+    + (cn || SUPPORT_ONLY ? '' : `<button type="button" id="modeBtn" class="util mode ${S.mode}" aria-pressed="${S.mode === 'demo'}">${S.mode === 'demo' ? 'Leave demo sandbox' : 'Demo sandbox'}</button>`)
+    + (HUB_USER && !SUPPORT_ONLY ? `<button type="button" id="focusBtn" class="util mode" aria-pressed="${!S.showAll}" title="${COACH_MENU ? 'The short menu shows the screens a title coach uses most' : 'Focus mode hides screens not in use yet'}">${COACH_MENU ? (S.showAll ? 'Short menu' : 'More') : S.showAll ? 'Focus mode' : 'Show all tools'}</button>` : '')
+    + `<button type="button" id="langBtn" class="util lang" aria-label="${S.lang === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'}"><b${S.lang === 'en' ? ' class="on"' : ''}>EN</b><b${S.lang === 'id' ? ' class="on"' : ''}>ID</b></button>`
     + out;
+  $('#titles').style.setProperty('--n', rows);
   const folded = inCoach ? 0 : title.tabs.filter(([id]) => !SUB_OF[id] && !BAR_HIDE.has(id) && !REMOVED.has(id) && !(SUPPORT_ONLY && !tabShown(id, view)) && focusHidden(id, view)).length;
   $('#tabs').innerHTML = title.tabs.filter(([id]) => inCoach || tabShown(id, view)).map(([id, label]) => `<a href="#${id}" ${id === view || SUB_OF[view] === id || (inCoach && id === title.tabs[0][0] && (title.mine || []).includes(view)) ? 'aria-current="page"' : ''}>${id === 'daily-sessions' ? dailyLabel(label) : esc(label)}</a>`).join('')
     + (folded ? `<button type="button" id="focusMore" class="more" title="Screens not in use yet. Show all tools">More · ${folded}</button>` : '');
@@ -427,10 +441,10 @@ function squadHtml(title, squad) {
   const P = playersOf(title); const C = coachesOf(title);
   const extra = squad.filter((x) => !P.some((p) => nameLabel(title, x) === nameLabel(title, p.name)));
   if (!P.length && !squad.length) return '<p class="empty">Roster not entered in the hub yet (TBD: confirm with the title coach).</p>';
-  const nick = (x) => (x.nick && x.nick !== x.name ? ` <span class="note">(${esc(x.nick)})</span>` : '');
-  return `<ul class="plain">${P.map((x) => `<li><b data-no-tr>${esc(x.name)}</b>${nick(x)}${x.role === 'captain' ? ` ${tag('c-Verified', 'Captain')}` : ''}</li>`).join('')}
-    ${extra.map((x) => `<li data-no-tr>${esc(x)}</li>`).join('')}</ul>
-    ${C.length ? `<p class="note">${C.map((c) => `${esc(c.role === 'coach' ? 'Coach' : 'Assistant coach')}: <span data-no-tr>${esc(c.name)}</span>${c.nick && c.nick !== c.name ? ` (${esc(c.nick)})` : ''}`).join(' · ')}</p>` : ''}`;
+  const card = (name, under, mark = '') => `<li><span class="av" data-mono="${esc(monogram(name))}" aria-hidden="true"></span><div><b data-no-tr>${esc(name)}</b>${mark}${under ? `<span class="note">${under}</span>` : ''}</div></li>`;
+  const nick = (x) => (x.nick && x.nick !== x.name ? `<span data-no-tr>${esc(x.nick)}</span>` : '');
+  return `<ul class="people">${P.map((x) => card(x.name, nick(x), x.role === 'captain' ? ` ${tag('t-plain', 'Captain')}` : '')).join('')}${extra.map((x) => card(x, '')).join('')}</ul>
+    ${C.length ? `<div class="h3">Coaches</div><ul class="people">${C.map((c) => card(c.name, `${c.role === 'coach' ? 'Coach' : 'Assistant coach'}${nick(c) ? `, ${nick(c)}` : ''}`)).join('')}</ul>` : ''}`;
 }
 function linkedRecord(title, record, state, card) {
   if (S.mode === 'demo') return `<div class="panel"><p>${dailyLabel('Leave the demo sandbox to log or view daily sessions.')}</p></div>`;
@@ -458,7 +472,9 @@ function queueParts(meId) {
 // V1.21 iteration 5: one ranked list of what needs doing, each with the screen that fixes it.
 // "now" = already late; "today" = should happen today; "this week" = due soon. Counts only, nothing scored.
 const SCRIMS_TAB = { 'Dota 2': 'dota-scrims', 'PUBG Mobile': 'pubgm-scrims', ...Object.fromEntries(GAME_HUBS.map((h) => [h.title, `${h.team}-scrims`])) };
-const URGENCY = { now: ['c-Blocked', 'now'], today: ['c-Medium', 'today'], week: ['c-Low', 'this week'] };
+const URGENCY = { now: ['u-now', 'now'], today: ['u-today', 'today'], week: ['u-week', 'this week'] };
+// V1.63 two columns on a laptop: the work on the left, where things stand on the right; one below the other on phones.
+const duo = (left, right) => (right.trim() ? `<div class="duo"><div>${left}</div><div>${right}</div></div>` : left);
 function attentionItems(me) {
   const t0 = today(); const mine = me.id === 'aufa' || me.id === 'user' ? me.focus : WEC_TITLES.map((t) => t.id);
   const items = []; const add = (level, label, n, detail, href, action) => { if (n) items.push({ level, label, n, detail, href, action }); };
@@ -493,19 +509,19 @@ function attentionItems(me) {
 function attentionPanel(me) {
   const items = attentionItems(me);
   return `<div class="panel attention"><h2>Needs attention now</h2>
-    ${items.length ? `<ul class="plain">${items.map((x) => `<li>${tag(...URGENCY[x.level])} <span>${esc(x.label)}</span>: <b>${x.n}</b>${x.detail ? ` <span class="note">${esc(x.detail)}</span>` : ''} <a class="btn small" href="${esc(x.href)}">${esc(x.action)}</a></li>`).join('')}</ul>` : '<p class="empty">Nothing urgent. Plan the next session.</p>'}</div>`;
+    ${items.length ? `<ul class="plain rows">${items.map((x) => `<li>${tag(...URGENCY[x.level])}<div class="r-m"><span>${esc(x.label)}</span>: <b>${x.n}</b>${x.detail ? ` <span class="note">${esc(x.detail)}</span>` : ''}</div><a class="btn small" href="${esc(x.href)}">${esc(x.action)}</a></li>`).join('')}</ul>` : '<p class="empty">Nothing urgent. Plan the next session.</p>'}</div>`;
 }
 function queueHtml(meId) {
   const me = STAFF.find((x) => x.id === meId);
   const { reviews, toLog, toDecide } = queueParts(meId);
   const flagged = S.cycle.filter((o) => changedSince(o.rules, S.rules).length && !['retired', 'rejected'].includes(o.status));
-  const item = (o, what) => `<li><b>${esc(o.title)}</b> · ${esc(o.rec.problem)} <span class="note">— ${esc(what)}</span> <a href="#staff-cycle">Open</a></li>`;
+  const item = (o, what) => `<li><div class="r-m"><b>${esc(o.title)}</b> · ${esc(o.rec.problem)} <span class="note">${esc(what)}</span></div><a href="#staff-cycle">Open</a></li>`;
   return `<div class="panel"><h2>${esc(me.name)} — ${esc(me.role)}</h2><p class="note">Focus: ${esc(me.focus.join(', '))}${me.oversight ? ` · oversees ${esc(me.oversight)}` : ''}</p>
     <div class="stats"><div class="stat"><span class="k">To review</span><span class="v">${reviews.length}</span></div><div class="stat"><span class="k">To practise / log</span><span class="v">${toLog.length}</span></div><div class="stat"><span class="k">Decisions due</span><span class="v">${toDecide.length}</span></div>${meId === 'fayad' ? `<div class="stat"><span class="k">Rule changes to re-check</span><span class="v">${flagged.length}</span></div>` : ''}</div>
-    ${reviews.length + toLog.length + toDecide.length ? `<ul class="plain">${reviews.map((o) => item(o, 'review: accept, modify or reject')).join('')}${toDecide.map((o) => item(o, `decide after ${o.sessions.at(-1).id}`)).join('')}${toLog.map((o) => item(o, 'run the drill and log the session')).join('')}</ul>` : '<p class="empty">Nothing in your queue.</p>'}</div>`;
+    ${reviews.length + toLog.length + toDecide.length ? `<ul class="plain rows">${reviews.map((o) => item(o, 'review: accept, modify or reject')).join('')}${toDecide.map((o) => item(o, `decide after ${o.sessions.at(-1).id}`)).join('')}${toLog.map((o) => item(o, 'run the drill and log the session')).join('')}</ul>` : '<p class="empty">Nothing in your queue.</p>'}</div>`;
 }
 function wellTodayPanel() {
-  if (S.wellAccess === 'denied') return `<div class="panel"><h2>Wellbeing</h2>${banner('block', HUB_USER ? '<div>Wellbeing records are limited to the readiness owner and admins.</div>' : '<div>Wellbeing records are visible to editors only.</div>')}</div>`;
+  if (S.wellAccess === 'denied') return `<div class="panel"><h2>Wellbeing</h2>${banner('info', HUB_USER ? '<div>Wellbeing records are limited to the readiness owner and admins.</div>' : '<div>Wellbeing records are visible to editors only.</div>')}</div>`;
   const date = localDay();
   const rows = WEC_TITLES.map((t) => ({ t: t.id, d: teamDay(S.roster[t.id] || [], date, S.well.checkins, S.well.loads) }));
   const flagged = rows.flatMap((r) => r.d.toCheck.map((x) => ({ title: r.t, ...x })));
@@ -521,28 +537,31 @@ V.today = () => {
   const me = STAFF.find((x) => x.id === S.me) || STAFF[0];
   const d = dotaTeam();
   const pd = pubgmData(); const p = pubgmRun(pd);
-  const titlePanel = (title) => {
-    if (title === 'Dota 2' && !focusOn()) { const L = todayList(S.cycle, d.recs, 'Dota 2'); return `<div class="panel"><h2>Dota 2</h2>${CLUB_BANNER}${L.length ? `<ul class="plain today">${L.map(todayCard).join('')}</ul>` : '<p class="empty">No proposals with enough evidence.</p>'}<div class="toolbar"><a class="btn" href="#dota-team">Evidence</a></div></div>`; }
-    if (title === 'PUBG Mobile' && !focusOn()) { const L = todayList(S.cycle, p.insufficient ? [] : p.recs, 'PUBG Mobile'); return `<div class="panel"><h2>PUBG Mobile</h2>${p.insufficient ? banner('block', `<div><b>Not enough operational evidence.</b> ${esc(p.insufficient)} <a href="#pubgm-log">Log scrims</a>.</div>`) : ''}${L.length ? `<ul class="plain today">${L.map(todayCard).join('')}</ul>` : ''}</div>`; }
-    const L = todayList(S.cycle, [], title);
-    return `<div class="panel"><h2>${esc(title)}</h2>${L.length ? `<ul class="plain today">${L.map(todayCard).join('')}</ul>` : `<p class="empty">No objectives yet. Add a staff observation from VOD or scrims.</p>`}<div class="toolbar"><a class="btn" href="#${TEAM_TAB[title] || 'mlbb'}">Add observation</a></div></div>`;
+  // V1.63: what each team trains, one row a team, next to the work it needs (was a panel per title at the bottom).
+  const objectives = (title) => {
+    let L; let head = '';
+    if (title === 'Dota 2' && !focusOn()) { L = todayList(S.cycle, d.recs, 'Dota 2'); head = CLUB_BANNER; }
+    else if (title === 'PUBG Mobile' && !focusOn()) { L = todayList(S.cycle, p.insufficient ? [] : p.recs, 'PUBG Mobile'); if (p.insufficient) head = banner('block', `<div><b>Not enough operational evidence.</b> ${esc(p.insufficient)} <a href="#pubgm-log">Log scrims</a>.</div>`); }
+    else L = todayList(S.cycle, [], title);
+    return `<li><b class="r-n" data-no-tr>${esc(title)}</b><div class="r-m">${head}${L.length ? `<ul class="plain today">${L.map(todayCard).join('')}</ul>` : '<span class="note">No objective yet: add what you see in VOD or scrims.</span>'}</div><a class="btn small" href="#${TEAM_TAB[title] || 'mlbb'}">Add observation</a></li>`;
   };
   const titles = me.id === 'donny' ? [] : me.id === 'fayad' ? ['PUBG Mobile', 'eFootball', 'MLBB Women', 'Dota 2', 'MLBB'] : me.focus;
+  const ownBriefs = HUB_USER && FEAT.coachAi && !HUB_USER.seesAllTitles && HUB_USER.titles.length <= 2 ? HUB_USER.titles.filter((t) => GAME_SPEC[t]).map((t) => coUi().briefCard(t)).join('') : '';
+  const camp = () => { const x = plUi().todayLine(); return `<div class="panel"><h2>Pelatnas</h2><ul class="plain"><li>${esc(x.campText)}</li><li>${x.open ? `<b>${x.open}</b> player${x.open === 1 ? '' : 's'} have not answered about availability. <a href="#pel-avail">Availability</a>` : 'Every player has answered about availability.'}</li><li>${x.sessions ? `Attendance taken for ${x.taken} of ${x.sessions} session${x.sessions === 1 ? '' : 's'} today. <a href="#pel-day">Take attendance</a>` : 'No sessions planned today.'}</li></ul></div>`; };
   return `<div class="panel"><div class="lead">What do we <em>train today</em>?</div>
     <p>Accepted objectives first. Anything not yet reviewed is a proposal, not a training decision.</p></div>
-    ${attentionPanel(me)}
-    ${reportsTodayPanel(me)}
-    ${HUB_USER && FEAT.coachAi && !HUB_USER.seesAllTitles && HUB_USER.titles.length <= 2 ? HUB_USER.titles.filter((t) => GAME_SPEC[t]).map((t) => coUi().briefCard(t)).join('') : ''}
-    ${supUi().noticesPanel(me.focus || [])}
-    ${TITLE_COACH ? '' : dayPanel(me)}
-    ${TITLE_COACH ? '' : queueHtml(me.id)}
-    ${FEAT.pelatnas && !TITLE_COACH ? (() => { const x = plUi().todayLine(); return `<div class="panel"><h2>Pelatnas</h2><ul class="plain"><li>${esc(x.campText)}</li><li>${x.open ? `<b>${x.open}</b> player${x.open === 1 ? '' : 's'} have not answered about availability. <a href="#pel-avail">Availability</a>` : 'Every player has answered about availability.'}</li><li>${x.sessions ? `Attendance taken for ${x.taken} of ${x.sessions} session${x.sessions === 1 ? '' : 's'} today. <a href="#pel-day">Take attendance</a>` : 'No sessions planned today.'}</li></ul></div>`; })() : ''}
-    ${me.id === 'donny' || me.id === 'fayad' ? wellTodayPanel() : ''}
-    ${(() => { const mine = me.id === 'aufa' || me.id === 'user' ? me.focus : WEC_TITLES.map((t) => t.id); const up = S.scrims.filter((x) => mine.includes(x.title) && x.status === 'planned').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
-      return up.length ? `<div class="panel"><h2>Scrims and practice coming up</h2><ul class="plain">${up.map((x) => `<li><b>${esc(x.date)}</b> ${esc(x.time)} · ${esc(x.title)} · ${esc(x.kind)}${x.partner ? ` vs ${esc(x.partner)}` : ''}${x.mirrors ? ` (stand-in for ${esc(x.mirrors)})` : ''}${x.date < today() ? ' — <b>result not logged</b>' : ''}${x.date <= localToday() && GAME_SPEC[x.title] && S.mode !== 'demo' ? ` <button type="button" class="linkbtn" data-rp-from-scrim="${esc(x.id)}">Log the result</button>` : ''}</li>`).join('')}</ul></div>` : ''; })()}
-    ${TITLE_COACH ? '' : rivalChangesToday(me)}
-    <div class="cols">${titles.map(titlePanel).join('')}</div>`;
+    ${duo(`${ownBriefs}${attentionPanel(me)}
+      ${titles.length ? `<div class="panel"><h2>Objectives by team</h2><ul class="plain rows teams">${titles.map(objectives).join('')}</ul></div>` : ''}
+      ${comingUpPanel(me)}${TITLE_COACH ? '' : dayPanel(me)}`,
+    `${supUi().noticesPanel(me.focus || [])}${reportsTodayPanel(me)}${TITLE_COACH ? '' : queueHtml(me.id)}
+      ${FEAT.pelatnas && !TITLE_COACH ? camp() : ''}${me.id === 'donny' || me.id === 'fayad' ? wellTodayPanel() : ''}${TITLE_COACH ? '' : rivalChangesToday(me)}`)}`;
 };
+// Planned sessions of this person's titles, the ones without a result first in time.
+function comingUpPanel(me) {
+  const mine = me.id === 'aufa' || me.id === 'user' ? me.focus : WEC_TITLES.map((t) => t.id);
+  const up = S.scrims.filter((x) => mine.includes(x.title) && x.status === 'planned').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6); if (!up.length) return '';
+  return `<div class="panel"><h2>Scrims and practice coming up</h2><ul class="plain rows days">${up.map((x) => `<li><b class="r-n">${esc(x.date)}${x.time ? ` <span class="note">${esc(x.time)}</span>` : ''}</b><div class="r-m">${esc(x.title)} · ${esc(x.kind)}${x.partner ? ` vs ${esc(x.partner)}` : ''}${x.mirrors ? ` (stand-in for ${esc(x.mirrors)})` : ''}${x.date < today() ? ` <span class="note">Result not logged.</span>` : ''}</div>${x.date <= localToday() && GAME_SPEC[x.title] && S.mode !== 'demo' ? `<button type="button" class="btn small" data-rp-from-scrim="${esc(x.id)}">Log the result</button>` : ''}</li>`).join('')}</ul></div>`;
+}
 
 // V1.42: scrim reports today, near the top of My day. Titles without a report today come first, the longest
 // gap first (never reported before any gap), so the teams that need a nudge are at the top.
@@ -555,11 +574,11 @@ function reportsTodayPanel(me) {
   const rows = reportsGap(mine.filter((t) => GAME_SPEC[t]).map((t) => ({ t, s: reportSummary(S.reports, t, t0) })));
   if (!rows.length) return '';
   const done = rows.filter((r) => r.s.daysSince === 0).length;
-  const line = (r) => (r.s.daysSince === 0 ? `${tag('c-Verified', 'filed today')} <b>${esc(r.t)}</b> <a href="#${REPORT_TAB[r.t]}">Open</a>`
-    : `${tag(r.s.last ? 'c-Low' : 'c-Blocked', r.s.last ? `${r.s.daysSince} day(s) ago` : 'never')} <b>${esc(r.t)}</b> <a href="#${REPORT_TAB[r.t]}">File one</a>`);
+  const line = (r) => (r.s.daysSince === 0 ? `${tag('c-Verified', 'filed today')} <b class="r-n">${esc(r.t)}</b> <a href="#${REPORT_TAB[r.t]}">Open</a>`
+    : `${tag(r.s.daysSince > 1 ? 'c-Low' : r.s.last ? 'v-same' : 'c-Blocked', r.s.last ? `${r.s.daysSince} day(s) ago` : 'never')} <b class="r-n">${esc(r.t)}</b> <a href="#${REPORT_TAB[r.t]}">File one</a>`);
   return `<div class="panel"><h2>Scrim reports today: ${done} of ${rows.length} filed</h2>
     <p class="note">A report takes two minutes: the result, the one change for next time, save, then "Copy for WhatsApp".</p>
-    <ul class="plain">${rows.map((r) => `<li>${line(r)}</li>`).join('')}</ul></div>`;
+    <ul class="plain rows wide-tag">${rows.map((r) => `<li>${line(r)}</li>`).join('')}</ul></div>`;
 }
 
 // V1.21 iteration 4: rival rosters that changed in the last 14 days, for the titles this person follows.
@@ -744,7 +763,7 @@ function competitorsPanel(title) {
   return `${fieldFormPanel(title)}<div class="panel"><h2>Competitors — ${esc(title)}</h2>
     <p class="note">Field: ${B.field} nations (${esc(FIELD_SOURCE)}). ${B.covered} with notes. Threat tiers are staff judgements with a reason, never computed.</p>
     <div class="drseg" role="group" aria-label="Sort"><button type="button" data-comp-sort="tier" aria-pressed="${!recent}">By threat tier</button><button type="button" data-comp-sort="recent" aria-pressed="${recent}">Latest change first</button></div>
-    ${shown.length ? `<div class="tw"><table class="comp-t"><thead><tr><th>Nation</th><th>Staff tier</th><th class="n">Titles at WEC</th><th>Last change</th><th>What we know</th><th>Recent results</th></tr></thead><tbody>
+    ${shown.length ? `<div class="tw"><table class="comp-t"><thead><tr><th>Nation</th><th>Staff tier</th><th class="n">Titles entered</th><th>Last change</th><th>What we know</th><th>Recent results</th></tr></thead><tbody>
       ${shown.map((r) => { const c = ch[r.nation]; return `<tr><td><b>${esc(r.nation)}</b>${c.rosterChanged ? `<br>${tag('c-Blocked', 'roster changed')}` : ''}</td><td>${tag(r.tier === 'main threat' ? 'c-Blocked' : r.tier === 'contender' ? 'c-Low' : r.tier === 'watch' ? 'c-Medium' : 'k-observed', r.tier)}${r.tierBy ? `<br><span class="note">${esc(r.tierBy)}: ${esc(r.tierWhy)}</span>` : ''}</td><td class="n">${r.multi}</td>
         <td class="note">${c.last ? `${esc(c.last.date)}<br>${esc(CHANGE_LABEL[c.last.what])}` : '—'}</td>
         <td>${r.notes.length ? firstOf(r.notes, 3, noteLine) : '<span class="note">Nothing yet</span>'}</td><td>${formCell(r)}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">No nation assessed yet.</p>'}
@@ -766,13 +785,13 @@ function scrimsPanel(title) {
   const objs = S.cycle.filter((o) => o.title === title && ['accepted', 'modified'].includes(o.status));
   const fid = sid(title);
   const objName = (id) => S.cycle.find((o) => o.id === id)?.rec.problem || id;
-  const card = (sc) => `<div class="obj"><header><div><span class="note">${esc(sc.date)}${sc.time ? ` ${esc(sc.time)}` : ''} · ${esc(sc.kind)}${sc.format ? ` · ${esc(sc.format)}` : ''} · owner ${esc(sc.owner)}</span><h3>${sc.partner ? `vs ${esc(sc.partner)}` : esc(sc.kind)}${sc.mirrors ? ` <span class="note">(stand-in for ${esc(sc.mirrors)})</span>` : ''}</h3></div>${tag(sc.status === 'done' ? 'c-Verified' : sc.status === 'cancelled' ? 'c-Blocked' : 'c-Low', sc.status)}</header>
+  const card = (sc) => `<div class="obj"><header><div><span class="note">${esc(sc.date)}${sc.time ? ` ${esc(sc.time)}` : ''} · ${esc(sc.kind)}${sc.format ? ` · ${esc(sc.format)}` : ''} · owner ${esc(sc.owner)}</span><h3>${sc.partner ? `vs ${esc(sc.partner)}` : esc(sc.kind)}${sc.result?.score ? ` <span class="score">${esc(sc.result.score)}</span>` : ''}${sc.mirrors ? ` <span class="note">(stand-in for ${esc(sc.mirrors)})</span>` : ''}</h3></div>${tag(sc.status === 'done' ? 'v-same' : sc.status === 'cancelled' ? 'c-Blocked' : sc.date < localDay() ? 'c-Low' : 't-plain', sc.status === 'planned' && sc.date < localDay() ? 'not logged' : sc.status)}</header>
     ${sc.focus ? `<p><b>Focus:</b> ${esc(sc.focus)}${sc.drill ? ` <span class="note">· Drill: ${esc(sc.drill)}</span>` : ''}${sc.measure ? ` <span class="note">· Check: ${esc(sc.measure)}</span>` : ''}</p>` : ''}
     ${(sc.blocks || []).length ? `<ol class="note">${sc.blocks.map((b) => `<li><b>${esc(b.name)}</b> · ${b.minutes} min · ${esc(b.objective)} <i>(${esc(b.criterion)})</i></li>`).join('')}</ol><p class="note">${blocksMinutes(sc.blocks)} min of drills</p>` : ''}
     ${sc.dailyReport ? `<p data-no-tr>${esc(sc.dailyReport.objective)}</p><a href="${esc(dailyLink('session', sc.id))}">${dailyLabel('Open session report')}</a>` : sc.objectives.length ? `<p class="note">Practising: ${sc.objectives.map((id) => esc(objName(id))).join('; ')}</p>` : '<p class="note">No objective attached: free scrim.</p>'}
     ${S.mode === 'live' && sc._version && canAddDailyReport(sc, HUB_USER) ? `<a href="${esc(dailyLink('session', sc.id))}">${dailyLabel('Add daily report')}</a>` : ''}
     ${!sc.result && sc.status === 'planned' && S.mode !== 'demo' && GAME_SPEC[title] && sc.date <= localToday() ? `<div class="toolbar"><button class="btn primary" type="button" data-rp-from-scrim="${esc(sc.id)}">Log the result (scrim report)</button></div>` : ''}
-    ${sc.result ? `<p>${sc.result.score ? `<b>${esc(sc.result.score)}</b> · ` : ''}${sc.result.matchIds.length ? `matches ${sc.result.matchIds.map(esc).join(', ')} · ` : ''}${esc(sc.result.notes || sc.result.cancelledWhy)} <span class="note">— ${esc(sc.result.by)}</span></p>` : S.mode === 'demo' ? '' : `<details><summary class="linkbtn">Did not take place?</summary><div class="form">
+    ${sc.result ? `<p>${[sc.result.matchIds.length ? `matches ${sc.result.matchIds.map(esc).join(', ')}` : '', esc(sc.result.notes || sc.result.cancelledWhy)].filter(Boolean).join(' · ')} <span class="note">Logged by ${esc(sc.result.by)}</span></p>` : S.mode === 'demo' ? '' : `<details><summary class="linkbtn">Did not take place?</summary><div class="form">
       <label class="field" for="scN-${sc.id}">Why (optional)<input type="text" id="scN-${sc.id}"></label></div>
       <div class="toolbar"><button class="btn" type="button" data-scrim-cancel="${esc(sc.id)}">Mark as cancelled</button><span class="msg" id="scMsg-${sc.id}"></span></div></details>`}</div>`;
   const record = HUB_USER && viewParams().get('record');
@@ -780,7 +799,7 @@ function scrimsPanel(title) {
   return `<div class="panel"><h2>Scrims &amp; practice — ${esc(title)}</h2>${dailyEntry(title)}
     <div class="stats"><div class="stat"><span class="k">Planned</span><span class="v">${Sm.upcoming.length}</span></div><div class="stat"><span class="k">Overdue to log</span><span class="v">${Sm.overdue.length}</span></div><div class="stat"><span class="k">Done, last 7 days</span><span class="v">${Sm.last7}</span></div>
     <div class="stat"><span class="k">Done with an objective</span><span class="v">${Sm.done.length ? `${Sm.withObjective}/${Sm.done.length}` : '—'}</span></div><div class="stat"><span class="k">Rivals practised against (stand-ins)</span><span class="v">${Sm.mirrored.length}</span></div></div>
-    <details class="howto"><summary>How to read this</summary><p class="note">Attach accepted objectives to a scrim; logging its result also logs a session on each of them. Use "stand-in for" when a sparring partner plays like a WEC rival.</p></details></div>
+    <details class="howto"><summary>How to read this</summary><p class="note">Attach accepted objectives to a scrim; logging its result also logs a session on each of them. Use "stand-in for" when a sparring partner plays like a rival nation.</p></details></div>
   ${S.mode !== 'demo' && FEAT.ai && FEAT.aiPlan && PLATFORM?.ai ? planSuggestPanel(title, fid) : ''}
   ${S.mode === 'demo' ? '' : `<div class="panel"><h2>Plan a session</h2><div class="form">
     <label class="field" for="spD-${fid}">Date<input type="date" id="spD-${fid}" value="${today()}"></label><label class="field" for="spTm-${fid}">Time<input type="text" id="spTm-${fid}" placeholder="19:00 WIB"></label>
@@ -788,7 +807,7 @@ function scrimsPanel(title) {
     <label class="field" for="spF-${fid}">Format<select id="spF-${fid}"><option value=""></option>${FORMATS.map((k) => `<option ${title === 'PUBG Mobile' && k === 'Lobby (BR)' ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
     <label class="field" for="spP-${fid}">Sparring partner<input type="text" id="spP-${fid}" placeholder="Team name" list="pbList-${fid}"></label><datalist id="pbList-${fid}">${S.partners.filter((p) => p.title === title).map((p) => `<option value="${esc(p.name)}">${esc(p.level)}${p.resembles ? ` · like ${esc(p.resembles)}` : ''}</option>`).join('')}</datalist>
     <label class="field" for="spL-${fid}">Partner level<select id="spL-${fid}"><option value=""></option><option>Tier 1 international</option><option>Tier 1 domestic</option><option>Tier 2</option><option>Academy / amateur</option></select></label>
-    <label class="field" for="spMi-${fid}">Stand-in for (WEC rival)<select id="spMi-${fid}"><option value=""></option>${(FIELDS[title] || []).map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
+    <label class="field" for="spMi-${fid}">Stand-in for (rival nation)<select id="spMi-${fid}"><option value=""></option>${(FIELDS[title] || []).map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
     <label class="field" for="spO-${fid}">Owner<input type="text" id="spO-${fid}" value="${esc(STAFF.find((x) => x.id === S.me)?.name || '')}"></label>
     <label class="field wide" for="spFo-${fid}">Focus of the session (optional)<input type="text" id="spFo-${fid}" maxlength="200" placeholder="e.g. Vision before lord" value="${esc(pf?.focus || '')}"></label>
     <label class="field wide" for="spDr-${fid}">Drill (optional)<input type="text" id="spDr-${fid}" maxlength="300" value="${esc(pf?.drill || '')}"></label>
@@ -797,7 +816,8 @@ function scrimsPanel(title) {
     ${objs.length ? `<fieldset class="objpick"><legend class="note">Objectives to practise</legend>${objs.map((o) => `<label><input type="checkbox" name="spObj-${fid}" value="${esc(o.id)}"> ${esc(o.rec.problem)}</label>`).join('')}</fieldset>` : '<p class="note">No accepted objective for this title yet: the scrim will be logged without one.</p>'}
     <div class="toolbar"><button class="btn primary" type="button" data-scrim-plan="${esc(title)}">Add to plan</button><span class="msg" id="spMsg-${fid}"></span></div></div>`}
   <div class="cols"><div class="panel"><h2>Upcoming${Sm.overdue.length ? ' and overdue' : ''}</h2>${[...Sm.overdue, ...Sm.upcoming].map(card).join('') || '<p class="empty">Nothing planned.</p>'}</div>
-  <div class="panel"><h2>Done</h2>${Sm.done.slice(0, 12).map(card).join('') || '<p class="empty">No scrims logged yet.</p>'}
+  <div class="panel"><h2>Done</h2>${Sm.done.slice(0, 4).map(card).join('') || '<p class="empty">No scrims logged yet.</p>'}
+    ${Sm.done.length > 4 ? `<details class="more"><summary>Older sessions (${Math.min(Sm.done.length, 12) - 4})</summary>${Sm.done.slice(4, 12).map(card).join('')}</details>` : ''}
     ${Object.keys(Sm.partners).length ? `<div class="h3">Sparring partners</div><ul class="plain">${Object.entries(Sm.partners).map(([k, v]) => `<li>${esc(k)} — ${v.length} scrim${v.length > 1 ? 's' : ''}</li>`).join('')}</ul>` : ''}</div></div>${partnerPanel(title)}`;
 }
 // V1.17 next-session plan: the AI suggests one focus from the title's latest reports, findings and objectives.
@@ -865,7 +885,7 @@ function observationForm(defTitle) {
 // ---------- scrim reports (all titles) ----------
 const localToday = localDay;
 const safeUrl = (u) => (/^https?:\/\//i.test(u) ? u : '');
-const trendTag = (t) => (t === 'up' ? tag('c-Verified', 'improving') : t === 'down' ? tag('c-Blocked', 'slipping') : t === 'steady' ? tag('k-observed', 'steady') : '');
+const trendTag = (t) => (t === 'up' ? tag('v-better', 'improving') : t === 'down' ? tag('v-worse', 'slipping') : t === 'steady' ? tag('v-same', 'steady') : '');
 // V1.36: scrim reports can be edited; the database keeps every earlier version (record_history).
 const canEditReport = (r) => S.mode !== 'demo' && (!HUB_USER || HUB_USER.roles.some((x) => ['admin', 'head_coach', 'assistant_coach'].includes(x)) || r.by === (HUB_USER?.name || meName()));
 const fmtWib = (at) => { const d = new Date(at); return Number.isNaN(d.getTime()) ? String(at || '') : `${d.toLocaleString(S.lang === 'id' ? 'id-ID' : 'en-GB', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })} WIB`; };
@@ -914,11 +934,12 @@ function reportCard(r) {
 }
 
 // ---------- scrim report trends: two small charts, one measure each (no dual axis) ----------
-function trendSvg({ days, values, kind, min = 0, max, ticks, fmt, label, tip }) {
-  const W = 320, H = 132, L = 38, R = 6, T = 10, B = 22, iw = W - L - R, ih = H - T - B, n = days.length, band = iw / n;
+// V1.63: the caption says the latest day's numbers, and those of the day you point at or tap (showDay below).
+function trendSvg({ days, values, kind, min = 0, max, ticks, fmt, label, tip, head = '', wide = false }) {
+  const W = wide && window.innerWidth >= 1000 ? 480 : 320, H = 132, L = 38, R = 6, T = 10, B = 22, iw = W - L - R, ih = H - T - B, n = days.length, band = iw / n;
   const y = (v) => T + ih - ((v - min) / (max - min)) * ih; const x = (i) => L + band * i + band / 2;
   const grid = ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="tg"/><text x="${L - 5}" y="${y(v) + 3.5}" class="tl" text-anchor="end">${fmt(v)}</text>`).join('');
-  const xl = [0, Math.floor((n - 1) / 2), n - 1].map((i) => `<text x="${x(i)}" y="${H - 6}" class="tl" text-anchor="middle">${days[i].slice(8)}/${days[i].slice(5, 7)}</text>`).join('');
+  const xl = (n <= 5 ? days.map((d, i) => i) : [0, Math.floor((n - 1) / 2), n - 1]).map((i) => `<text x="${x(i)}" y="${H - 6}" class="tl" text-anchor="${i === n - 1 ? 'end' : 'middle'}"${i === n - 1 ? ` dx="${Math.min(12, band / 2)}"` : ''}>${days[i]}</text>`).join('');
   let marks = '';
   if (kind === 'bar') {
     const w = Math.max(4, band * 0.62);
@@ -926,7 +947,7 @@ function trendSvg({ days, values, kind, min = 0, max, ticks, fmt, label, tip }) 
       if (v == null) return '';
       const x0 = x(i) - w / 2, y0 = y(v), base = T + ih, r = Math.min(4, w / 2, base - y0);
       const d = r > 0 ? `M${x0},${base}V${y0 + r}Q${x0},${y0} ${x0 + r},${y0}H${x0 + w - r}Q${x0 + w},${y0} ${x0 + w},${y0 + r}V${base}Z` : `M${x0},${base}H${x0 + w}V${base - 1}H${x0}Z`;
-      return `<g class="tm"><rect x="${L + band * i}" y="${T}" width="${band}" height="${ih}" fill="transparent"/><path d="${d}" class="tb"/><title>${esc(tip(i))}</title></g>`;
+      return `<g class="tm"><rect x="${L + band * i}" y="${T}" width="${band}" height="${ih}" class="th"/><path d="${d}" class="tb"/><title>${esc(tip(i))}</title></g>`;
     }).join('');
   } else {
     const pts = values.map((v, i) => (v == null ? null : [x(i), y(v)]));
@@ -934,9 +955,14 @@ function trendSvg({ days, values, kind, min = 0, max, ticks, fmt, label, tip }) 
     for (const p of pts) { if (p) cur.push(p); else if (cur.length) { segs.push(cur); cur = []; } }
     if (cur.length) segs.push(cur);
     marks = segs.filter((sg) => sg.length > 1).map((sg) => `<polyline points="${sg.map((p) => p.join(',')).join(' ')}" class="tline"/>`).join('')
-      + pts.map((p, i) => (p ? `<g class="tm"><rect x="${L + band * i}" y="${T}" width="${band}" height="${ih}" fill="transparent"/><circle cx="${p[0]}" cy="${p[1]}" r="4" class="tdot"/><title>${esc(tip(i))}</title></g>` : '')).join('');
+      + pts.map((p, i) => (p ? `<g class="tm"><rect x="${L + band * i}" y="${T}" width="${band}" height="${ih}" class="th"/><circle cx="${p[0]}" cy="${p[1]}" r="4" class="tdot"/><title>${esc(tip(i))}</title></g>` : '')).join('');
   }
-  return `<figure class="trend"><figcaption>${esc(label)}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${grid}<line x1="${L}" x2="${W - R}" y1="${T + ih}" y2="${T + ih}" class="ta"/>${marks}${xl}</svg></figure>`;
+  const last = values.findLastIndex((v) => v != null);
+  return `<figure class="trend"><figcaption>${head || `<span>${esc(label)}</span>`}<span class="tv">${last < 0 ? '' : esc(tip(last))}</span></figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${grid}<line x1="${L}" x2="${W - R}" y1="${T + ih}" y2="${T + ih}" class="ta"/>${marks}${xl}</svg></figure>`;
+}
+function showDay(target) {
+  const g = target?.closest?.('.trend .tm'); if (!g || g.classList.contains('at')) return; const fig = g.closest('.trend');
+  fig.querySelectorAll('.tm.at').forEach((x) => x.classList.remove('at')); g.classList.add('at'); fig.querySelector('.tv').textContent = g.querySelector('title')?.textContent || '';
 }
 function reportTrends(title) {
   const t0 = localToday(); const days = Array.from({ length: 14 }, (_, i) => shiftDay(t0, i - 13));
@@ -950,19 +976,19 @@ function reportTrends(title) {
   return `<div class="panel"><h2>Last 14 days</h2><div class="trends">
     ${trendSvg({ days, values: res, kind: 'bar', max: pts ? step * 2 : 100, ticks: pts ? [0, step, step * 2] : [0, 50, 100], fmt: (v) => (pts ? `${v}` : `${v}%`), label: pts ? 'Points by day' : `Win rate by day (${GAME_SPEC[title].unit} won)`, tip: tipRes })}
     ${trendSvg({ days, values: prog, kind: 'line', min: 1, max: 5, ticks: [1, 3, 5], fmt: (v) => `${v}`, label: 'Plan followed by day (1–5)', tip: (i) => `${days[i]}: plan followed ${prog[i]}/5 (average of ${byDate[days[i]].n} report(s))` })}
-    </div><p class="note">Days without a report are left empty. Hover or tap a day for its numbers; the full list is under "Day by day".</p></div>`;
+    </div><p class="note">Point at or tap a day for its numbers. Days without a report are left empty.</p></div>`;
 }
 
 // ---------- V1.16 Trends (src/core/trends.js): weekly, team and players, with a fair "is it moving?" verdict ----------
-const VERDICT_TAG = { better: ['c-High', 'Better'], worse: ['c-Blocked', 'Worse'], 'no clear change': ['c-Medium', 'No clear change'], 'not enough data': ['c-Low', 'Not enough data'] };
-const verdictTag = (v) => tag(...(VERDICT_TAG[v] || ['c-Low', v]));
+const VERDICT_TAG = { better: ['v-better', 'Better'], worse: ['v-worse', 'Worse'], 'no clear change': ['v-same', 'No clear change'], 'not enough data': ['v-none', 'Not enough data'] };
+const verdictTag = (v) => { const [cls, label] = VERDICT_TAG[v] || ['v-none', v]; return tag(cls, S.lang === 'id' ? (trId(label) ?? label) : label); };
 const trFmt = (m, v) => (v == null ? '—' : m.type === 'prop' ? `${Math.round(v * 100)}%` : `${round(v, 1)}`);
 function trendChart(m, W) {
   const prop = m.type === 'prop'; const vals = m.values.map((v) => (v == null ? null : prop ? Math.round(v * 100) : round(v, 2)));
   const have = vals.filter((v) => v != null);
   const [min, max] = prop ? [0, 100] : m.key === 'plan' ? [1, 5] : [0, Math.max(1, Math.ceil(Math.max(...have, 0) * 1.15))];
   const ticks = prop ? [0, 50, 100] : m.key === 'plan' ? [1, 3, 5] : [0, round(max / 2, 1), max];
-  return trendSvg({ days: W.map((w) => w.to), values: vals, kind: 'line', min, max, ticks, fmt: (v) => (prop ? `${v}%` : `${v}`), label: m.label,
+  return trendSvg({ days: W.map((w) => w.to), values: vals, kind: 'line', min, max, ticks, fmt: (v) => (prop ? `${v}%` : `${v}`), label: m.label, wide: true, head: `<b>${esc(m.label)} ${verdictTag(m.verdict)}</b>`,
     tip: (i) => `${W.by === 'day' ? W[i].to : `Week ${W[i].from} to ${W[i].to}`}: ${trFmt(m, m.values[i])} (${m.counts[i]} value${m.counts[i] === 1 ? '' : 's'})` });
 }
 const periodLabel = (n) => (n === 1 ? 'Last 1 week' : `Last ${n} weeks`);
@@ -985,18 +1011,17 @@ function trendsPage(title) {
   const players = playerTrends(games, W);
   const changes = S.cycle.filter((o) => o.title === title).flatMap((o) => (o.reviews || []).filter((r) => ['accepted', 'modified'].includes(r.decision) && String(r.at).slice(0, 10) >= W[0].from).map((r) => ({ at: String(r.at).slice(0, 10), what: o.rec?.problem || o.id, drill: o.objective?.drill || '' })))
     .sort((a, b) => a.at.localeCompare(b.at));
-  const head = (m) => `<div class="toolbar"><b>${esc(m.label)}</b> ${verdictTag(m.verdict)} <span class="note">this period ${trFmt(m, m.after)} (${m.nAfter}) vs ${trFmt(m, m.before)} (${m.nBefore}) the ${n === 1 ? 'week' : `${n} weeks`} before</span></div>`;
-  const wk = (w) => `${w.to.slice(8)}/${w.to.slice(5, 7)}`;
+  const versus = (m) => `<p class="note">this period ${trFmt(m, m.after)} (${m.nAfter}) vs ${trFmt(m, m.before)} (${m.nBefore}) the ${n === 1 ? 'week' : `${n} weeks`} before</p>`;
   return `<div class="panel"><div class="lead">${esc(title)}: <em>trends</em></div>
     <p>Is practice turning into improvement? ${W.by === 'day' ? 'Day by day' : 'Week by week'} from scrim reports${perPlayer ? ', confirmed scrim games (per player)' : ''}${title === 'PUBG Mobile' ? ' and the match log' : ''}. Nothing extra to type.</p>
-    <div class="toolbar" role="group" aria-label="Period"><span class="note">Period</span>${TR_PERIODS.map((k) => `<button class="btn${k === n ? ' primary' : ''}" type="button" data-tr-weeks="${k}" aria-pressed="${k === n}">${periodLabel(k)}</button>`).join('')}</div>
+    <div class="subnav" role="group" aria-label="Period">${TR_PERIODS.map((k) => `<button type="button" data-tr-weeks="${k}" aria-pressed="${k === n}">${periodLabel(k)}</button>`).join('')}</div>
     <p class="note">${esc(W.compare.from)} to ${esc(W.compare.to)}, compared with ${esc(W.compare.prevFrom)} to ${esc(W.compare.prevTo)}.</p>
     ${S.reportLoad === 'error' ? banner('block', '<div>Scrim reports could not be loaded: these trends are incomplete.</div>') : ''}
     <details class="howto"><summary>How to read this</summary><p class="note">"Better" or "Worse" only when this period differs from the period before by more than chance (95% interval), with at least ${TR_MIN} games or reports on each side. Partner strength changes week to week: read a change against who you played (Scrim reports). It shows a change in practice numbers, not in tournament chances.</p></details></div>
-  ${team.length ? `<div class="panel"><h2>Team</h2>${team.map((m) => `<div class="trendrow">${head(m)}<div class="trends">${trendChart(m, W)}</div></div>`).join('')}</div>`
+  ${team.length ? `<div class="panel"><h2>Team</h2><div class="trendgrid">${team.map((m) => `<div class="trendrow">${trendChart(m, W)}${versus(m)}</div>`).join('')}</div></div>`
     : `<div class="panel"><h2>Team</h2><p class="empty">No scrim reports in this period yet. File reports under Scrim reports and the lines appear here.</p></div>`}
   ${rowKind(title) === 'cs' ? mapPoolPanel(title, W) : ''}
-  ${perPlayer ? `<div class="panel"><h2>Players</h2>${players.length ? `<div class="tw"><table><thead><tr><th>Player</th><th>Per game</th>${W.map((w) => `<th class="n">${wk(w)}</th>`).join('')}<th>Change</th></tr></thead><tbody>
+  ${perPlayer ? `<div class="panel"><h2>Players</h2>${players.length ? `<div class="tw"><table><thead><tr><th>Player</th><th>Per game</th>${W.map((w) => `<th class="n">${esc(w.to)}</th>`).join('')}<th>Change</th></tr></thead><tbody>
       ${players.flatMap((p) => p.measures.map((m, i) => `<tr>${i ? '<td></td>' : `<td><b data-no-tr>${esc(nameLabel(title, p.player))}</b><br><span class="note">${p.games} game${p.games === 1 ? '' : 's'}</span></td>`}<td>${esc(m.label)}${m.better === 'down' ? ' <span class="note">(lower is better)</span>' : ''}</td>${m.values.map((v, k) => `<td class="n" title="${m.counts[k]} game(s)">${trFmt(m, v)}</td>`).join('')}<td>${verdictTag(m.verdict)}</td></tr>`)).join('')}</tbody></table></div>
       <details class="howto"><summary>How to read this</summary><p class="note">From coach-confirmed scrim games only (screenshot capture or typed in). ${W.by === 'day' ? 'Daily' : 'Weekly'} averages per game; stand-ins are left out.</p></details>`
     : `<p class="empty">No confirmed scrim games in this period. Add games to a scrim report (screenshot or by hand) to see each player's line.</p>`}</div>` : ''}
@@ -1044,9 +1069,9 @@ function coachLogins(t0) {
 function achCard(title) {
   if (!HUB_USER || HUB_USER.seesAllTitles || !HUB_USER.titles.includes(title) || S.mode === 'demo') return '';
   const t0 = localToday(); const R = titleDaySet(title); const s = streak(R, t0); const LG = loginSet(HUB_USER.id); const lg = LG ? streak(LG, t0) : null;
-  const toGo = daysToWec(t0); const short = SHORT[title] || title;
+  const ev = countdown(t0, [title]); const short = SHORT[title] || title;
   const n = (v, en, id) => `<div class="ach-n"><b>${v}</b><span>${esc(TL(en, id))}</span></div>`;
-  return `<div class="panel ach" data-no-tr><div class="ach-top">${n(`🔥 ${s.n}`, `day${s.n === 1 ? '' : 's'} of ${short} reports in a row`, `hari laporan ${short} beruntun`)}${lg ? n(`✅ ${lg.n}`, `login day${lg.n === 1 ? '' : 's'} in a row`, 'hari login beruntun') : ''}${toGo > 0 ? n(toGo, 'days to WEC', 'hari lagi menuju WEC') : ''}</div>
+  return `<div class="panel ach" data-no-tr><div class="ach-top">${n(`🔥 ${s.n}`, `day${s.n === 1 ? '' : 's'} of ${short} reports in a row`, `hari laporan ${short} beruntun`)}${lg ? n(`✅ ${lg.n}`, `login day${lg.n === 1 ? '' : 's'} in a row`, 'hari login beruntun') : ''}${ev?.state === 'soon' ? n(ev.days, `days to ${ev.event.short}`, `hari lagi menuju ${ev.event.short}`) : ''}</div>
     <p class="note">${esc(R.has(t0) ? TL("Today's report is in ✓", 'Laporan hari ini sudah masuk ✓') : TL('No report yet today: file one to keep the streak.', 'Belum ada laporan hari ini: isi satu untuk menjaga streak.'))}</p>
     <div class="ach-bs">${achChips(titleBadges(title))}</div>
     <p class="note">${esc(TL(`Every ${short} scrim report counts, whoever files it. Up to 2 days off a week never break a streak; a login counts once a day.`, `Semua laporan scrim ${short} dihitung, siapa pun yang mengisi. Libur sampai 2 hari per minggu tidak memutus streak; login dihitung sekali sehari.`))}</p></div>`;
@@ -1066,7 +1091,8 @@ function reportsPanel(title) {
   const card = FEAT.coachAi ? coUi().briefCard(title) : '';
   const ready = card || (Sm.carryOver ? `<div class="panel"><h2>Start the next session from here</h2><p>${esc(Sm.carryOver.adjust)}</p><p class="note">Adjustment written by ${esc(Sm.carryOver.by)} on ${esc(Sm.carryOver.date)}. If the next report does not mention it, ask whether it was tried.</p></div>` : '');
   const form = S.mode === 'demo' ? '' : reportForm(title, { fid, spec, pts, unit, planned, t0 });
-  return `${wsTeamNav(title, 'reports')}${achCard(title)}<div class="panel"><h2>Scrim reports — ${esc(title)}</h2>${dailyEntry(title)}
+  // V1.63: the report form is the page's work, so it comes first; numbers, charts and streaks stand beside it (below, on a phone).
+  const status = `<div class="panel"><h2>Scrim reports — ${esc(title)}</h2>${dailyEntry(title)}
     <div class="stats"><div class="stat"><span class="k">Sessions, last 7 days</span><span class="v">${Sm.sessions}</span></div>
     <div class="stat"><span class="k">${pts ? 'Points, last 7 days' : 'Record, last 7 days'}</span><span class="v">${Sm.sessions ? (pts ? `${Sm.points} (${Sm.matches} m)` : `${Sm.won}-${Sm.lost}${Sm.drawn ? `-${Sm.drawn}` : ''}`) : '—'}</span></div>
     <div class="stat"><span class="k">Plan followed (average, 1–5)</span><span class="v">${Sm.progress ?? '—'}</span>${trendTag(Sm.trend)}</div>
@@ -1074,8 +1100,8 @@ function reportsPanel(title) {
     ${stale ? banner('synth', `<div><b>No report for ${Sm.daysSince} days.</b> If sessions took place, please file them.</div>`) : ''}
     ${(() => { const n = gameOf(title) ? capUi().waitingCount(title) : 0; return n ? banner('synth', `<div><b>${n} screenshot${n > 1 ? 's were' : ' was'} read but never confirmed into a game.</b> If ${n > 1 ? 'they were' : 'it was'} a real game, add ${n > 1 ? 'them' : 'it'} again under Games and confirm; a discarded or duplicate screenshot can be ignored.</div>`) : ''; })()}
     ${!mine.length ? '<p class="empty">No report yet.</p>' : ''}
-    <details class="howto"><summary>How to read this</summary><p class="note">Progress is the coach's rating of how closely the team followed the plan of the day. It is not computed, and ratings from different coaches are not directly comparable.</p></details></div>
-  ${reportTrends(title)}${ready}${repeatsPanel(title)}${FEAT.coachAi ? coUi().afterTop(title) : ''}${form}${rpHistOverlay()}
+    <details class="howto"><summary>How to read this</summary><p class="note">Progress is the coach's rating of how closely the team followed the plan of the day. It is not computed, and ratings from different coaches are not directly comparable.</p></details></div>${reportTrends(title)}`;
+  return `${wsTeamNav(title, 'reports')}${FEAT.coachAi ? coUi().afterTop(title) : ''}${duo(form ? `${ready}${form}` : status, form ? `${status}${repeatsPanel(title)}${achCard(title)}` : ready)}${rpHistOverlay()}
   <div class="panel"><h2>Day by day</h2>${days.length ? days.slice(0, 14).map((d) => `<details ${d.date === t0 ? 'open' : ''}><summary><b>${esc(d.date)}</b> · ${d.n} session${d.n > 1 ? 's' : ''} · ${pts ? `${d.points} pts in ${d.played} m` : `${d.won}-${d.lost}${d.drawn ? `-${d.drawn}` : ''}`}${d.progress != null ? ` · plan ${d.progress}/5` : ''}${d.focus.length ? ` <span class="note">— ${esc(d.focus.join('; '))}</span>` : ''}</summary>${d.sessions.map(reportCard).join('')}</details>`).join('') : '<p class="empty">Nothing filed yet.</p>'}
     ${days.length > 14 ? `<p class="note">${days.length - 14} older day(s) are in the Excel download.</p>` : ''}
     ${mine.length ? `<div class="toolbar"><button class="btn primary" type="button" data-report-xlsx="${esc(title)}">Download Excel</button><button class="btn" type="button" data-report-csv="${esc(title)}">CSV</button>${logMode(title) ? `<button class="btn" type="button" data-scrimlog-csv="${esc(title)}">Download games (Scrim Log format)</button>` : ''}<span class="msg" id="rpCsvMsg-${fid}"></span></div>` : ''}</div>`;
@@ -1087,13 +1113,13 @@ V['reports-all'] = () => {
   return `<div class="panel"><div class="lead">Scrim <em>reports</em></div>
     <p>What every coach filed in the last seven days, all titles. Open a title's <b>Scrim reports</b> tab to file or read the details.</p>
     ${S.reports.length ? '' : '<p class="empty">No reports filed yet. Coaches file them from each title\'s Scrim reports tab.</p>'}
-    <div class="tw"><table><thead><tr><th>Title</th><th>Title coach</th>${dayList.map((d) => `<th class="n">${esc(d.slice(5))}</th>`).join('')}<th class="n">Sessions 7 d</th><th class="n">Result 7 d</th><th class="n">Plan followed</th><th class="n">Streak</th><th>Last report</th></tr></thead><tbody>
+    <div class="tw"><table><thead><tr><th>Title</th><th>Title coach</th>${dayList.map((d) => `<th class="n">${esc(d)}</th>`).join('')}<th class="n">Sessions 7 d</th><th class="n">Result 7 d</th><th class="n">Plan followed</th><th class="n">Streak</th><th>Last report</th></tr></thead><tbody>
     ${rows.map((r) => `<tr><td><b>${esc(r.t.id)}</b></td><td>${esc(r.t.coach)}</td>${r.per.map((n) => `<td class="n">${n || '<span class="note">—</span>'}</td>`).join('')}<td class="n">${r.s.sessions}</td><td class="n">${r.s.sessions ? (r.pts ? `${r.s.points} pts` : `${r.s.won}-${r.s.lost}`) : '—'}</td><td class="n">${r.s.progress ?? '—'} ${trendTag(r.s.trend)}</td><td class="n" data-no-tr>🔥 ${streak(titleDaySet(r.t.id), t0).n}</td><td>${r.s.last ? `${esc(r.s.last.date)} · ${esc(r.s.last.by)}` : '<span class="note">none</span>'}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">Numbers in the day columns are sessions reported that day. Not every title trains every day, so an empty day is not automatically a miss.</p>
     ${coachLogins(t0)}
     ${S.reports.length ? '<div class="toolbar"><button class="btn primary" type="button" data-report-xlsx="*">Download all (Excel)</button><button class="btn" type="button" data-report-csv="*">CSV</button><span class="msg" id="rpCsvMsg-all"></span></div><p class="note">Excel: a summary sheet, then one sheet per title, newest first, with filters on every column.</p>' : ''}</div>
-  <div class="cols"><div class="panel"><h2>No report yet today</h2>${missing.length ? `<ul class="plain">${missing.map((r) => `<li><b>${esc(r.t.id)}</b> <a href="#${REPORT_TAB[r.t.id]}">File</a> <span class="note">— last ${r.s.last ? esc(r.s.last.date) : 'never'}</span></li>`).join('')}</ul>` : '<p class="note">Every title has a report for today.</p>'}</div>
-  <div class="panel"><h2>Next session starts from</h2>${rows.filter((r) => r.s.carryOver).length ? `<ul class="plain">${rows.filter((r) => r.s.carryOver).map((r) => `<li><b>${esc(r.t.id)}</b> — ${esc(r.s.carryOver.adjust)} <span class="note">(${esc(r.s.carryOver.by)}, ${esc(r.s.carryOver.date)})</span></li>`).join('')}</ul>` : '<p class="empty">Nothing yet.</p>'}</div></div>`;
+  <div class="cols"><div class="panel"><h2>No report yet today</h2>${missing.length ? `<ul class="plain rows teams">${missing.map((r) => `<li><b class="r-n">${esc(r.t.id)}</b><div class="r-m"><span class="note">last ${r.s.last ? esc(r.s.last.date) : 'never'}</span></div><a class="btn small" href="#${REPORT_TAB[r.t.id]}">File</a></li>`).join('')}</ul>` : '<p class="note">Every title has a report for today.</p>'}</div>
+  <div class="panel"><h2>Next session starts from</h2>${rows.filter((r) => r.s.carryOver).length ? `<ul class="plain rows teams">${rows.filter((r) => r.s.carryOver).map((r) => `<li><b class="r-n">${esc(r.t.id)}</b><div class="r-m">${esc(r.s.carryOver.adjust)} <span class="note">${esc(r.s.carryOver.by)}, ${esc(r.s.carryOver.date)}</span></div></li>`).join('')}</ul>` : '<p class="empty">Nothing yet.</p>'}</div></div>`;
 };
 
 
@@ -1422,7 +1448,7 @@ async function loadAdminUsers() {
 // V1.15: what the live database and server already have; the rest stays hidden until switched on.
 function featuresPanel() {
   if (!PLATFORM?.features) return '';
-  const row = (on, name, what) => `<li>${on ? tag('s-done', 'on') : tag('s-proposed', 'pending')} <b>${esc(name)}</b>${on ? '' : ` <span class="note">— ${what}</span>`}</li>`;
+  const row = (on, name, what) => `<li>${on ? tag('c-High', 'active') : tag('s-proposed', 'pending')} <b>${esc(name)}</b>${on ? '' : ` <span class="note">— ${what}</span>`}</li>`;
   const f = FEAT;
   return `<div class="panel"><h2>What is switched on</h2><ul class="plain">
     ${row(f.capture, 'Scrim capture, Patterns, player trail (V1.13)', 'run <code>supabase/RUN_ON_LIVE_V1_13_TO_V1_15.sql</code> once in Supabase → SQL Editor')}
@@ -1449,7 +1475,7 @@ function storagePanel(st, old) {
 function aiFeedbackPanel() {
   const rows = feedbackStats(S.rivals);
   return `<div class="panel"><h2>AI feedback from the staff</h2>
-    <p class="note">From "Was this useful?" under every AI output, and from coaches' edits of AI drafts before approving. After WEC this becomes each title's team preferences (approved by the Head Coach) and a monthly AI quality review.</p>
+    <p class="note">From "Was this useful?" under every AI output, and from coaches' edits of AI drafts before approving. It is the base for each title's team preferences (approved by the Head Coach) and a monthly AI quality review.</p>
     ${rows.length ? `<div class="tw"><table><thead><tr><th>AI feature</th><th class="n">Useful</th><th class="n">Not useful</th><th class="n">Wrong</th><th class="n">Edited before approval</th><th class="n">Useful share</th><th>Latest reasons</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="n">${r.useful}</td><td class="n">${r.notUseful}</td><td class="n">${r.wrong}</td><td class="n">${r.edited}</td><td class="n">${r.usefulShare != null ? `${r.usefulShare}%` : '—'}${r.rated && r.rated < 10 ? ' <span class="note">(few)</span>' : ''}</td><td class="note">${r.reasons.map((x) => `${esc(x.title)}: ${esc(x.reason)}`).join(' · ') || '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No feedback yet.</p>'}</div>`;
 }
 function usagePanel(rows) {
@@ -1466,25 +1492,28 @@ V['admin-users'] = () => {
   S.admin ||= { users: null, loading: false, error: '' };
   if (!S.admin.users && !S.admin.loading && !S.admin.error) setTimeout(loadAdminUsers, 0);
   const users = S.admin.users || [];
-  const row = (u) => `<div class="obj"><header><div><span class="note">${esc(u.email)}</span><h3>${esc(u.display_name || u.email)}</h3></div>${u.roles.length ? tag('c-Verified', u.roles.join(', ')) : tag('c-Blocked', 'no access')}</header>
+  const roleName = (k) => (ROLES.find(([r]) => r === k)?.[1] || k).split(/[:(]/)[0].trim();
+  const all = (u) => u.roles.some((r) => ['admin', 'head_coach', 'assistant_coach', 'leadership'].includes(r));
+  // Nobody waits unseen: accounts without a role come first, then by name.
+  const people = [...users].sort((a, b) => (a.roles.length > 0) - (b.roles.length > 0) || String(a.display_name || a.email).localeCompare(String(b.display_name || b.email)));
+  const row = (u) => `<details class="person"><summary><span class="av" data-mono="${esc(monogram(u.display_name || u.email))}" aria-hidden="true"></span><span class="p-n" data-no-tr><b>${esc(u.display_name || u.email)}</b><span class="note">${esc(u.email)}</span></span>
+      <span class="p-r">${u.roles.length ? u.roles.map((k) => tag('t-plain', roleName(k))).join(' ') : tag('c-Blocked', 'no access')}</span><span class="p-t note">${all(u) ? 'All titles' : `<span data-no-tr>${esc(u.titles.join(', '))}</span>` }</span><span class="btn small">Edit</span></summary>
     <div class="form"><label class="field" for="ad-${u.id}-name">Display name<input type="text" id="ad-${u.id}-name" value="${esc(u.display_name)}"></label>
-    <label class="field" for="ad-${u.id}-staff">Staff routing<select id="ad-${u.id}-staff"><option value="">— (title coach / analyst)</option>${STAFF.filter((x) => x.id !== 'user').map((x) => `<option value="${x.id}" ${u.staff_key === x.id ? 'selected' : ''}>${esc(x.name)} — ${esc(x.role)}</option>`).join('')}</select></label></div>
-    <div class="form"><label class="field" for="ad-${u.id}-job">Support staff job<select id="ad-${u.id}-job"><option value="">— (not support staff)</option>${Object.entries(SUPPORT_JOBS).map(([k, j]) => `<option value="${k}" ${u.support_job === k ? 'selected' : ''}>${esc(j.label)}</option>`).join('')}</select></label></div>
-    <fieldset class="objpick"><legend class="note">Roles</legend>${ROLES.map(([k, l]) => `<label><input type="checkbox" id="ad-${u.id}-role-${k}" ${u.roles.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>
-    <fieldset class="objpick"><legend class="note">Assigned titles</legend>${WEC_TITLES.map((t) => `<label><input type="checkbox" id="ad-${u.id}-title-${sid(t.id)}" ${u.titles.includes(t.id) ? 'checked' : ''}> ${esc(t.id)}</label>`).join('')}</fieldset>
-    <div class="toolbar"><button class="btn primary" type="button" data-admin-save="${esc(u.id)}">Save access</button><span class="msg" id="adMsg-${u.id}" role="status"></span></div></div>`;
+    <label class="field" for="ad-${u.id}-staff">Staff routing<select id="ad-${u.id}-staff"><option value="">— (title coach / analyst)</option>${STAFF.filter((x) => x.id !== 'user').map((x) => `<option value="${x.id}" ${u.staff_key === x.id ? 'selected' : ''}>${esc(x.name)} — ${esc(x.role)}</option>`).join('')}</select></label>
+    <label class="field" for="ad-${u.id}-job">Support staff job<select id="ad-${u.id}-job"><option value="">— (not support staff)</option>${Object.entries(SUPPORT_JOBS).map(([k, j]) => `<option value="${k}" ${u.support_job === k ? 'selected' : ''}>${esc(j.label)}</option>`).join('')}</select></label></div>
+    <fieldset class="objpick two"><legend class="note">Roles</legend>${ROLES.map(([k, l]) => `<label><input type="checkbox" id="ad-${u.id}-role-${k}" ${u.roles.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>
+    <fieldset class="objpick two"><legend class="note">Assigned titles</legend>${WEC_TITLES.map((t) => `<label><input type="checkbox" id="ad-${u.id}-title-${sid(t.id)}" ${u.titles.includes(t.id) ? 'checked' : ''}> ${esc(t.id)}</label>`).join('')}</fieldset>
+    <div class="toolbar"><button class="btn primary" type="button" data-admin-save="${esc(u.id)}">Save access</button><span class="msg" id="adMsg-${u.id}" role="status"></span></div></details>`;
   return `<div class="panel"><div class="lead">Users &amp; <em>access</em></div>
     <p>Who can sign in and what they can see. The database enforces these rules for every request; this page only changes them.</p>
-    <ul class="plain"><li><b>Admin, Head Coach, assistant coaches:</b> read every title. Admin and Head Coach write every title; assistant coaches write their assigned titles. Head Coach and every assistant coach approve proposals, draft books and opponent cards for all titles.</li>
+    <details class="howto"><summary>Who may do what</summary><ul class="plain"><li><b>Admin, Head Coach, assistant coaches:</b> read every title. Admin and Head Coach write every title; assistant coaches write their assigned titles. Head Coach and every assistant coach approve proposals, draft books and opponent cards for all titles.</li>
     <li><b>Leadership (Ketua BTN, Dewan Pengawas):</b> read every title and land on the Main dashboard; they cannot save, approve or see wellbeing data.</li>
-    <li><b>Title coaches, analysts:</b> read and write only their assigned titles.</li><li><b>Wellbeing:</b> readiness owner and admins only (until visibility is decided).</li></ul>
+    <li><b>Title coaches, analysts:</b> read and write only their assigned titles.</li><li><b>Wellbeing:</b> readiness owner and admins only (until visibility is decided).</li></ul></details>
     <p class="note">To add someone: Supabase dashboard → Authentication → Users → Invite user (their email). They set a password from the email, then appear here with no access until you tick a role.</p>
     <div class="toolbar"><button class="btn" type="button" id="adReload">Reload list</button><button class="btn" type="button" id="adExport">Export all data (JSON)</button><span class="msg" id="adExportMsg" role="status"></span></div>
     ${S.admin.error ? banner('block', `<div>${esc(S.admin.error)}</div>`) : ''}</div>
-  ${featuresPanel()}
-  ${usagePanel(S.admin.usage)}${aiFeedbackPanel()}
-  ${storagePanel(S.admin.storage, S.admin.old)}
-  <div class="panel"><h2>People (${users.length})</h2>${S.admin.loading && !users.length ? '<p>Loading…</p>' : users.map(row).join('') || '<p class="empty">Nobody yet.</p>'}</div>`;
+  <div class="panel"><h2>People (${users.length})</h2><div class="persons">${S.admin.loading && !users.length ? '<p>Loading…</p>' : people.map(row).join('') || '<p class="empty">Nobody yet.</p>'}</div></div>
+  ${duo(`${usagePanel(S.admin.usage)}${aiFeedbackPanel()}`, `${featuresPanel()}${storagePanel(S.admin.storage, S.admin.old)}`)}`;
 };
 // Title coaches and analysts see only their assigned games (the database hides the rest anyway).
 const restricted = () => !!HUB_USER && !HUB_USER.seesAllTitles;
@@ -1501,19 +1530,18 @@ function viewTitle(view) {
 // ---------- title hubs (MLBB, MLBB Women, eFootball, CS2, CS2 Women) ----------
 function teamPage(title) {
   const objs = S.cycle.filter((o) => o.title === title && !['retired', 'rejected'].includes(o.status));
-  const hub = GAME_HUBS.find((h) => h.title === title); const t0 = localToday();
-  const wt = WEC_TITLES.find((t) => t.id === title); const squad = S.roster[title] || [];
+  const base = GAME_HUBS.find((h) => h.title === title)?.team || (title === 'Dota 2' ? 'dota' : 'pubgm'); const t0 = localToday();
+  const squad = S.roster[title] || [];
   const Sm = reportSummary(S.reports, title, t0); const spec = GAME_SPEC[title];
   const matches = S.wecMatches.filter((m) => m.title === title && m.date >= t0 && !m.result).sort((a, b) => a.date.localeCompare(b.date));
-  return `<div class="panel"><div class="lead">${esc(title)}</div>
-    <p class="note">Focus owner: ${esc(ownerNote(title))} · title coach: ${esc(wt?.coach || 'TBD')}. No analysis engine in the hub. What staff see in VOD or scrims enters the coaching cycle as a staff observation.</p>
-</div>
-  <div class="cols"><div class="panel"><h2>Squad</h2>${squadHtml(title, squad)}</div>
-    <div class="panel"><h2>Scrim reports, last 7 days</h2>${Sm.sessions ? `<p><b>${spec.mode === 'points' ? `${Sm.points} points in ${Sm.matches} matches` : `${Sm.won}-${Sm.lost}${Sm.drawn ? `-${Sm.drawn}` : ''}`}</b> over ${Sm.sessions} session${Sm.sessions > 1 ? 's' : ''}${Sm.progress != null ? ` · plan followed ${Sm.progress}/5` : ''} ${trendTag(Sm.trend)}</p>` : '<p class="empty">No report in the last 7 days.</p>'}
-      ${Sm.carryOver ? `<p class="note">Next session starts from: ${esc(Sm.carryOver.adjust)} (${esc(Sm.carryOver.by)}, ${esc(Sm.carryOver.date)})</p>` : ''}<div class="toolbar"><a class="btn" href="#${hub.team}-reports">${S.mode === 'demo' ? 'Open reports' : 'File or read reports'}</a></div></div></div>
-  ${matches.length ? `<div class="panel"><h2>WEC matches coming up</h2><ul class="plain">${matches.map((m) => `<li><b>${esc(m.date)}</b> ${esc(m.time)} · ${esc(m.stage || 'stage TBD')} · vs ${esc(m.opponent)} <a href="#tour-runbook">Runbook</a></li>`).join('')}</ul></div>` : ''}
-  <div class="panel"><h2>Objectives</h2>${objs.length ? `<ul class="plain">${objs.map((o) => `<li>${tag(`s-${o.status}`, o.status)} ${esc(o.rec.problem)} <span class="note">— ${esc(nextStep(o, S.rules))}</span></li>`).join('')}</ul>` : '<p class="empty">No objectives yet.</p>'}
-    ${S.mode === 'demo' ? '' : `<details><summary class="btn">Add a staff observation</summary>${observationForm(title)}</details>`}</div>`;
+  return `${S.mode === 'demo' ? `<div class="panel"><div class="lead">${esc(title)}</div></div>` : ''}${duo(`<div class="panel"><h2>Squad</h2>${squadHtml(title, squad)}
+      <p class="note">Focus owner: ${esc(ownerNote(title))}.</p></div>
+    <div class="panel"><h2>Objectives</h2>${objs.length ? `<ul class="plain">${objs.map((o) => `<li>${tag(`s-${o.status}`, o.status)} ${esc(o.rec.problem)} <span class="note">— ${esc(nextStep(o, S.rules))}</span></li>`).join('')}</ul>` : '<p class="empty">No objectives yet.</p>'}
+    <p class="note">What staff see in VOD or scrims enters the coaching cycle as a staff observation.</p>
+    ${S.mode === 'demo' ? '' : `<details><summary class="btn">Add a staff observation</summary>${observationForm(title)}</details>`}</div>`,
+    `<div class="panel"><h2>Scrim reports, last 7 days</h2>${Sm.sessions ? `<p><b>${spec.mode === 'points' ? `${Sm.points} points in ${Sm.matches} matches` : `${Sm.won}-${Sm.lost}${Sm.drawn ? `-${Sm.drawn}` : ''}`}</b> over ${Sm.sessions} session${Sm.sessions > 1 ? 's' : ''}${Sm.progress != null ? ` · plan followed ${Sm.progress}/5` : ''} ${trendTag(Sm.trend)}</p>` : '<p class="empty">No report in the last 7 days.</p>'}
+      ${Sm.carryOver ? `<p class="note">Next session starts from: ${esc(Sm.carryOver.adjust)} (${esc(Sm.carryOver.by)}, ${esc(Sm.carryOver.date)})</p>` : ''}<div class="toolbar"><a class="btn" href="#${base}-reports">${S.mode === 'demo' ? 'Open reports' : 'File or read reports'}</a></div></div>
+    ${matches.length ? `<div class="panel"><h2>Matches coming up</h2><ul class="plain rows days">${matches.map((m) => matchRow(m, '<a href="#tour-runbook">Runbook</a>')).join('')}</ul></div>` : ''}`)}`;
 }
 for (const h of GAME_HUBS) {
   V[h.team] = () => wsTeamNav(h.title, 'team') + teamPage(h.title);
@@ -1541,12 +1569,12 @@ for (const team of Object.keys(ANA_TITLE)) for (const k of ['trends', 'weak', 'p
 V['comp-title'] = () => {
   const ts = WEC_TITLES.map((t) => t.id).filter((t) => titleVisible(t));
   const t = ts.includes(S.compTitle) ? S.compTitle : ts[0];
-  return `<nav class="subnav" aria-label="Title">${ts.map((x) => `<button type="button" data-comp-title="${esc(x)}" aria-pressed="${x === t}">${esc(x)}</button>`).join('')}</nav>${t === 'Dota 2' ? dotaScout() : ''}${t ? competitorsPanel(t) : ''}<div class="toolbar"><a class="btn" href="#comp-card">Open the opponent card</a></div>`;
+  return `<div class="panel"><div class="lead">Notes per title</div></div><nav class="subnav" aria-label="Title">${ts.map((x) => `<button type="button" data-comp-title="${esc(x)}" aria-pressed="${x === t}">${esc(x)}</button>`).join('')}</nav>${t === 'Dota 2' ? dotaScout() : ''}${t ? competitorsPanel(t) : ''}<div class="toolbar"><a class="btn" href="#comp-card">Open the opponent card</a></div>`;
 };
 
 V['dota-team'] = () => {
   const d = dotaTeam(); LAST.recs['Dota 2'] = d.recs;
-  return `<div class="panel"><h2>Dota 2 national five — club evidence</h2>${CLUB_BANNER}${rulesFlag('dota-team')}
+  return `${S.mode === 'demo' ? '' : teamPage('Dota 2')}<div class="panel"><h2>Dota 2 national five — club evidence</h2>${CLUB_BANNER}${rulesFlag('dota-team')}
     <div class="tw"><table><thead><tr><th>Player</th><th>Club position</th><th class="n">Club games</th><th>Most-played in club tournaments (6+ games, last 120 days)</th><th>Data</th></tr></thead><tbody>
     ${d.pools.map((p) => `<tr><td><b data-no-tr>${esc(nameLabel('Dota 2', p.player))}</b><br><span class="note">acc ${p.account}</span></td><td>${esc(p.posLabel)}</td><td class="n">${p.games}</td>
       <td><div class="chips">${p.pool.filter((e) => e.tier === 'Established').sort((a, b) => b.games - a.games).slice(0, 7).map((e) => `<span class="chip ${e.stale ? 'stale' : ''}" title="last played ${e.daysSince} days before ${esc(SHIPPED)}">${esc(e.name)} <small>${e.games}</small></span>`).join('')}</div></td>
@@ -1577,7 +1605,7 @@ V['dota-draft'] = () => {
     sug = oppPools.flatMap((op) => [...op.pool].sort((a, b) => b.games - a.games).slice(0, 4).filter((e) => !taken.has(e.hero)).map((e) => ({ hero: e.hero, name: e.name, score: e.games / 10, reasons: [`${op.player}: ${e.games} club tournament games`] }))).sort((a, b) => b.score - a.score).slice(0, 6);
   }
   const ev = evaluateDraft(st, ctx);
-  const board = CM_ORDER.map(([k, sd], j) => { const us = (sd === 'A') === S.draft.firstUs; const h = S.draft.steps[j]; return `<div class="slot ${us ? 'us' : 'them'} ${k} ${j === i ? 'cur' : ''}"><span class="s">${j + 1} · ${us ? 'Us' : 'Them'} ${k}</span><span class="h">${h ? esc(hname(h)) : '—'}</span></div>`; }).join('');
+  const board = CM_ORDER.map(([k, sd], j) => { const us = (sd === 'A') === S.draft.firstUs; const h = S.draft.steps[j]; return `<div class="slot ${us ? 'us' : 'them'} ${k} ${j === i ? 'cur' : ''}"><span class="s">${j + 1} · ${us ? 'Our' : 'Their'} ${k}</span><span class="h">${h ? esc(hname(h)) : '—'}</span></div>`; }).join('');
   const names = Object.values(S.heroes).map((h) => `<option value="${esc(h.name)}"></option>`).join('');
   return `<div class="panel"><h2>Draft room — Captains Mode</h2>${rulesFlag('dota-draft')}
     <p class="note">A preparation tool. Suggestions weigh our players' <b>club</b> hero experience, composition gaps and denial of the opponent's club comfort heroes. Counterpick and synergy are not scored. The coach decides.</p>
@@ -1591,7 +1619,7 @@ V['dota-draft'] = () => {
   <div class="cols"><div class="panel"><h2>${done ? 'Draft finished' : usTurn ? `Our ${kind}: suggestions` : `Their ${kind}: what to expect`}</h2>
       ${done ? '<p class="empty">All 24 steps filled.</p>' : sug.length ? `<div class="sugg">${sug.map((s) => `<button type="button" data-hero="${s.hero}"><b>${esc(s.name)}</b><span class="sc"></span><small>${s.reasons.map(esc).join(' · ')}</small></button>`).join('')}</div>` : '<p class="empty">No evidence-backed suggestion here.</p>'}</div>
     <div class="panel"><h2>Our draft so far</h2>
-      <div class="terms"><div class="stat"><span class="k">Club comfort</span><span class="v">${round(ev.terms.execution, 2)}</span></div><div class="stat"><span class="k">Composition gaps</span><span class="v">${round(ev.terms.structure, 1)}</span></div><div class="stat"><span class="k">Denial</span><span class="v">${round(ev.terms.denial, 2)}</span></div><div class="stat"><span class="k">Matchups</span><span class="v">not scored</span></div></div>
+      <div class="terms"><div class="stat"><span class="k">Club comfort</span><span class="v">${round(ev.terms.execution, 2)}</span></div><div class="stat"><span class="k">Composition gaps</span><span class="v">${round(ev.terms.structure, 1)}</span></div><div class="stat"><span class="k">Denial</span><span class="v">${round(ev.terms.denial, 2)}</span></div><div class="stat"><span class="k">Matchups</span><span class="note">not scored</span></div></div>
       ${ev.assignment.length ? `<div class="h3">Who plays what</div><div class="chips">${ev.assignment.map((a) => `<span class="chip">${esc(hname(a.hero))} <small>${esc(a.player)}</small></span>`).join('')}</div>` : ''}
       <div class="h3">Vulnerabilities</div>${ev.vulns.length ? `<ul class="plain">${ev.vulns.map((v) => `<li>${esc(v)}</li>`).join('')}</ul>` : '<p class="empty">None flagged yet.</p>'}</div></div>
   <div class="panel"><h2>Compare two drafts</h2>${Object.keys(S.draft.saved).length < 2 ? '<p class="empty">Save a draft as A and another as B.</p>' : (() => {
@@ -1607,16 +1635,18 @@ function goldChart(m, a) {
   const lim = Math.ceil(Math.max(2000, ...g.map(Math.abs)) / 5000) * 5000;
   const x = (i) => L + (i / (g.length - 1)) * (W - L - R), y = (v) => T + (1 - (v + lim) / (2 * lim)) * (H - T - B);
   const mins = g.length - 1, step = mins > 40 ? 10 : 5, roshTeamOurs = a.side === 'radiant' ? 2 : 3;
-  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Net worth difference by minute, our side positive">
+  const say = (i) => `${i}': ${g[i] > 0 ? '+' : ''}${(g[i] / 1000).toFixed(1)}k`; const bw = (W - L - R) / (g.length - 1);
+  return `<figure class="trend chart"><figcaption><span>Net worth difference by minute, our side positive</span><span class="tv" data-no-tr>${say(g.length - 1)}</span></figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Net worth difference by minute, our side positive">
     ${[-lim, -lim / 2, 0, lim / 2, lim].map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="${t === 0 ? 1.5 : 1}"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${t > 0 ? '+' : ''}${t / 1000}k</text>`).join('')}
     ${Array.from({ length: Math.floor(mins / step) + 1 }, (_, k) => k * step).map((mm) => `<text x="${x(mm)}" y="${H - 8}" text-anchor="middle">${mm}'</text>`).join('')}
-    <path d="${g.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--gold)" stroke-width="2"/>
-    ${m.obj.filter((o) => o[1] === 'CHAT_MESSAGE_ROSHAN_KILL').map((r) => { const xi = x(Math.min(mins, r[0] / 60)); const us = +r[3] === roshTeamOurs; return `<line x1="${xi}" x2="${xi}" y1="${T}" y2="${H - B}" stroke="${us ? 'var(--good)' : 'var(--merah)'}" stroke-dasharray="3 3"/><text x="${xi + 3}" y="${T + 10}">${us ? 'Our' : 'Their'} Rosh</text>`; }).join('')}
-  </svg><p class="note">Net worth difference by minute from our side. Dashed lines: Roshan kills.</p></div>`;
+    <path d="${g.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('')}" class="tline"/>
+    ${m.obj.filter((o) => o[1] === 'CHAT_MESSAGE_ROSHAN_KILL').map((r) => { const xi = x(Math.min(mins, r[0] / 60)); const us = +r[3] === roshTeamOurs; return `<line x1="${xi}" x2="${xi}" y1="${T}" y2="${H - B}" stroke="${us ? 'var(--good)' : 'var(--bad)'}" stroke-dasharray="3 3"/><text x="${xi + 3}" y="${T + 10}">${us ? 'Our' : 'Their'} Rosh</text>`; }).join('')}
+    ${g.map((v, i) => `<g class="tm"><rect x="${(x(i) - bw / 2).toFixed(1)}" y="${T}" width="${bw.toFixed(1)}" height="${H - T - B}" class="th"/><title>${say(i)}</title></g>`).join('')}
+  </svg><p class="note">Dashed lines: Roshan kills.</p></figure>`;
 }
 function importReportBox() {
   const r = S.importReport; if (!r) return '';
-  return banner(r.ok ? 'real' : 'block', `<div><b>${r.ok ? `Imported match ${r.match.id}` : 'Import failed'}.</b>${r.problems.length ? `<ul class="plain">${r.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}${r.warnings.length ? `<ul class="plain">${r.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}</div>`);
+  return banner(r.ok ? 'ok' : 'block', `<div><b>${r.ok ? `Imported match ${r.match.id}` : 'Import failed'}.</b>${r.problems.length ? `<ul class="plain">${r.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}${r.warnings.length ? `<ul class="plain">${r.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}</div>`);
 }
 V['dota-post'] = () => {
   const ids = Object.keys(S.matches).map(Number).sort((a, b) => S.matches[b].m.start - S.matches[a].m.start);
@@ -1656,14 +1686,14 @@ function dotaScout() {
       <p class="note">Coach: ${esc(r.coach)}. ${esc(agg._source)}</p>
       <div class="tw"><table><thead><tr><th>Player</th><th>Likely role</th><th class="n">Club games</th><th>Most played</th><th class="n">Heroes with 5+ games</th></tr></thead><tbody>
       ${r.players.map((p) => `<tr><td><b>${esc(p.player)}</b></td><td>${esc(p.posLabel)}</td><td class="n">${p.games}</td><td><div class="chips">${[...p.pool].sort((a, b) => b.games - a.games).slice(0, 5).map((e) => `<span class="chip">${esc(e.name)} <small>${e.games}</small></span>`).join('')}</div></td><td class="n">${p.depth}</td></tr>`).join('')}
-      ${agg.roster.filter((x) => !x.account).map((x) => `<tr><td><b>${esc(x.ign)}</b></td><td colspan="4">${tag('c-Blocked', 'No data')} ${esc(x.match_status)}</td></tr>`).join('')}</tbody></table></div></div>
+      ${agg.roster.filter((x) => !x.account).map((x) => `<tr><td><b>${esc(x.ign)}</b></td><td colspan="4">${tag('v-none', 'No data')} <span class="note">${esc(x.match_status)}</span></td></tr>`).join('')}</tbody></table></div></div>
       <div><div class="panel"><h2>Countermeasures to consider</h2><div class="h3">Ban candidates (most played)</div><ol class="plain">${r.banPlan.map((b) => `<li><b>${esc(b.name)}</b> — ${esc(b.player)}, ${b.games} games (${pct(b.share)} of his games)</li>`).join('')}</ol>
         <div class="h3">Contested heroes</div>${r.contested.length ? `<ul class="plain">${r.contested.slice(0, 10).map((c) => `<li><b>${esc(c.name)}</b>: ${esc(c.us)} / ${esc(c.them)}</li>`).join('')}</ul>` : '<p class="empty">None.</p>'}
         <div class="h3">Not available</div><ul class="plain">${r.blocked.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>
       </div>
       <details class="howto"><summary>More detail: findings and rule-based review</summary><div class="h3">Findings</div>${findingList(r.findings.map((f) => ({ ...f, context: 'club' })))}<div class="h3">Rule-based review</div>${coachPanel(o)}</details>`;
   }
-  return `<div class="panel"><h2>Player-pool scouting</h2><p class="note">Built from each registered player's club tournament games on OpenDota. Loaded: Mongolia.</p><label class="field" for="nSel">Opponent<select id="nSel">${list}</select></label></div>${body}`;
+  return `<div class="panel"><h2>Player-pool scouting</h2><p class="note">Built from each registered player's club tournament games on OpenDota. Loaded: Mongolia.</p><div class="form"><label class="field" for="nSel">Opponent<select id="nSel">${list}</select></label></div></div>${body}`;
 }
 V['dota-scout'] = () => `${dotaScout()}<details class="howto"><summary>Notes, tiers and VODs</summary>${competitorsPanel('Dota 2')}</details>`;
 
@@ -1674,7 +1704,7 @@ V['dota-review'] = () => {
   for (const r of nat) for (const f of r.evidence) if (f.severity < 0) (byArea[f.area] ||= new Set()).add(r.analysis.matchId);
   const rec = Object.entries(byArea).filter(([, s]) => s.size >= 2);
   return `<div class="panel"><h2>Series / match-day review — national-team matches only</h2>
-    ${nat.length ? '' : banner('block', `<div><b>No national-team matches imported yet.</b> ${recs.length} club match(es) are in the hub; they are excluded here so club results are not read as national-team form. Import pelatnas scrims with all five players.</div>`)}
+    ${nat.length ? '' : banner('info', `<div><b>No national-team matches imported yet.</b> ${recs.length} club match(es) are in the hub; they are excluded here so club results are not read as national-team form. Import pelatnas scrims with all five players.</div>`)}
     ${nat.length ? `<h3 class="h3">Recurring problems (2+ matches)</h3>${rec.length ? `<ul class="plain">${rec.map(([a, s]) => `<li><b>${esc(a)}</b> — ${s.size} of ${nat.length} matches</li>`).join('')}</ul>` : '<p class="empty">Nothing repeats yet.</p>'}` : ''}
     <div class="tw"><table><thead><tr><th>Match</th><th>Context</th><th>Result</th><th class="n">Problems</th></tr></thead><tbody>
     ${recs.map((r) => `<tr><td>${r.analysis.matchId}</td><td>${ctxTag(r.context.context)}</td><td>${r.analysis.won ? 'Won' : 'Lost'}</td><td class="n">${r.evidence.filter((f) => f.severity < 0).length}</td></tr>`).join('')}</tbody></table></div></div>`;
@@ -1682,15 +1712,16 @@ V['dota-review'] = () => {
 
 // PUBG Mobile
 function pubgmHeader(d) {
-  return `${S.mode === 'demo' ? DEMO_BANNER : banner('real', `<div><b>Operational data only.</b> ${S.pubgm.logged.matches.length} logged match rows, ${S.pubgm.logged.fights.length} fight rows.</div>`)}${rulesFlag('pubgm-team')}
+  return `${S.mode === 'demo' ? DEMO_BANNER : `<p class="note"><b>Operational data only.</b> ${S.pubgm.logged.matches.length} logged match rows, ${S.pubgm.logged.fights.length} fight rows.</p>`}${rulesFlag('pubgm-team')}
     ${d.teams.length ? `<label class="field" for="pTeam">Our team label<select id="pTeam">${d.teams.map((t) => `<option ${t === d.team ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}`;
 }
 V['pubgm-team'] = () => {
   const d = pubgmData(); const p = pubgmRun(d); LAST.recs['PUBG Mobile'] = p.recs;
-  if (p.insufficient) return `<div class="panel"><h2>PUBG Mobile</h2>${pubgmHeader(d)}${banner('block', `<div><b>Not enough evidence.</b> ${esc(p.insufficient)}</div>`)}<div class="toolbar"><a class="btn primary" href="#pubgm-log">Log scrims</a>${S.mode === 'live' ? '<button class="btn" type="button" id="modeBtn2">See the demo sandbox</button>' : ''}</div></div>`;
+  const top = S.mode === 'demo' ? '' : teamPage('PUBG Mobile');
+  if (p.insufficient) return `${top}<div class="panel"><h2>From the match log</h2>${pubgmHeader(d)}${banner('info', `<div><b>Not enough evidence.</b> ${esc(p.insufficient)}</div>`)}<div class="toolbar"><a class="btn primary" href="#pubgm-log">Log scrims</a>${S.mode === 'live' ? '<button class="btn" type="button" id="modeBtn2">See the demo sandbox</button>' : ''}</div></div>`;
   const me = teamSummary(d.rows, d.team, d.sc); const st = standings(d.rows, d.sc);
   const classes = ['favourable', 'unfavourable', 'avoidable', 'necessary', 'necessary-lost', 'even'];
-  return `<div class="panel"><h2>Tournament performance ${ctxTag(S.mode === 'demo' ? 'demo' : 'national')}</h2>${pubgmHeader(d)}
+  return `${top}<div class="panel"><h2>Tournament performance ${ctxTag(S.mode === 'demo' ? 'demo' : 'national')}</h2>${pubgmHeader(d)}
     <div class="stats"><div class="stat"><span class="k">Points</span><span class="v">${me.total}</span></div><div class="stat"><span class="k">Per match</span><span class="v">${round(me.ppm, 1)}</span><span class="note">${round(me.placePPM, 1)} place + ${round(me.elimPPM, 1)} elim</span></div>
     <div class="stat"><span class="k">Avg placement</span><span class="v">${round(me.avgPlace, 1)}</span></div><div class="stat"><span class="k">Top-8</span><span class="v">${me.top8}/${me.matches}</span></div></div>${evidenceBox(p.evidence)}</div>
   <div class="cols"><div class="panel"><h2>Findings</h2>${findingList(p.evidence)}</div><div class="panel"><h2>Proposals for the title coach</h2>${recList(p.recs, 'PUBG Mobile')}</div></div>
@@ -1732,12 +1763,12 @@ const FIGHT_GUIDE = [
 ];
 function guideTable(rows, template) {
   const [head, ex] = template.split('\n').map((l) => l.split(',')); const exOf = (cols) => cols.split(', ').map((c) => ex[head.indexOf(c)] ?? '').join(', ');
-  return `<div class="tw"><table><thead><tr><th>Column</th><th>What to write</th><th>Example</th><th>Needed</th></tr></thead><tbody>${rows.map(([c, what, need]) => `<tr><td><code data-no-tr>${esc(c)}</code></td><td>${esc(what)}</td><td data-no-tr>${esc(exOf(c))}</td><td>${need ? '✓' : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="tw"><table><thead><tr><th>Column</th><th>What to write</th><th>Example</th><th>Needed</th></tr></thead><tbody>${rows.map(([c, what, need]) => `<tr><td><code data-no-tr>${esc(c)}</code></td><td>${esc(what)}</td><td data-no-tr data-iso>${esc(exOf(c))}</td><td>${need ? '✓' : ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 V['pubgm-log'] = () => `${FEAT.coachAi ? coUi().brSection() : ''}<div class="panel"><h2>Log scrims and fights</h2>
   ${S.mode === 'demo' ? DEMO_BANNER + '<p class="empty">Logging is switched off in the demo sandbox.</p>' : `
   <p>Record every PUBG Mobile scrim match here. Team, Trends and the Strategy sim read from this log.</p>
-  ${S.dbState === 'live' ? banner('real', '<div><b>Shared log connected.</b></div>') : banner('synth', `<div><b>Shared log not connected</b> (${esc(S.dbState)}). Rows stay in this browser tab only and are lost on reload.</div>`)}
+  ${S.dbState === 'live' ? '<p class="note"><b>Shared log connected.</b></p>' : banner('synth', `<div><b>Shared log not connected</b> (${esc(S.dbState)}). Rows stay in this browser tab only and are lost on reload.</div>`)}
   <div class="stats"><div class="stat"><span class="k">Match rows logged</span><span class="v">${S.pubgm.logged.matches.length}</span></div><div class="stat"><span class="k">Fight rows logged</span><span class="v">${S.pubgm.logged.fights.length}</span></div></div>
   <h3>How to log</h3><ol>
     <li>Press <b>Copy template</b> and paste it into a spreadsheet (Excel or Google Sheets). Fill one row per team per match, the whole lobby, not only us.</li>
@@ -1760,12 +1791,12 @@ V['pubgm-log'] = () => `${FEAT.coachAi ? coUi().brSection() : ''}<div class="pan
 V['pubgm-sim'] = () => {
   const d = pubgmData();
   const nm = new Set(d.rows.filter((r) => r.team === d.team).map((r) => r.match_id)).size;
-  if (nm < PUBGM_MIN_MATCHES) return `<div class="panel"><h2>Strategy simulator</h2>${pubgmHeader(d)}${banner('block', `<div><b>Not enough logged matches (${nm}).</b> The simulator needs at least ${PUBGM_MIN_MATCHES} of our matches to draw from.</div>`)}</div>`;
+  if (nm < PUBGM_MIN_MATCHES) return `<div class="panel"><h2>Strategy simulator</h2>${pubgmHeader(d)}${banner('info', `<div><b>Not enough logged matches (${nm}).</b> The simulator needs at least ${PUBGM_MIN_MATCHES} of our matches to draw from.</div>`)}</div>`;
   const cfg = S.pubgm.sim || (S.pubgm.sim = { matches: 6, ourPts: 0, rival: '', rivalPts: 0, assumptions: JSON.parse(JSON.stringify(DEFAULT_ASSUMPTIONS)) });
   const out = simulate({ rows: d.rows, team: d.team, sc: d.sc, matches: cfg.matches, iters: 3000, assumptions: cfg.assumptions, rival: cfg.rival ? { team: cfg.rival, ourPoints: cfg.ourPts, theirPoints: cfg.rivalPts } : null });
   const max = Math.max(...out.results.map((r) => r.p90)) * 1.08 || 1;
   return `<div class="panel"><h2>Strategy simulator</h2>${pubgmHeader(d)}${rulesFlag('pubgm-sim')}
-    <p>Ranges of points from our own logged matches (or editable assumptions where a plan has fewer than 6 logged matches). Not a prediction of WEC results.</p>
+    <p>Ranges of points from our own logged matches (or editable assumptions where a plan has fewer than 6 logged matches). Not a prediction of event results.</p>
     <div class="form"><label class="field" for="sN">Matches left<input type="number" id="sN" min="1" max="24" value="${cfg.matches}"></label><label class="field" for="sOur">Our points now<input type="number" id="sOur" value="${cfg.ourPts}"></label>
     <label class="field" for="sRival">Rival<select id="sRival"><option value="">None</option>${d.teams.filter((t) => t !== d.team).map((t) => `<option ${t === cfg.rival ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label><label class="field" for="sRivalPts">Rival points now<input type="number" id="sRivalPts" value="${cfg.rivalPts}"></label></div>
     <div class="toolbar"><button class="btn primary" type="button" id="sRun">Run</button></div>
@@ -1814,64 +1845,48 @@ function cycleCard(o) {
 // the staff keep (reports, sessions, objectives, WEC matches), team level only: no individual wellbeing, no
 // compensation, no win probabilities. Every number links to the page it comes from.
 const dayGap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
-// V1.45: the Main dashboard's titles table as CSV (one row per title, the same numbers as on screen).
-function overviewCsv() {
-  const t0 = today(); const titles = PQ_ORDER.filter(titleVisible);
-  const pq = practiceQuality(titles, { scrims: S.scrims, reports: S.reports, cycle: S.cycle }, t0, 7);
-  const W = trendWeeks(t0, 4);
-  const head = ['Date (WIB)', 'Title', 'Practice quality (0-100)', 'Change vs week before', 'Sessions, last 7 days', 'Result, last 7 days', 'Plan followed (1-5)', 'Results trend (2 weeks vs 2 before)', 'Next WEC match', 'Overdue follow-ups', 'Last report', 'Next session starts from'];
-  const rows = titles.map((title) => {
+// V1.63: one row per national team, the same numbers for the squad board and its CSV.
+const recordText = (sm, spec, words = false) => (spec.mode === 'points' ? (words ? `${sm.points} pts in ${sm.matches} matches` : `${sm.points} pts / ${sm.matches}`) : `${sm.won}-${sm.lost}${sm.drawn ? `-${sm.drawn}` : ''}`);
+const teamOf = (title) => REPORT_TAB[title].replace(/-reports$/, '');
+function squadRows(titles, t0) {
+  const pq = practiceQuality(titles, { scrims: S.scrims, reports: S.reports, cycle: S.cycle }, t0, 7); const W = trendWeeks(t0, 4);
+  return titles.map((title) => {
     const q = pq.find((r) => r.title === title); const sm = reportSummary(S.reports, title, t0); const spec = GAME_SPEC[title];
-    const tr = teamTrends(title, { reports: S.reports }, W).find((m) => m.key === (spec.mode === 'points' ? 'ppm' : 'win'));
-    const next = S.wecMatches.filter((m) => m.title === title && m.date >= t0 && !m.result).sort((a, b) => a.date.localeCompare(b.date) || String(a.time).localeCompare(String(b.time)))[0];
-    const od = S.scrims.filter((x) => x.title === title && x.followUp && x.followUp.status !== 'Done' && x.followUp.due < t0).length;
-    return [t0, title, q.score ?? '', q.change ?? '', sm.sessions, sm.sessions ? (spec.mode === 'points' ? `${sm.points} pts in ${sm.matches} matches` : `${sm.won}-${sm.lost}${sm.drawn ? `-${sm.drawn}` : ''}`) : '',
-      sm.progress ?? '', tr ? tr.verdict : '', next ? `${next.date}${next.time ? ` ${next.time}` : ''} vs ${next.opponent}` : '', od, sm.last ? sm.last.date : '', sm.carryOver?.adjust || ''];
+    return { title, q, sm, spec, sessions: sm.sessions, progress: sm.progress, record: recordText(sm, spec), verdict: teamTrends(title, { reports: S.reports }, W).find((m) => m.key === (spec.mode === 'points' ? 'ppm' : 'win'))?.verdict || '',
+      next: matchesAhead([title], t0)[0] || null, overdue: S.scrims.filter((x) => x.title === title && x.followUp && x.followUp.status !== 'Done' && x.followUp.due < t0).length };
   });
-  return tableCsv(head, rows);
+}
+const matchesAhead = (titles, t0) => S.wecMatches.filter((m) => titles.includes(m.title) && m.date >= t0 && !m.result).sort((a, b) => a.date.localeCompare(b.date) || String(a.time).localeCompare(String(b.time)));
+const matchRow = (m, extra = '') => `<li><b class="r-n">${esc(m.date)}${m.time ? ` <span class="note">${esc(m.time)}</span>` : ''}</b><div class="r-m">${esc(m.title)} vs ${esc(m.opponent)} <span class="note">${esc(m.stage || 'stage TBD')}</span></div>${extra}</li>`;
+// V1.45: the squad board as CSV (one row per title, the same numbers as on screen).
+function overviewCsv() {
+  const t0 = today();
+  const head = ['Date (WIB)', 'Title', 'Practice quality (0-100)', 'Change vs week before', 'Sessions, last 7 days', 'Result, last 7 days', 'Plan followed (1-5)', 'Results trend (2 weeks vs 2 before)', 'Next match', 'Overdue follow-ups', 'Last report', 'Next session starts from'];
+  return tableCsv(head, squadRows(PQ_ORDER.filter(titleVisible), t0).map((r) => [t0, r.title, r.q.score ?? '', r.q.change ?? '', r.sessions, r.sessions ? recordText(r.sm, r.spec, true) : '', r.progress ?? '', r.verdict,
+    r.next ? `${r.next.date}${r.next.time ? ` ${r.next.time}` : ''} vs ${r.next.opponent}` : '', r.overdue, r.sm.last ? r.sm.last.date : '', r.sm.carryOver?.adjust || '']));
 }
 V.overview = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">The dashboard uses operational records only.</p></div>`;
-  const t0 = today(); const titles = PQ_ORDER.filter(titleVisible);
-  const pq = practiceQuality(titles, { scrims: S.scrims, reports: S.reports, cycle: S.cycle }, t0, 7);
-  const W = trendWeeks(t0, 4);
-  const toWec = dayGap(t0, EVENT.start); const inWec = t0 >= EVENT.start && t0 <= EVENT.end;
-  const overdue = S.scrims.filter((s) => titles.includes(s.title) && s.followUp && s.followUp.status !== 'Done' && s.followUp.due < t0);
+  const t0 = today(); const titles = PQ_ORDER.filter(titleVisible); const rows = squadRows(titles, t0);
   const waiting = S.cycle.filter((o) => titles.includes(o.title) && o.status === 'proposed');
-  const scored = pq.filter((r) => r.score != null);
-  const upcoming = S.wecMatches.filter((m) => titles.includes(m.title) && m.date >= t0 && !m.result).sort((a, b) => a.date.localeCompare(b.date) || String(a.time).localeCompare(String(b.time)));
+  const scored = rows.filter((r) => r.q.score != null); const ahead = matchesAhead(titles, t0); const sum = (f) => rows.reduce((a, r) => a + f(r), 0);
   const tile = (k, v, note = '', href = '') => `<div class="stat"><span class="k">${esc(k)}</span><span class="v">${href ? `<a href="${href}">${v}</a>` : v}</span>${note ? `<span class="note">${note}</span>` : ''}</div>`;
-  const row = (title) => {
-    const q = pq.find((r) => r.title === title); const sm = reportSummary(S.reports, title, t0); const spec = GAME_SPEC[title];
-    const tr = teamTrends(title, { reports: S.reports }, W).find((m) => m.key === (spec.mode === 'points' ? 'ppm' : 'win'));
-    const next = upcoming.find((m) => m.title === title);
-    const od = overdue.filter((s) => s.title === title).length;
-    const base = title === 'Dota 2' ? 'dota' : title === 'PUBG Mobile' ? 'pubgm' : GAME_HUBS.find((h) => h.title === title)?.team;
-    return `<tr><td><a href="#${esc(TEAM_TAB[title])}"><b>${esc(title)}</b></a></td>
-      <td class="n">${q.score == null ? '<span class="note">—</span>' : `<a href="#staff-quality">${q.score}</a>${q.change != null ? ` <span class="note">${q.change > 0 ? '▲' : q.change < 0 ? '▼' : '='}${Math.abs(q.change)}</span>` : ''}`}</td>
-      <td class="n">${sm.sessions ? `${spec.mode === 'points' ? `${sm.points} pts / ${sm.matches}` : `${sm.won}-${sm.lost}${sm.drawn ? `-${sm.drawn}` : ''}`} <span class="note">(${sm.sessions})</span>` : '<span class="note">no report</span>'}</td>
-      <td class="n">${sm.progress != null ? `${sm.progress}/5` : '<span class="note">—</span>'}</td>
-      <td>${tr ? `<a href="#${esc(base)}-trends">${verdictTag(tr.verdict)}</a>` : '<span class="note">—</span>'}</td>
-      <td>${next ? `${esc(next.date.slice(8))}/${esc(next.date.slice(5, 7))} vs ${esc(next.opponent)}` : '<span class="note">—</span>'}</td>
-      <td class="n">${od ? tag('c-Blocked', String(od)) : '0'}</td></tr>`;
-  };
+  const brief = FEAT.coachAi ? coUi().briefPanel() : ''; const told = !!S.briefDraft || (S.briefs || []).some((b) => b.status === 'published');
   return `<div class="panel"><div class="lead">Main <em>dashboard</em></div>
-    <p>Where each national team stands before IESF WEC 2026 (${esc(EVENT.start.slice(8))}–${esc(EVENT.end.slice(8))} December, ${esc(EVENT.venue)}). From the staff's own records; team level only: no individual wellbeing values, no compensation, no win probabilities.</p>
-    <div class="stats">
-      ${tile(inWec ? 'WEC' : toWec > 0 ? 'Days to WEC' : 'WEC', inWec ? 'Now' : toWec > 0 ? String(toWec) : 'Done', inWec ? `day ${dayGap(EVENT.start, t0) + 1} of ${dayGap(EVENT.start, EVENT.end) + 1}` : '')}
-      ${tile('Sessions, last 7 days', String(pq.reduce((a, r) => a + r.sessions, 0)), `${pq.filter((r) => r.sessions).length} of ${titles.length} titles`, '#reports-all')}
-      ${tile('Practice quality', scored.length ? String(Math.round(scored.reduce((a, r) => a + r.score, 0) / scored.length)) : '—', 'average of titles with records, 0–100', '#staff-quality')}
-      ${tile('Overdue follow-ups', String(overdue.length), 'next actions past their due date', HUB_USER ? '#daily-sessions' : '')}
-      ${tile('Proposals waiting', String(waiting.length), 'for Head Coach or assistant coach review', '#staff-cycle')}
-    </div></div>
-  ${FEAT.coachAi ? coUi().briefPanel() : ''}
+    <p>Where each national team stands, from the staff's own records. Team level only: no individual wellbeing values, no compensation, no win probabilities.</p></div>
+  ${sqUi().season(t0, restricted() ? titles : null)}
+  <div class="stats">
+    ${tile('Sessions, last 7 days', String(sum((r) => r.q.sessions)), `${rows.filter((r) => r.q.sessions).length} of ${titles.length} titles`, '#reports-all')}
+    ${tile('Practice quality', scored.length ? String(Math.round(scored.reduce((a, r) => a + r.q.score, 0) / scored.length)) : '—', 'average of titles with records, 0–100', '#staff-quality')}
+    ${tile('Overdue follow-ups', String(sum((r) => r.overdue)), 'next actions past their due date', HUB_USER ? '#daily-sessions' : '')}
+    ${tile('Proposals waiting', String(waiting.length), 'for Head Coach or assistant coach review', '#staff-cycle')}</div>
   ${S.scrimLoad === 'error' || S.reportLoad === 'error' ? `<div class="panel">${banner('block', '<div>Sessions or reports could not be loaded: these numbers are incomplete.</div>')}</div>` : ''}
-  <div class="panel"><h2>Titles</h2><div class="tw"><table><thead><tr><th>Title</th><th class="n">Practice quality</th><th class="n">Last 7 days</th><th class="n">Plan followed</th><th>Results trend</th><th>Next WEC match</th><th class="n">Overdue</th></tr></thead><tbody>
-    ${titles.map(row).join('')}</tbody></table></div>
-    <div class="toolbar"><button class="btn" type="button" id="ovCsv">Download CSV</button><span class="msg" id="ovCsvMsg"></span></div>
-    <p class="note">Practice quality: how rigorously the title practises (sessions held, objectives, reports, follow-ups), 0–100, ▲▼ against the week before. Last 7 days: scrim record (or points) and number of sessions. Results trend: last 2 weeks against the 2 before; "Better" or "Worse" only when the change is beyond chance. Tap a title or a number for the detail.</p></div>
-  <div class="panel"><h2>WEC matches coming up</h2>${upcoming.length ? `<ul class="plain">${upcoming.slice(0, 8).map((m) => `<li><b>${esc(m.date)}</b>${m.time ? ` ${esc(m.time)}` : ''} · ${esc(m.title)} · ${esc(m.stage || 'stage TBD')} · vs ${esc(m.opponent)}</li>`).join('')}</ul>` : '<p class="empty">No WEC match entered yet (Tournament → Match-day runbook).</p>'}
-    <div class="toolbar"><a class="btn" href="#brief">Weekly brief</a><a class="btn" href="#staff-quality">Practice quality</a></div></div>${FEAT.support ? supUi().overviewLine() : ''}`;
+  ${told ? brief : ''}
+  <div class="panel"><div class="ph"><h2>National teams</h2><div class="toolbar"><span class="msg" id="ovCsvMsg"></span><button class="btn small" type="button" id="ovCsv">Download CSV</button></div></div>
+    ${sqUi().board(rows.map((r) => ({ ...r, href: `#${TEAM_TAB[r.title]}`, trendHref: `#${teamOf(r.title)}-trends`, trend: r.verdict ? verdictTag(r.verdict) : '' })), t0)}
+    <details class="howto"><summary>How to read this</summary><p class="note">Last five: the newest session is on the right; PUBG Mobile shows points per match. Last 7 days: a filled day had a session, a darker one two or more. Practice quality: how rigorously the title practises (sessions held, objectives, reports, follow-ups), 0–100, ▲▼ against the week before; the mark on the bar is 70, the target proposed on the roadmap. Results trend: last 2 weeks against the 2 before; "Better" or "Worse" only when the change is beyond chance.</p></details></div>
+  <div class="cols3"><div class="panel"><h2>Matches coming up</h2>${ahead.length ? `<ul class="plain rows days">${ahead.slice(0, 8).map((m) => matchRow(m)).join('')}</ul>` : '<p class="empty">No match entered yet (Tournament → Match-day runbook).</p>'}
+    <div class="toolbar"><a class="btn small" href="#brief">Weekly brief</a><a class="btn small" href="#staff-quality">Practice quality</a></div></div>${FEAT.support ? supUi().overviewLine() : ''}${told ? '' : brief}</div>`;
 };
 
 // V1.16: practice quality across titles (src/core/practice_quality.js). Priority titles first (decided 12 Nov 2026).
@@ -1895,8 +1910,8 @@ V['staff-quality'] = () => {
 function dotaSuggestPanel() {
   if (!titleVisible('Dota 2')) return '';
   const d = dotaTeam(); LAST.recs['Dota 2'] = d.recs;
-  return `<div class="panel"><h2>Suggestions from the Dota 2 club data</h2>${recList(d.recs, 'Dota 2')}
-    <details class="howto"><summary>More detail: findings and rule-based review</summary><div class="h3">Findings</div>${findingList(d.evidence)}<div class="h3">Rule-based review</div>${coachPanel(d.coach)}</details></div>`;
+  return `<div class="panel"><details class="fold"><summary><h2>Suggestions from the Dota 2 club data</h2> <span class="note">${d.recs.length}</span></summary>${recList(d.recs, 'Dota 2')}
+    <details class="howto"><summary>More detail: findings and rule-based review</summary><div class="h3">Findings</div>${findingList(d.evidence)}<div class="h3">Rule-based review</div>${coachPanel(d.coach)}</details></details></div>`;
 }
 V['staff-cycle'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">The coaching cycle holds operational records only.</p></div>`;
@@ -1904,8 +1919,8 @@ V['staff-cycle'] = () => {
   return `<div class="panel"><div class="lead">Coaching <em>cycle</em></div>
     <p>Evidence → proposed objective → review by the focus owner → practice session → result → next decision. Dota 2 and MLBB go to Aufa; PUBG Mobile, eFootball and MLBB Women to Fayad, who oversees every title; wellbeing to Donny. Reviews, sessions and decisions keep their names, times and reasons.</p>
     ${S.dbState === 'live' ? '' : banner('synth', `<div><b>Shared store ${esc(S.dbState)}.</b> Records stay in this tab only.</div>`)}</div>
+    ${groups.map(([st, label]) => { const list = S.cycle.filter((o) => o.status === st); return list.length ? `<div class="panel"><h2>${esc(label)} (${list.length})</h2>${list.map(cycleCard).join('')}</div>` : ''; }).join('') || '<div class="panel"><p class="empty">No objectives yet. Add a staff observation on a team page, or send a suggestion below to coach review.</p></div>'}
     ${dotaSuggestPanel()}
-    ${groups.map(([st, label]) => { const list = S.cycle.filter((o) => o.status === st); return list.length ? `<div class="panel"><h2>${esc(label)} (${list.length})</h2>${list.map(cycleCard).join('')}</div>` : ''; }).join('') || '<div class="panel"><p class="empty">No objectives yet. Open Dota 2 → Team and press "Send to coach review" on a proposal.</p></div>'}
     <div class="panel"><h2>Export</h2><p class="note">Operational records only, as JSON for the decision log or a spreadsheet.</p><div class="toolbar"><button class="btn" type="button" id="exportBtn">Show export</button></div><textarea id="exportBox" readonly hidden aria-label="Exported records"></textarea></div>`;
 };
 
@@ -1916,7 +1931,7 @@ V['staff-measure'] = () => {
   const measured = sess.filter((s) => s.result !== 'not-measured');
   const d = pubgmData(); const mine = d.rows.filter((r) => r.team === d.team);
   const dates = [...new Set(mine.map((r) => r.date))].sort();
-  let cmpHtml = banner('block', `<div><b>Not enough logged PUBG Mobile matches</b> for a before/after comparison (${mine.length}; 16 needed, 8 per side).</div>`);
+  let cmpHtml = banner('info', `<div><b>Not enough logged PUBG Mobile matches</b> for a before/after comparison (${mine.length}; 16 needed, 8 per side).</div>`);
   if (mine.length >= 16 && dates.length >= 2) {
     const split = S.splitDate && dates.includes(S.splitDate) ? S.splitDate : dates[Math.floor(dates.length / 2)]; S.splitDate = split;
     const A = mine.filter((r) => r.date < split), B = mine.filter((r) => r.date >= split); const k = KPIS.pubgm;
@@ -1932,12 +1947,14 @@ V['staff-measure'] = () => {
   <div class="panel"><h2>Before / after — PUBG Mobile (operational logs)</h2>${cmpHtml}</div>`;
 };
 
+// "dota-draft" is a link, "Dota 2: Draft room" is a place on the menu.
+const screenName = (id) => { const g = TITLES.find((x) => x.tabs.some(([k]) => k === id)); const tab = g?.tabs.find(([k]) => k === id); return tab ? `<span>${esc(g.label)}</span>: <span>${esc(tab[1])}</span>` : esc(id); };
 V['staff-rules'] = () => {
   const r = rule('pubgm-scoring');
-  return `<div class="panel"><h2>Rules profiles</h2><p>Every analysis names the rules it depends on. Changing a profile flags the affected views and every objective proposed under the old version.</p>
-    ${S.lastFlag ? banner('synth', `<div><b>Changed:</b> ${esc(S.lastFlag.label)}. Affected views: ${S.lastFlag.affected.map(esc).join(', ')}. Objectives flagged: ${S.lastFlag.objs}.</div>`) : ''}
+  return `<div class="panel"><div class="lead">Rules &amp; decisions</div><p>Every analysis names the rules it depends on. Changing a profile flags the affected views and every objective proposed under the old version.</p>
+    ${S.lastFlag ? banner('synth', `<div><b>Changed:</b> ${esc(S.lastFlag.label)}. Affected views: ${S.lastFlag.affected.map(screenName).join(', ')}. Objectives flagged: ${S.lastFlag.objs}.</div>`) : ''}
     <div class="tw"><table><thead><tr><th>Rule</th><th>Version</th><th>Status</th><th>Source</th><th>Affects</th></tr></thead><tbody>
-    ${S.rules.map((x) => `<tr><td><b>${esc(x.label)}</b><br><span class="note">${esc(x.title)}</span></td><td>${esc(x.version)}</td><td>${tag(x.status === 'confirmed' ? 'c-Verified' : x.status === 'blocked' ? 'c-Blocked' : 'c-Low', x.status)}</td><td class="note">${esc(x.source)}${x.history?.length ? `<br>Last change: ${esc(x.history.at(-1).by)}, ${esc(x.history.at(-1).at.slice(0, 10))} — ${esc(x.history.at(-1).reason)}` : ''}</td><td class="note">${x.affects.map(esc).join(', ')}</td></tr>`).join('')}</tbody></table></div></div>
+    ${S.rules.map((x) => `<tr><td><b>${esc(x.label)}</b><br><span class="note">${esc(x.title)}</span></td><td>${esc(x.version)}</td><td>${tag(x.status === 'confirmed' ? 'c-Verified' : x.status === 'blocked' ? 'c-Blocked' : 'c-Low', x.status)}</td><td class="note">${esc(x.source)}${x.history?.length ? `<br>Last change: ${esc(x.history.at(-1).by)}, ${esc(x.history.at(-1).at.slice(0, 10))} — ${esc(x.history.at(-1).reason)}` : ''}</td><td class="note">${x.affects.map((a) => `<div>${screenName(a)}</div>`).join('')}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="panel"><h2>Update a rule</h2><div class="form">
     <label class="field" for="ruId">Rule<select id="ruId">${S.rules.map((x) => `<option value="${esc(x.id)}">${esc(x.label)} (${esc(x.title)})</option>`).join('')}</select></label>
     <label class="field" for="ruVer">New version<input type="text" id="ruVer" placeholder="e.g. WEC26 rulebook v1"></label>
@@ -1946,28 +1963,28 @@ V['staff-rules'] = () => {
     <div class="form"><label class="field" for="ruTable">PUBGM placement points 1–16 (scoring rule only)<input type="text" id="ruTable" value="${esc(r.table.join(','))}"></label><label class="field" for="ruElim">Points per elimination<input type="number" id="ruElim" value="${r.perElim}"></label></div>
     <div class="toolbar"><button class="btn primary" type="button" id="ruSave">Save rule change</button><span class="msg" id="ruMsg"></span></div></div>
   <div class="panel"><h2>Decisions that need people</h2><ul class="plain">
-    <li>WEC Dota 2 draft rules, patch, series length — PB ESI intl. relations</li><li>WEC PUBG Mobile scoring table and substitute rule — PB ESI intl. relations</li>
+    <li>Dota 2 draft rules, patch and series length of the next event — PB ESI intl. relations</li><li>PUBG Mobile scoring table and substitute rule of the next event — PB ESI intl. relations</li>
     <li>Live-coaching and external-tool rules during matches — PB ESI intl. relations</li><li>Pelatnas dates, venue, budget — PB ESI BOD</li>
     <li>Who reviews hub proposals per title (title coach or Head Coach) — Head Coach</li><li>Who logs scrims per title (analyst) — Head Coach / BOD (support staff headcount)</li></ul>
     <p class="note">Recorded from the project decision log; the hub does not change these.</p></div>`;
 };
 
-V['staff-sources'] = () => `<div class="panel"><h2>Source registry</h2><div class="tw"><table><thead><tr><th>Source</th><th>Collected</th><th>Scope</th><th>Status</th><th>Access</th></tr></thead><tbody>
+V['staff-sources'] = () => `<div class="panel"><div class="lead">Sources &amp; limits</div><p>Every dataset the hub reads: when it was collected, how complete it is, and who may see it.</p><div class="tw"><table><thead><tr><th>Source</th><th>Collected</th><th>Scope</th><th>Status</th><th>Access</th></tr></thead><tbody>
   ${SOURCES.map((s) => `<tr><td><b>${esc(s.name)}</b><br><span class="note">${/^https?:/.test(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a>` : esc(s.url)}</span></td><td>${esc(s.collected)}</td><td>${esc(s.scope)}<br><span class="note">${esc(s.completeness)}</span></td><td class="note">${esc(s.status)}</td><td class="note">${esc(s.access)}</td></tr>`).join('')}</tbody></table></div>
-  <p class="note">Built ${esc(DATA.builtAt.slice(0, 16).replace('T', ' '))} UTC · V1.1.</p></div>`;
+  <p class="note">Built ${esc(DATA.builtAt.slice(0, 16).replace('T', ' '))} UTC${$('.edition')?.textContent ? ` · ${esc($('.edition').textContent)}` : ''}.</p></div>`;
 
 // Wellbeing (Donny). Editors only; screening flags, never diagnoses or scores.
 const WELL_NOTE = 'Health and mental-wellbeing data, recorded with the players\' consent (confirmed 3 Nov 2026). Visible to editors of this page only; whether access narrows to Donny alone is still open. Flags are prompts to talk to the player, not diagnoses.';
 V['well-day'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">Wellbeing uses operational records only.</p></div>`;
-  if (S.wellAccess === 'denied') return `<div class="panel">${banner('block', HUB_USER ? '<div><b>Restricted.</b> Wellbeing records are limited to the readiness owner (Coach Donny) and admins until the Head Coach decides who else may see them.</div>' : '<div><b>Editors only.</b> Ask the page owner for edit access to see wellbeing records.</div>')}</div>`;
+  if (S.wellAccess === 'denied') return `${lockedPage('Wellbeing check', HUB_USER ? '<div><b>Restricted.</b> Wellbeing records are limited to the readiness owner (Coach Donny) and admins until the Head Coach decides who else may see them.</div>' : '<div><b>Editors only.</b> Ask the page owner for edit access to see wellbeing records.</div>')}`;
   const t = S.wellTitle, roster = S.roster[t] || [];
   const d = teamDay(roster, S.wellDate, S.well.checkins, S.well.loads);
   return `<div class="panel"><h2>Daily check — ${esc(t)}</h2>${banner('synth', `<div>${esc(WELL_NOTE)}</div>`)}
     <div class="form"><label class="field" for="wT">Title<select id="wT">${WEC_TITLES.map((x) => `<option ${x.id === t ? 'selected' : ''}>${esc(x.id)}</option>`).join('')}</select></label><label class="field" for="wD">Date<input type="date" id="wD" value="${esc(S.wellDate)}"></label></div>
     ${roster.length ? `<p>${d.done} of ${d.total} players checked in.</p><div class="tw"><table><thead><tr><th>Player</th><th class="n">Wellness /25</th><th class="n">Sleep h</th><th>Flags</th></tr></thead><tbody>
       ${d.rows.map((r) => { const c = S.well.checkins.find((x) => x.player === r.player && x.date === S.wellDate); return `<tr><td><b>${esc(r.player)}</b></td><td class="n">${c ? c.wellness : '—'}</td><td class="n">${c ? c.sleepH : '—'}</td><td>${r.flags.map((f) => `<div class="${f.level === 'check' ? 'flag-check' : 'note'}">${esc(f.text)}</div>`).join('')}</td></tr>`; }).join('')}</tbody></table></div>`
-      : banner('block', '<div>No roster for this title in the hub yet. Add it below (names as on the WEC roster).</div>')}
+      : banner('info', '<div>No roster for this title in the hub yet. Add it below (names as on the official roster).</div>')}
     <p class="note">Flags: wellness ${THRESHOLDS.wellnessSD} SD below the player's own 28-day average (after ${MIN_BASELINE_DAYS} check-ins); under ${THRESHOLDS.shortSleepH} h sleep ${THRESHOLDS.shortSleepDays} days running; 7-day session load above ${THRESHOLDS.loadRatio}× the previous 3-week average. Thresholds are Donny's to change.</p></div>
   <div class="panel"><h2>Roster — ${esc(t)}</h2><label class="field" for="wR">Players (comma-separated)<input type="text" id="wR" value="${esc(roster.join(', '))}"></label><div class="toolbar"><button class="btn" type="button" id="wRSave">Save roster</button><span class="msg" id="wRMsg"></span></div></div>`;
 };
@@ -2000,7 +2017,7 @@ async function saveMatch(m) {
   const i = S.wecMatches.findIndex((x) => x.id === m.id); if (i >= 0) S.wecMatches[i] = m; else S.wecMatches.push(m);
   if (S.db) await S.db.collection('wec_matches').doc(m.id).set(m);
 }
-const liveRuleBanner = () => { const r = rule('wec-live-coaching'); return r && r.status !== 'confirmed' ? banner('block', `<div><b>WEC coaching-contact rules: ${esc(r.status)}.</b> IESF has not published when coaches may talk to players (between games, pauses, draft). Use the between-games sheet only within what the rules allow; Fayad confirms the rule before 15 Dec (Staff → Rules).</div>`) : ''; };
+const liveRuleBanner = () => { const r = rule('wec-live-coaching'); return r && r.status !== 'confirmed' ? banner('warn', `<div><b>Coaching-contact rules: ${esc(r.status)}.</b> When coaches may talk to players (between games, pauses, draft) differs per event. Use this sheet only within what the event's own rules allow; the Head Coach confirms them first (Staff → Rules & decisions).</div>`) : ''; };
 const SIDES = { 'Dota 2': ['Radiant', 'Dire'], MLBB: ['Blue', 'Red'], 'MLBB Women': ['Blue', 'Red'], CS2: ['CT start', 'T start'], 'CS2 Women': ['CT start', 'T start'], 'PUBG Mobile': ['Erangel', 'Miramar', 'Sanhok', 'Vikendi', 'Livik', 'Rondo'], eFootball: ['Home', 'Away'] };
 
 // ---------- V1.25 Live scouting (WEC): log first on the phone, sync when the connection allows ----------
@@ -2074,7 +2091,7 @@ V['tour-scout'] = () => {
     <div class="form">
       <label class="field" for="scT">Title<select id="scT">${mine.map((x) => `<option ${x === title ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
       <label class="field" for="scN">Opponent<select id="scN">${field.map((x) => `<option ${x === nation ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
-      <label class="field" for="scM">WEC match (optional)<select id="scM"><option value="">—</option>${matches.map((m) => `<option value="${esc(m.id)}" ${m.id === S.sc.matchId ? 'selected' : ''}>${esc(`${m.date} vs ${m.opponent}${m.stage ? ` · ${m.stage}` : ''}`)}</option>`).join('')}</select></label>
+      <label class="field" for="scM">Match (optional)<select id="scM"><option value="">—</option>${matches.map((m) => `<option value="${esc(m.id)}" ${m.id === S.sc.matchId ? 'selected' : ''}>${esc(`${m.date} vs ${m.opponent}${m.stage ? ` · ${m.stage}` : ''}`)}</option>`).join('')}</select></label>
       <label class="field" for="scW">Which match you are watching<input type="text" id="scW" value="${esc(S.sc.watch || '')}" placeholder="e.g. Malaysia vs Myanmar, game 2"></label></div>
     <div class="drseg" role="group" aria-label="What you saw">${LIVE_TYPES.map((x) => `<button type="button" data-sc-type="${x}" aria-pressed="${x === type}">${esc(x)}</button>`).join('')}</div>
     <input type="hidden" id="scY" value="${esc(type)}">
@@ -2189,7 +2206,7 @@ function brainState(title) {
 // opponent's brief (and the MLBB draft plan); screenshots the coach added are read first and come along as S1, S2…
 function askMaterial(title, b) {
   const opponents = fieldOf(title, S.rivals).list;
-  const ctx = workspaceContext({ title, squad: playersOf(title).map((x) => x.nick || x.name), coaches: coachesOf(title).filter((c) => c.role === 'coach').map((c) => c.name), opponents, event: EVENT,
+  const ctx = workspaceContext({ title, squad: playersOf(title).map((x) => x.nick || x.name), coaches: coachesOf(title).filter((c) => c.role === 'coach').map((c) => c.name), opponents, event: nextEvent(today(), [title]),
     matches: S.wecMatches.filter((m) => m.title === title), asOf: today() });
   const meta = metaOf(S.rivals, title).slice(0, 30).map((e, i) => ({ id: `M${i + 1}`, text: `${e.category}: ${e.item}${e.text ? ` — ${e.text}` : ''} (${e.source}${e.check ? ', to confirm' : ''})` }));
   const rank = /^MLBB/.test(title) ? [{ id: 'R1', text: `Official ranked-play stats (${MLBB_RANK.source}, ${MLBB_RANK.scope}, read ${MLBB_RANK.read}): ${MLBB_RANK.rows.map((r) => `${r.hero} win ${r.win}% pick ${r.pick}% ban ${r.ban}%`).join('; ')}` }] : [];
@@ -2244,23 +2261,24 @@ V['tour-runbook'] = () => {
       ${m.result ? `<p class="note">Result recorded by ${esc(m.result.by)}.</p>` : `<div class="form"><label class="field" for="wrR-${m.id}">Result<select id="wrR-${m.id}"><option value="">—</option><option>won</option><option>lost</option><option>draw</option><option>placed</option></select></label><label class="field" for="wrS-${m.id}">Score / placement<input type="text" id="wrS-${m.id}" placeholder="2-1 or 3rd, 45 pts"></label></div>`}
       <div class="toolbar">${m.result ? '' : `<button class="btn" type="button" data-wm-result="${esc(m.id)}">Save result</button>`}${m.opponent !== 'TBD' ? `<button class="btn" type="button" data-card="${esc(m.title)}|${esc(m.opponent)}">Opponent card</button>` : ''}<button class="btn" type="button" data-series="${esc(m.id)}">Between-games sheet (${m.games.length})</button><span class="msg" id="wmMsg-${m.id}"></span></div></div>`;
   };
+  // V1.63: the title's own events from the season calendar, the next one first; the last one stays, for late results.
+  const evs = matchEvents(today(), t); const ev = evs.find((x) => x.id === S.tourEvent) || evs[0]; const over = ev && ev.end < today();
   return `<div class="panel"><div class="lead">Tournament <em>week</em></div>
-    <p>WEC finals: ${esc(EVENT.start)} to ${esc(EVENT.end)}, ${esc(EVENT.venue)}. One match-day runbook per title, then one card per WEC match with the checklist ticked by whoever did it.</p>
-    ${banner('block', '<div><b>Bracket, match times and format not published.</b> Enter each match when IESF announces it; nothing here is a schedule until then.</div>')}
-    <div class="form"><label class="field" for="tourT">Title${titleSelect('tourT', t)}</label></div></div>
-  <div class="cols"><div class="panel"><h2>Match-day runbook — ${esc(t)}</h2>
-    <p class="note">${S.runbooks[t] ? 'Edited by the staff.' : 'Starting template proposed by the hub, not yet agreed. Fayad and Donny to agree it; edit freely.'} Times are relative to match start.</p>
-    <div class="tw"><table><thead><tr><th>When</th><th>Item</th><th>Owner</th><th></th></tr></thead><tbody>${rb.map((x) => `<tr><td class="mono">${esc(tLabel(x.t))}</td><td>${esc(x.item)}</td><td class="note">${esc(x.owner)}</td><td>${x.t === 0 ? '' : `<button class="btn small" type="button" data-rb-del="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">Remove</button>`}</td></tr>`).join('')}</tbody></table></div>
-    <details><summary class="btn">Add an item</summary><div class="form"><label class="field" for="rbT">Minutes before start<input type="number" id="rbT" min="0" max="2880" value="20"></label><label class="field" for="rbI">Item<input type="text" id="rbI"></label><label class="field" for="rbO">Owner<input type="text" id="rbO" value="${esc(meName())}"></label></div>
-      <div class="toolbar"><button class="btn primary" type="button" id="rbAdd">Add</button><button class="btn" type="button" id="rbReset">Reset to template</button><span class="msg" id="rbMsg"></span></div></details></div>
-  <div class="panel"><h2>Add a WEC match</h2><div class="form">
-    <label class="field" for="wmD">Date<input type="date" id="wmD" min="${EVENT.start}" max="${EVENT.end}" value="${EVENT.start}"></label><label class="field" for="wmTm">Time<input type="text" id="wmTm" placeholder="13:00 WIB"></label>
+    <p>One match-day runbook per title, then one card per match with the checklist ticked by whoever did it.</p>
+    ${!ev ? banner('info', `<div data-no-tr>${esc(TL(`No event with confirmed dates for ${t} yet.`, `Belum ada event dengan tanggal pasti untuk ${t}.`))}</div>`) : over ? '' : banner('info', '<div><b>Bracket, match times and format not published.</b> Enter each match when the organiser announces it; nothing here is a schedule until then.</div>')}
+    <div class="form"><label class="field" for="tourT">Title${titleSelect('tourT', t)}</label>${evs.length ? `<label class="field wide" for="wmE">Event<select id="wmE" data-no-tr>${evs.map((x) => `<option value="${esc(x.id)}" ${x === ev ? 'selected' : ''}>${esc(x.name)}, ${esc(sqUi().when(x))}</option>`).join('')}</select></label>` : ''}</div></div>
+  ${duo(`<div class="panel"><h2>Matches — ${esc(t)}</h2>${ms.map(card).join('') || '<p class="empty">No match entered for this title yet.</p>'}</div>
+  ${ev ? `<div class="panel"><h2>Add a match</h2><div class="form">
+    <label class="field" for="wmD">Date<input type="date" id="wmD" min="${ev.start}" max="${ev.end}" value="${ev.start}"></label><label class="field" for="wmTm">Time<input type="text" id="wmTm" placeholder="13:00 WIB"></label>
     <label class="field" for="wmSt">Stage<input type="text" id="wmSt" placeholder="Group B, upper bracket R1…"></label>
     <label class="field" for="wmO">Opponent<select id="wmO"><option>TBD</option>${(FIELDS[t] || []).map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
     <label class="field" for="wmF">Format<select id="wmF"><option value=""></option>${FORMATS.map((k) => `<option>${k}</option>`).join('')}</select></label></div>
-    <div class="toolbar"><button class="btn primary" type="button" id="wmAdd">Add match</button><span class="msg" id="wmAddMsg"></span></div></div></div>
-  ${reportedPanel(t)}
-  <div class="panel"><h2>WEC matches — ${esc(t)}</h2>${ms.map(card).join('') || '<p class="empty">No WEC match entered for this title yet.</p>'}</div>`;
+    <div class="toolbar"><button class="btn primary" type="button" id="wmAdd">Add match</button><span class="msg" id="wmAddMsg"></span></div></div>` : ''}
+  ${ev?.id === 'wec-2026' ? reportedPanel(t) : ''}`, `<div class="panel"><h2>Match-day runbook — ${esc(t)}</h2>
+    <p class="note">${S.runbooks[t] ? 'Edited by the staff.' : 'Starting template proposed by the hub, not yet agreed. Fayad and Donny to agree it; edit freely.'} Times are relative to match start.</p>
+    <ul class="plain rows clock">${rb.map((x) => `<li><b class="r-n">${esc(tLabel(x.t))}</b><div class="r-m">${esc(x.item)} <span class="note">${esc(x.owner)}</span></div>${x.t === 0 ? '' : `<button class="linkbtn quiet" type="button" data-rb-del="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">Remove</button>`}</li>`).join('')}</ul>
+    <details><summary class="btn">Add an item</summary><div class="form"><label class="field" for="rbT">Minutes before start<input type="number" id="rbT" min="0" max="2880" value="20"></label><label class="field" for="rbI">Item<input type="text" id="rbI"></label><label class="field" for="rbO">Owner<input type="text" id="rbO" value="${esc(meName())}"></label></div>
+      <div class="toolbar"><button class="btn primary" type="button" id="rbAdd">Add</button><button class="btn" type="button" id="rbReset">Reset to template</button><span class="msg" id="rbMsg"></span></div></details></div>`)}`;
 };
 // V1.38: a press-reported schedule, shown apart from the match cards until a staff member adds each match.
 function reportedPanel(t) {
@@ -2275,11 +2293,11 @@ V['tour-series'] = () => {
   const all = [...S.wecMatches].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
   const m = all.find((x) => x.id === S.tourMatch) || all.find((x) => !x.result) || all[0];
   const head = `<div class="panel"><div class="lead">Between <em>games</em></div><p>One entry per game: what worked, what failed, the one adjustment for the next game, and at most one call per player. Short enough to fill in during a break.</p>${liveRuleBanner()}`;
-  if (!m) return `${head}<p class="empty">No WEC match yet. Add one in <a href="#tour-runbook">Match-day runbook</a>.</p></div>`;
+  if (!m) return `${head}<p class="empty">No match yet. Add one in <a href="#tour-runbook">Match-day runbook</a>.</p></div>`;
   const roster = S.roster[m.title] || [];
   const applied = m.games.filter((g) => g.applied !== null);
   const sides = SIDES[m.title] || [];
-  return `${head}<div class="form"><label class="field" for="tsM">Match<select id="tsM">${all.map((x) => `<option value="${esc(x.id)}" ${x.id === m.id ? 'selected' : ''}>${esc(x.date)} · ${esc(x.title)} vs ${esc(x.opponent)}${x.stage ? ` (${esc(x.stage)})` : ''}</option>`).join('')}</select></label></div>
+  return `${head}<div class="form"><label class="field wide" for="tsM">Match<select id="tsM">${all.map((x) => `<option value="${esc(x.id)}" ${x.id === m.id ? 'selected' : ''}>${esc(x.date)} · ${esc(x.title)} vs ${esc(x.opponent)}${x.stage ? ` (${esc(x.stage)})` : ''}</option>`).join('')}</select></label></div>
     ${applied.length ? `<p class="note">Adjustments used in the next game: ${applied.filter((g) => g.applied).length} of ${applied.length} marked.</p>` : ''}</div>
   <div class="cols"><div class="panel"><h2>${esc(m.title)} vs ${esc(m.opponent)}</h2>${m.games.map((g) => `<div class="obj"><header><div><span class="note">Game ${g.game}${g.side ? ` · ${esc(g.side)}` : ''} · ${esc(g.by)}</span><h3>${esc(g.outcome || 'outcome not set')}</h3></div>${g.applied === null ? '' : tag(g.applied ? 'c-High' : 'c-Low', g.applied ? 'adjustment used' : 'not used')}</header>
       ${g.worked ? `<p><b>Worked:</b> ${esc(g.worked)}</p>` : ''}${g.failed ? `<p><b>Failed:</b> ${esc(g.failed)}</p>` : ''}<p><b>Next game:</b> ${esc(g.adjust)}</p>
@@ -2321,13 +2339,13 @@ function partnerPanel(title) {
   const fid = sid(title);
   const list = S.partners.filter((p) => p.title === title);
   return `<div class="panel"><h2>Sparring partner bank — ${esc(title)}</h2>
-    <p class="note">Teams we can scrim, how strong they are, and which WEC rival they play like. Record which staff member holds the contact; no phone numbers or personal details here. Partners appear as suggestions when planning a scrim.</p>
+    <p class="note">Teams we can scrim, how strong they are, and which rival nation they play like. Record which staff member holds the contact; no phone numbers or personal details here. Partners appear as suggestions when planning a scrim.</p>
     ${list.length ? `<div class="tw"><table><thead><tr><th>Team</th><th>Level</th><th>Plays like</th><th>Availability</th><th>Contact held by</th><th class="n">Scrims done</th></tr></thead><tbody>${list.map((p) => { const st = partnerStats(p, S.scrims); return `<tr><td><b>${esc(p.name)}</b>${p.region ? `<br><span class="note">${esc(p.region)}</span>` : ''}</td><td>${esc(p.level)}</td><td>${p.resembles ? `${esc(p.resembles)}${p.why ? `<br><span class="note">${esc(p.why)}</span>` : ''}` : '—'}</td><td>${esc(p.availability || '—')}</td><td>${esc(p.contactOwner)}</td><td class="n">${st.scrims}${st.last ? `<br><span class="note">last ${esc(st.last)}</span>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">No partner in the bank yet.</p>'}
     ${S.mode === 'demo' ? '' : `<details><summary class="btn">Add a partner</summary><div class="form">
       <label class="field" for="ptN-${fid}">Team<input type="text" id="ptN-${fid}"></label>
       <label class="field" for="ptL-${fid}">Level<select id="ptL-${fid}">${LEVELS.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>
       <label class="field" for="ptR-${fid}">Region / server<input type="text" id="ptR-${fid}"></label>
-      <label class="field" for="ptM-${fid}">Plays like (WEC rival)<select id="ptM-${fid}"><option value=""></option>${(FIELDS[title] || []).map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
+      <label class="field" for="ptM-${fid}">Plays like (rival nation)<select id="ptM-${fid}"><option value=""></option>${(FIELDS[title] || []).map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
       <label class="field" for="ptW-${fid}">Why they resemble that rival<input type="text" id="ptW-${fid}"></label>
       <label class="field" for="ptA-${fid}">Availability<input type="text" id="ptA-${fid}" placeholder="Weeknights 19:00 WIB"></label>
       <label class="field" for="ptC-${fid}">Contact held by (staff)<input type="text" id="ptC-${fid}" value="${esc(meName())}"></label></div>
@@ -2340,9 +2358,9 @@ V.players = () => {
   const t = S.planTitle, roster = S.roster[t] || [];
   const p = roster.includes(S.planPlayer) ? S.planPlayer : roster[0];
   const head = `<div class="panel"><div class="lead">Player <em>plans</em></div><p>Two or three goals per player, each with how it is measured and who owns it. Game goals belong to the title coach; physical and mental goals are agreed with Donny.</p>
-    ${banner('synth', '<div>Visible to everyone with access to this page. Write goals and measures only; no diagnoses, health details or check-in values (those stay in Wellbeing, editors only).</div>')}
+    ${banner('info', '<div>Visible to everyone with access to this page. Write goals and measures only; no diagnoses, health details or check-in values (those stay in Wellbeing, editors only).</div>')}
     <div class="form"><label class="field" for="plT">Title${titleSelect('plT', t)}</label>${roster.length ? `<label class="field" for="plP">Player<select id="plP">${roster.map((x) => `<option ${x === p ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : ''}</div></div>`;
-  if (!roster.length) return `${head}<div class="panel">${banner('block', `<div>No roster for ${esc(t)} yet. Add it under <a href="#well-day">Wellbeing check</a>.</div>`)}</div>`;
+  if (!roster.length) return `${head}<div class="panel">${banner('info', `<div>No roster for ${esc(t)} yet. Add it under <a href="#well-day">Wellbeing check</a>.</div>`)}</div>`;
   const pl = S.plans[planKey(t, p)] || newPlan(t, p);
   const overview = roster.map((x) => { const g = S.plans[planKey(t, x)]?.goals || []; return { x, n: g.filter((y) => !['done', 'dropped'].includes(y.status)).length, risk: g.filter((y) => y.status === 'at risk').length, done: g.filter((y) => y.status === 'done').length }; });
   return `${head}<div class="panel"><h2>${esc(t)} — all players</h2><div class="tw"><table><thead><tr><th>Player</th><th class="n">Open goals</th><th class="n">At risk</th><th class="n">Done</th></tr></thead><tbody>${overview.map((r) => `<tr class="${r.x === p ? 'me' : ''}"><td><b>${esc(r.x)}</b></td><td class="n">${r.n}</td><td class="n">${r.risk}</td><td class="n">${r.done}</td></tr>`).join('')}</tbody></table></div></div>
@@ -2361,18 +2379,21 @@ V.players = () => {
 };
 
 // Decisions still open (decision log, 3 Nov). Edit here when they are settled.
+// `until`: a question about an event or a camp that is over drops off the list by itself.
 const PENDING = [
-  'Juara Umum (overall title) scoring rule — PB ESI intl. relations to obtain from IESF.',
-  'WEC coaching-contact rules (between games, pauses) — Fayad to confirm with IESF.',
-  'Player availability for the pelatnas (16 Nov – 12 Dec) — to be collected (Pelatnas → Availability).',
+  { until: '2026-12-20', text: 'Juara Umum (overall title) scoring rule — PB ESI intl. relations to obtain from IESF.' },
+  { until: '2026-12-20', text: 'WEC coaching-contact rules (between games, pauses) — Fayad to confirm with IESF.' },
+  { until: '2026-12-12', text: 'Player availability for the pelatnas (16 Nov – 12 Dec) — to be collected (Pelatnas → Availability).' },
   'Wellbeing record access: editors, or Donny only — Fayad/Donny to decide.',
   'Who logs PUBG Mobile scrims and session RPE — Fayad to assign.',
   'CS2 and CS2 Women focus owner on the staff — Fayad to assign.',
 ];
-const briefText = () => weeklyBrief({ asOf: S.briefDate, cycle: S.cycle, scrims: S.scrims, rivals: S.rivals, tiers: S.tiers, checkins: S.well.checkins, roster: S.roster, rules: S.rules, pending: PENDING, plans: Object.values(S.plans), reports: S.reports });
+const briefText = () => weeklyBrief({ asOf: S.briefDate, cycle: S.cycle, scrims: S.scrims, rivals: S.rivals, tiers: S.tiers, checkins: S.well.checkins, roster: S.roster, rules: S.rules, pending: PENDING.filter((x) => !x.until || S.briefDate <= x.until).map((x) => x.text || x), plans: Object.values(S.plans), reports: S.reports });
 function mdHtml(md) {
   const out = []; let tbl = null, ul = false;
-  const flush = () => { if (tbl) { out.push(`<div class="tw"><table><thead><tr>${tbl[0].map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${tbl.slice(1).map((r) => `<tr>${r.map((c, i) => `<td${i > 1 ? ' class="n"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`); tbl = null; } if (ul) { out.push('</ul>'); ul = false; } };
+  // A column of short values (counts, records, dates) reads from the right, a column of words from the left.
+  const flush = () => { if (tbl) { const num = tbl[0].map((c, i) => i > 0 && tbl.slice(1).every((r) => (r[i] || '').length <= 22 && /^([\d—]|no\b|none)/.test(r[i] || '—'))); const n = (i) => (num[i] ? ' class="n"' : '');
+    out.push(`<div class="tw"><table><thead><tr>${tbl[0].map((c, i) => `<th${n(i)}>${esc(c)}</th>`).join('')}</tr></thead><tbody>${tbl.slice(1).map((r) => `<tr>${r.map((c, i) => `<td${n(i)}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`); tbl = null; } if (ul) { out.push('</ul>'); ul = false; } };
   for (const l of md.split('\n')) {
     if (l.startsWith('|')) { if (/^\|[-| ]+\|$/.test(l)) continue; (tbl ||= []).push(l.slice(1, -1).split('|').map((x) => x.trim())); continue; }
     if (l.startsWith('- ')) { if (tbl) flush(); if (!ul) { out.push('<ul class="plain">'); ul = true; } out.push(`<li>${esc(l.slice(2))}</li>`); continue; }
@@ -2385,8 +2406,7 @@ V.brief = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">The brief uses operational records only.</p></div>`;
   const md = briefText();
   return `<div class="panel"><div class="lead">Weekly <em>brief</em></div><p>One page for Fayad and the BOD, built from the same records the staff use. Team-level counts only: no individual wellbeing values, no win probabilities. Nothing is sent from here; Fayad decides what goes to the BOD.</p>
-    <div class="form"><label class="field" for="brD">Week ending<input type="date" id="brD" value="${esc(S.briefDate)}"></label></div>
-    <div class="toolbar"><button class="btn" type="button" id="brCopy">Copy text</button><button class="btn" type="button" id="brDl">Download .md</button><span class="msg" id="brMsg"></span></div></div>
+    <div class="toolbar ends"><label class="field" for="brD">Week ending<input type="date" id="brD" value="${esc(S.briefDate)}"></label><button class="btn" type="button" id="brCopy">Copy text</button><button class="btn" type="button" id="brDl">Download .md</button><span class="msg" id="brMsg"></span></div></div>
   <div class="panel brief">${mdHtml(md)}</div>`;
 };
 
@@ -2397,14 +2417,14 @@ const TEAM_TAB = { 'Dota 2': 'dota-team', 'PUBG Mobile': 'pubgm-team', ...Object
 const SHORT = { 'Dota 2': 'Dota', MLBB: 'MLBB', 'MLBB Women': 'MLBB W', 'PUBG Mobile': 'PUBGM', CS2: 'CS2', 'CS2 Women': 'CS2 W', eFootball: 'eFb' };
 const tierTag = (tier, label) => tag(tier === 'main threat' ? 'c-Blocked' : tier === 'contender' ? 'c-Low' : tier === 'watch' ? 'c-Medium' : 'k-observed', label ?? tier);
 const compData = () => ({ rivals: S.rivals, tiers: S.tiers, vods: S.vods, partners: S.partners, scrims: S.scrims, matches: S.wecMatches });
-const compHead = (sub) => `<div class="panel"><div class="lead">Competitor <em>analysis</em></div><p>${sub}</p><p class="note">Fields: ${esc(FIELD_SOURCE)}. Threat tiers are staff judgements with a reason; nothing here is scored or predicted.</p></div>`;
+const compHead = (title, sub) => `<div class="panel"><div class="lead">${title}</div><p>${sub}</p><p class="note">Nations: the WEC 2026 entry lists (${esc(FIELD_SOURCE)}), until the next event publishes its own. Threat tiers are staff judgements with a reason; nothing here is scored or predicted.</p></div>`;
 
 V['comp-overview'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">Competitor analysis uses operational records only.</p></div>`;
   const rows = crossTitle(compData(), { includeEfootballUnscouted: S.compAllEf });
   const multi = rows.filter((r) => r.titles.length > 1);
   const threats = rows.flatMap((r) => r.per.filter((x) => x.tier === 'main threat').map((x) => ({ nation: r.nation, ...x })));
-  return `${compHead('Every nation Indonesia can meet at WEC, across all seven titles, in one place. Pick a nation to see everything the staff hold on it.')}
+  return `${compHead('Competitor <em>analysis</em>', 'Every nation we have met or may meet, across all seven titles, in one place. Pick a nation to see everything the staff hold on it.')}
   <div class="stats"><div class="stat"><span class="k">Nations in our fields</span><span class="v">${crossTitle(compData(), { includeEfootballUnscouted: true }).length}</span></div><div class="stat"><span class="k">In 2+ of our titles</span><span class="v">${multi.length}</span></div><div class="stat"><span class="k">Main threats set</span><span class="v">${threats.length}</span></div><div class="stat"><span class="k">Nations with notes</span><span class="v">${rows.filter((r) => r.notes).length}</span></div></div>
   ${threats.length ? `<div class="panel"><h2>Main threats (staff)</h2><ul class="plain">${threats.map((x) => `<li>${tierTag('main threat', SHORT[x.title])} <b>${esc(x.nation)}</b> — ${esc(x.tierWhy)} <span class="note">(${esc(x.tierBy)})</span></li>`).join('')}</ul></div>` : ''}
   <div class="panel"><h2>All nations</h2>
@@ -2425,9 +2445,9 @@ V['comp-nation'] = () => {
     <div class="h3">Recent results</div>${(() => { const fm = formOf(x.title, P.nation, S.rivals); return fm.length ? fm.map(formLine).join('') : '<p class="note">No public result found yet.</p>'; })()}
     <div class="h3">VODs</div>${x.vods.length ? `<ul class="plain">${x.vods.map((v) => `<li><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.event)}</a> ${v.tags.map((t) => tag('k-observed', t)).join(' ')} ${v.reviewed ? tag('c-Verified', 'reviewed') : tag('c-Low', 'not reviewed')}</li>`).join('')}</ul>` : '<p class="note">No VOD yet.</p>'}
     <div class="h3">Practice against their style</div><p>${x.standIns.length ? `Partners who play like them: ${x.standIns.map((p) => `<b>${esc(p.name)}</b> (${esc(p.level)})`).join(', ')}.` : 'No sparring partner in the bank plays like them yet.'} ${x.scrimsDone ? `${x.scrimsDone} stand-in scrim${x.scrimsDone > 1 ? 's' : ''} done, last ${esc(x.lastScrim)}.` : 'No stand-in scrim logged.'}${x.scrimsPlanned ? ` ${x.scrimsPlanned} planned.` : ''}</p>
-    ${x.wecMatches.length ? `<div class="h3">WEC matches</div><ul class="plain">${x.wecMatches.map((m) => `<li>${esc(m.date)}${m.stage ? ` · ${esc(m.stage)}` : ''} — ${m.result ? `${esc(m.result.result)} ${esc(m.result.score)}` : 'to play'}${m.games.length ? ` · ${m.games.length} game note(s)` : ''}</li>`).join('')}</ul>` : ''}
+    ${x.wecMatches.length ? `<div class="h3">Our matches</div><ul class="plain">${x.wecMatches.map((m) => `<li>${esc(m.date)}${m.stage ? ` · ${esc(m.stage)}` : ''} — ${m.result ? `${esc(m.result.result)} ${esc(m.result.score)}` : 'to play'}${m.games.length ? ` · ${m.games.length} game note(s)` : ''}</li>`).join('')}</ul>` : ''}
     <div class="toolbar"><a class="btn" href="#${TITLE_TAB[x.title]}">Add a note, tier or VOD in ${esc(x.title)}</a><button class="btn" type="button" data-card="${esc(x.title)}|${esc(P.nation)}">Opponent card</button></div></div>`;
-  return `${compHead('Everything the staff hold on one nation, across every title we meet them in. Use it before a match, or to share scouting work between title coaches.')}
+  return `${compHead('Nation profile', 'Everything the staff hold on one nation, across every title we meet them in. Use it before a match, or to share scouting work between title coaches.')}
   <div class="panel"><div class="form"><label class="field" for="cnN">Nation<select id="cnN">${all.map((x) => `<option ${x === n ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>
     <p><b>${esc(n)}</b> enters ${P.titles.length} of our titles: ${P.titles.map(esc).join(', ')}.${P.titles.length > 1 ? ' One scouting effort here can serve several title coaches.' : ''}</p></div>
   <div class="cols">${P.per.map(section).join('')}</div>`;
@@ -2436,7 +2456,7 @@ V['comp-nation'] = () => {
 V['comp-coverage'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">Operational records only.</p></div>`;
   const C = coverage(compData());
-  return `${compHead('How much of each field the staff have scouted, and who to scout next. Suggestions: nations with no notes first, then notes older than 21 days; within each, the staff\'s threat tier first, then nations we meet in several titles (one piece of work helps more coaches).')}
+  return `${compHead('Scouting coverage', 'How much of each field the staff have scouted, and who to scout next. Suggestions: nations with no notes first, then notes older than 21 days; within each, the staff\'s threat tier first, then nations we meet in several titles (one piece of work helps more coaches).')}
   <div class="panel"><div class="tw"><table><thead><tr><th>Title</th><th>Focus owner</th><th class="n">Field</th><th class="n">With notes</th><th class="n">Tier set</th><th class="n">VOD reviewed</th><th class="n">Notes over 21 days old</th><th>Scout next (suggestion)</th></tr></thead><tbody>
   ${C.map((c) => `<tr><td><b>${esc(c.title)}</b></td><td>${esc(owner(c.title).name)}</td><td class="n">${c.field}</td><td class="n">${c.noted} (${c.field ? Math.round((c.noted / c.field) * 100) : 0}%)</td><td class="n">${c.tiered}</td><td class="n">${c.vodRev}</td><td class="n">${c.stale.length || '—'}</td><td>${c.next.map((x) => `<button class="linkbtn" type="button" data-nation="${esc(x)}">${esc(x)}</button>`).join(', ') || 'Field covered'}</td></tr>`).join('')}</tbody></table></div>
   <p class="note">eFootball's finals format is not published; its 96-nation list is the entry list, not the bracket.</p></div>`;
@@ -2482,7 +2502,7 @@ function donnyPanel() {
     <div id="donnyMount" class="donny-mount"></div></div>`;
 }
 V.readiness = () => {
-  if (readinessRestricted()) return `<div class="panel">${banner('block', '<div><b>Restricted.</b> Athlete readiness is limited to the readiness owner (Coach Donny) and admins until the Head Coach decides who else may see it.</div>')}</div>`;
+  if (readinessRestricted()) return lockedPage('Athlete readiness', '<div><b>Restricted.</b> Athlete readiness is limited to the readiness owner (Coach Donny) and admins until the Head Coach decides who else may see it.</div>');
   if (!FEAT.donny) { ensureReadiness(); return `${banner('warn', "<div>Coach Donny's system switches on after the V1.15 database update. Until then this is the dummy preview.</div>")}${readinessView({ data: S.rd.data, titles: MOCK_TITLES, title: S.rd.title, date: S.rd.date })}`; }
   const mode = S.rd.mode || 'donny';
   const seg = `<div class="drseg" role="tablist"><button type="button" role="tab" aria-selected="${mode === 'donny'}" data-rd-mode="donny">Coach Donny's system</button><button type="button" role="tab" aria-selected="${mode === 'hub'}" data-rd-mode="hub">Hub view</button></div>`;
@@ -2563,9 +2583,9 @@ V['comp-rosters'] = () => {
         <label class="field" for="rc-${fk}-names">Names on the site today<textarea id="rc-${fk}-names" rows="5">${esc(tm.players.map((p) => p.ign).join('\n'))}</textarea></label>
         <div class="toolbar"><button class="btn primary" type="button" data-roster-check="${esc(key)}">Save check</button><span class="msg" id="rcMsg-${fk}"></span></div></details></div>`;
   };
-  return `${compHead('Every rival player, from the official WEC team pages, with role, club and game account added by the staff. Re-check each roster weekly; changes are flagged here and on the nation profile.')}
+  return `${compHead('Rosters &amp; players', 'Every rival player, from the official WEC 2026 team pages, with role, club and game account added by the staff. Re-check each roster weekly; changes are flagged here and on the nation profile.')}
   <div class="panel"><div class="form"><label class="field" for="crT">Title${titleOpts('crT', t, WEC_TITLES.map((x) => x.id))}</label><label class="field" for="crN">Nation<select id="crN"><option>All</option>${field.map((n) => `<option ${n === S.crNation ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
-    <p class="note">Source: ${esc(DATA.rivalRosters.source)}, read ${esc((DATA.rivalRosters.reads || [DATA.rivalRosters.read]).join(', '))} (${esc(DATA.rivalRosters.method)}) Names marked ⚠ need checking on the site.${t === 'Dota 2' ? ` Dota accounts and pools: ${esc(DATA.rivalPools._source)}` : ''}</p>
+    <details class="howto"><summary>Where this comes from</summary><p class="note">Source: ${esc(DATA.rivalRosters.source)}, read ${esc((DATA.rivalRosters.reads || [DATA.rivalRosters.read]).join(', '))} (${esc(DATA.rivalRosters.method)}) Names marked ⚠ need checking on the site.${t === 'Dota 2' ? ` Dota accounts and pools: ${esc(DATA.rivalPools._source)}` : ''}</p></details>
     <div class="stats"><div class="stat"><span class="k">Teams</span><span class="v">${teams.length}</span></div><div class="stat"><span class="k">Checks due (${CHECK_EVERY_DAYS}+ days)</span><span class="v">${due}</span></div><div class="stat"><span class="k">Rosters changed</span><span class="v">${changed.length}</span></div>${t === 'Dota 2' ? `<div class="stat"><span class="k">Players with an account</span><span class="v">${teams.reduce((a, x) => a + x.players.filter((p) => p.account).length, 0)}/${teams.reduce((a, x) => a + x.players.length, 0)}</span></div>` : ''}</div></div>
   <div class="panel">${nations.map(card).join('')}</div>`;
 };
@@ -2612,11 +2632,11 @@ V['comp-card'] = () => {
   const per = nationProfile(n, compData()).per.find((x) => x.title === t) || { title: t, tier: 'not assessed', notes: S.rivals.filter((x) => isNote(x) && x.title === t && x.nation === n), vods: [], standIns: [], scrimsDone: 0, wecMatches: [] };
   const a = autoCard({ rivals: S.rivals, title: t, nation: n, per, team: rosterOf(t, n), data: DATA, heroes: S.heroes, ours: t === 'Dota 2' ? dotaTeam().pools : [], asOf: today() });
   const plan = S.oppCards[rosterKey(t, n)] || null; const ours = S.roster[t] || []; const dp = draftPlanOf(t, n);
-  return `<div class="noprint">${compHead('One page per opponent for the opponent brief two hours before a match. The hub fills in what the staff already hold; the title coach writes three key points and our answer, and the focus owner approves it.')}
+  return `<div class="noprint">${compHead('Opponent card', 'One page per opponent for the opponent brief two hours before a match. The hub fills in what the staff already hold; the title coach writes three key points and our answer, and the focus owner approves it.')}
     <div class="panel"><div class="form">${restricted() && HUB_USER.titles.length === 1 ? '' : `<label class="field" for="ocT">Title${titleOpts('ocT', t, WEC_TITLES.map((x) => x.id).filter(titleVisible))}</label>`}<label class="field" for="ocN">Opponent<select id="ocN">${field.map((x) => `<option ${x === n ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>
       <div class="toolbar"><button class="btn" type="button" id="ocPrint">Print</button><button class="btn" type="button" id="ocDl">Download .md</button><span class="msg" id="ocMsg"></span></div>
       ${S.mode === 'demo' ? '' : `<details><summary class="note">Edit the opponent list (${field.length})</summary>
-        <p class="note">From the official WEC entry list for ${esc(t)}. Hide a team you will not meet, or add one worth studying (a scrim partner, a club). Changes are dated and can be undone.</p>
+        <p class="note">From the official WEC 2026 entry list for ${esc(t)}. Hide a team you will not meet, or add one worth studying (a scrim partner, a club). Changes are dated and can be undone.</p>
         <div class="toolbar"><button class="btn small" type="button" data-fe="${esc(JSON.stringify({ t, n, a: 'hide' }))}">Hide ${esc(n)}</button></div>
         <div class="form"><label class="field" for="feAdd">Add an opponent<input type="text" id="feAdd" maxlength="60" placeholder="Team or nation name"></label></div>
         <div class="toolbar"><button class="btn small" type="button" data-fe-add="${esc(t)}">Add</button><span class="msg" id="feMsg" role="status"></span></div>
@@ -2700,20 +2720,25 @@ function render() {
   const kept = KEEP_FORMS && sameRoute ? captureForms() : null;
   renderNav(view); LAST = { recs: {} };
   document.documentElement.classList.toggle('demo', S.mode === 'demo');
-  try { $('#main').innerHTML = V[view](); } catch (e) { $('#main').innerHTML = `<div class="panel">${banner('block', `<div>Something failed while building this view: ${esc(e.message)}</div>`)}</div>`; console.error(e); }
+  const head = S.mode === 'demo' ? null : viewTitle(view);
+  try { $('#main').innerHTML = (head && titleVisible(head) ? sqUi().teamHead(head, localToday()) : '') + V[view](); } catch (e) { $('#main').innerHTML = `<div class="panel">${banner('block', `<div>Something failed while building this view: ${esc(e.message)}</div>`)}</div>`; console.error(e); }
   const failed = S.mode === 'live' ? Object.keys(S.loadErr || {}) : [];
   if (failed.length) $('#main').insertAdjacentHTML('afterbegin', `<div class="panel" data-load-error>${banner('block', `<div><b>Some records could not be loaded:</b> ${esc(failed.join(', '))}. This page may be incomplete. Check the connection, then reload.</div>`)}</div>`);
+  // Notices about the reader's own access come before the translation, so they are translated too.
+  if (LEADERSHIP_ONLY && view !== 'overview') $('#main').insertAdjacentHTML('afterbegin', `<p class="note" data-readonly>Read-only view for leadership: forms here are for the coaching staff and will not save. <a href="#overview">Back to the Main dashboard</a></p>`);
+  if (HUB_USER && !HUB_USER.seesAllTitles) {
+    const vt = viewTitle(view);
+    if (vt && !HUB_USER.titles.includes(vt)) $('#main').insertAdjacentHTML('afterbegin', `<div class="panel">${banner('synth', `<div><b>You are not assigned to ${esc(vt)}.</b> Its records are hidden and you cannot save here. Ask the admin if you need access.</div>`)}</div>`);
+  }
   document.documentElement.lang = S.lang;
   if (S.lang === 'id') {
     translateDom(document.querySelector('header.top'), 'id'); translateDom($('#main'), 'id');
     if (ORIGINAL_LANG_VIEWS.test(view)) $('#main').insertAdjacentHTML('afterbegin', '<p class="note lang-note">Catatan: temuan analisis otomatis, catatan staf, nama dan sumber data ditampilkan dalam bahasa aslinya (Inggris).</p>');
   }
   if (S.lang !== 'id') pluralDom($('#main'));
-  if (LEADERSHIP_ONLY && view !== 'overview') $('#main').insertAdjacentHTML('afterbegin', `<p class="note" data-readonly>Read-only view for leadership: forms here are for the coaching staff and will not save. <a href="#overview">Back to the Main dashboard</a></p>`);
-  if (HUB_USER && !HUB_USER.seesAllTitles) {
-    const vt = viewTitle(view);
-    if (vt && !HUB_USER.titles.includes(vt)) $('#main').insertAdjacentHTML('afterbegin', `<div class="panel">${banner('synth', `<div><b>You are not assigned to ${esc(vt)}.</b> Its records are hidden and you cannot save here. Ask the admin if you need access.</div>`)}</div>`);
-  }
+  // V1.63: every day on screen reads "23 Nov" (last, so the translations above still match the original text).
+  dateDom($('#main'), S.lang, localDay());
+  if (!sameRoute) centreTab();
   if (kept) restoreForms(kept);
   if (!sameRoute) S.focusSessionHeading = view === 'daily-sessions' || viewParams().has('record');
   const heading = S.focusSessionHeading && $('#main [data-session-heading]');
@@ -2727,6 +2752,11 @@ function render() {
   attachDonny();
   if (WR) WR.attach();
   if (CAP) CAP.attachLocalScanner();
+}
+// The tab bar scrolls sideways on narrow screens: bring the page you opened into sight.
+function centreTab() {
+  const bar = $('#tabs'); const on = bar?.querySelector('[aria-current="page"]'); if (!on) return;
+  bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
 }
 // Views that show engine findings or data notes, which stay in English.
 const ORIGINAL_LANG_VIEWS = /^(dota-team|dota-post|dota-scout|dota-draft|dota-review|pubgm-(team|log|rivals|sim|review)|comp-nation|comp-card|comp-rosters|staff-sources|staff-rules)/;
@@ -2858,7 +2888,7 @@ async function onClick(e) {
     return;
   }
   if (id === 'wmAdd') {
-    try { await saveMatch(wecMatch({ title: S.tourTitle, date: val('wmD'), time: val('wmTm').trim(), stage: val('wmSt').trim(), opponent: val('wmO'), format: val('wmF') })); render(); }
+    try { await saveMatch(wecMatch({ title: S.tourTitle, event: val('wmE'), date: val('wmD'), time: val('wmTm').trim(), stage: val('wmSt').trim(), opponent: val('wmO'), format: val('wmF') })); render(); }
     catch (err) { setMsg('wmAddMsg', err.message, 'err'); }
     return;
   }
@@ -3599,6 +3629,7 @@ document.addEventListener('click', async (e) => {
   KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset;
   try { await onClick(e); } finally { KEEP_FORMS = true; }
 });
+document.addEventListener('pointerover', (e) => showDay(e.target));   // mouse and touch: the caption of a chart follows the day
 for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(e.target); supUi().onInput(e.target); });
 
 // V1.47 Ask AI: screenshots are read by the hub's screenshot reader first (result screen, or draft screen), then go
@@ -3651,6 +3682,7 @@ document.addEventListener('change', (e) => {
   if (id === 'ocN') { S.ocNation = e.target.value; render(); }
   if (id === 'cnN') { S.compNation = e.target.value; render(); }
   if (id === 'tourT') { S.tourTitle = e.target.value; render(); }
+  if (id === 'wmE') { S.tourEvent = e.target.value; render(); }
   if (id === 'tsM') { S.tourMatch = e.target.value; render(); }
   if (id === 'plT') { S.planTitle = e.target.value; S.planPlayer = null; render(); }
   if (id === 'plP') { S.planPlayer = e.target.value; render(); }

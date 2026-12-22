@@ -1,0 +1,62 @@
+// V1.63 the season calendar: the events the national teams are preparing for, so the hub always counts down to the
+// next real one (until V1.62 every countdown was written for IESF WEC 2026 and stopped on 20 December).
+// Rules: only dates with a public source; `reported` = one secondary source, so it is shown but never counted down
+// as certain; `month` = only the month is published. Whether Indonesia enters is PB ESI's decision: an event here is
+// not a confirmed entry. Dates read 22 Dec 2026. To change one, edit this list (there is no screen for it yet).
+
+const L = (en, id) => ({ en, id });
+const ALL = ['Dota 2', 'PUBG Mobile', 'MLBB', 'MLBB Women', 'eFootball', 'CS2', 'CS2 Women'];
+
+export const SEASON = [
+  { id: 'wec-2026', name: 'IESF WEC 2026', short: 'WEC', start: '2026-12-15', end: '2026-12-20', place: L('ICE BSD City, Banten', 'ICE BSD City, Banten'), titles: ALL,
+    note: L('', ''), source: 'https://wec.iesf.org/' },
+  { id: 'fifae-2026', name: 'FIFAe Finals 2026', short: 'FIFAe Finals', start: '2027-01-11', end: '2027-01-17', place: L('Tokyo, Japan', 'Tokyo, Jepang'), titles: ['eFootball'],
+    note: L('eFootball is played on 15–17 January. Indonesia qualified on console before the event was moved from Jeddah; confirm the entry with PB ESI.', 'eFootball dimainkan 15–17 Januari. Indonesia lolos di konsol sebelum event dipindah dari Jeddah; konfirmasi keikutsertaan ke PB ESI.'),
+    source: 'https://www.fifa.gg/fifae-finals-2026' },
+  { id: 'enc-2027-q', name: 'ENC 2027 regional qualifiers', short: 'ENC qualifiers', start: '2027-02-26', end: '', place: L('Region by region', 'Per wilayah'), titles: [], reported: true,
+    note: L('Reported by one source; the titles and the format are not confirmed.', 'Dilaporkan satu sumber; title dan formatnya belum dikonfirmasi.'),
+    source: 'https://escharts.com/news/esports-nations-cup' },
+  { id: 'sea-games-2027', name: 'SEA Games 2027', short: 'SEA Games', start: '2027-09-18', end: '2027-09-29', place: L('Malaysia, esports in the Sarawak cluster', 'Malaysia, esports di klaster Sarawak'), titles: ['MLBB', 'MLBB Women', 'eFootball', 'PUBG Mobile'],
+    note: L('13 esports events. The hub covers five of them today.', '13 nomor esports. Hub saat ini mencakup lima di antaranya.'),
+    source: 'https://www.nst.com.my/amp/sports/others/2025/12/1330688/sarawak-penang-johor-kl-host-2027-sea-games' },
+  { id: 'enc-2027', name: 'Esports Nations Cup finals', short: 'ENC finals', start: '2027-11-01', end: '2027-11-30', month: true, place: L('Riyadh, Saudi Arabia', 'Riyadh, Arab Saudi'), titles: ['MLBB', 'PUBG Mobile', 'CS2'],
+    note: L('Moved from 2026. The days in November are not published.', 'Dipindah dari 2026. Tanggal pastinya di bulan November belum diumumkan.'),
+    source: 'https://esportsnationscup.com/en' },
+];
+
+const dayN = (d) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86400000);
+const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
+const lastDay = (e) => e.end || e.start;
+export const eventById = (id) => SEASON.find((e) => e.id === id) || null;
+export const daysUntil = (asOf, day) => dayN(day) - dayN(asOf);
+// An event concerns these titles when it names one of them; an event without named titles concerns everybody, but it
+// is only shown, never picked as "the next event" of a title.
+const concerns = (e, titles) => !titles || !e.titles.length || e.titles.some((t) => titles.includes(t));
+
+// Everything not finished yet, soonest first.
+export const upcomingEvents = (asOf, titles = null) => SEASON.filter((e) => lastDay(e) >= asOf && concerns(e, titles)).sort((a, b) => a.start.localeCompare(b.start));
+// The event to count down to: running now, or the next one with published days. Null when there is none.
+export function nextEvent(asOf, titles = null) {
+  return upcomingEvents(asOf, titles).find((e) => !e.month && !e.reported && (!titles || e.titles.length)) || null;
+}
+// { event, days, state: 'soon' | 'now', day, total }: what a countdown shows.
+export function countdown(asOf, titles = null) {
+  const e = nextEvent(asOf, titles); if (!e) return null;
+  const days = daysUntil(asOf, e.start);
+  return days > 0 ? { event: e, days, state: 'soon' } : { event: e, days: 0, state: 'now', day: 1 - days, total: daysUntil(e.start, lastDay(e)) + 1 };
+}
+// The event a match day belongs to (the match tracker keeps matches of any event on the calendar).
+export const eventOn = (day, title = '') => (isDay(day) ? SEASON.filter((e) => !e.month && e.start <= day && lastDay(e) >= day).sort((a, b) => (b.titles.includes(title) - a.titles.includes(title)))[0] || null : null);
+// The events a match can be entered for: the title's own events with published days, the current or next one first,
+// then the last one played (late results).
+export function matchEvents(asOf, title) {
+  const mine = SEASON.filter((e) => !e.month && !e.reported && e.titles.includes(title));
+  const ahead = mine.filter((e) => lastDay(e) >= asOf); const past = mine.filter((e) => lastDay(e) < asOf).reverse();
+  return [...ahead, ...past];
+}
+
+// Position (0-100) of a day on the line from asOf to the end of the calendar, for the season strip.
+export function onLine(asOf, day) {
+  const to = SEASON.map(lastDay).sort().at(-1); const span = Math.max(1, daysUntil(asOf, to));
+  return Math.max(0, Math.min(100, (daysUntil(asOf, day) / span) * 100));
+}

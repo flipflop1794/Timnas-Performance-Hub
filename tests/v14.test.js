@@ -72,7 +72,7 @@ test('page: runbook, WEC match, between-games, VOD, partner, player plan and bri
   const wait = () => new Promise((r) => setTimeout(r, 25)); await wait();
   const d = dom.window.document; const main = () => d.getElementById('main').textContent;
   const go = async (h) => { dom.window.location.hash = h; dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange')); await wait(); };
-  assert.match(main(), /Bracket, match times and format not published/);
+  assert.match(main(), /No match entered for this title yet/); assert.match(main(), /Reported schedule — not official/); assert.match(main(), /Confirm against the official schedule/);
   assert.match(main(), /Starting template proposed by the hub/);
   // edit runbook
   d.getElementById('rbT').value = '15'; d.getElementById('rbI').value = 'Earplugs and headset check'; d.getElementById('rbAdd').click(); await wait();
@@ -86,7 +86,7 @@ test('page: runbook, WEC match, between-games, VOD, partner, player plan and bri
   assert.equal(Object.keys(db.store.get(mk).done).length, 1);
   // between games
   d.querySelector(`[data-series="${mid}"]`).click(); await wait(); dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange')); await wait();
-  assert.match(main(), /WEC coaching-contact rules: blocked/);
+  assert.match(main(), /Coaching-contact rules: blocked/); assert.match(main(), /only within what the event's own rules allow/);
   d.getElementById('gnF').value = 'lost mid'; d.getElementById('gnA').value = 'ban Puck first';
   d.querySelector('input[data-player="Fbz"]').value = 'smoke at 6'; d.getElementById('gnSave').click(); await wait();
   assert.equal(db.store.get(mk).games[0].calls.Fbz, 'smoke at 6');
@@ -116,7 +116,11 @@ test('page: runbook, WEC match, between-games, VOD, partner, player plan and bri
   assert.equal(db.store.get(pk).goals[0].status, 'at risk');
   // brief
   await go('brief');
-  assert.match(main(), /Whitemon: game goal at risk/); assert.match(main(), /Player availability for the pelatnas/);
+  assert.match(main(), /Whitemon: game goal at risk/);
+  // An open question about a camp is listed for the weeks of that camp and drops off by itself once the camp is over.
+  const weekEnding = async (day) => { d.getElementById('brD').value = day; d.getElementById('brD').dispatchEvent(new dom.window.Event('change', { bubbles: true })); await wait(); };
+  await weekEnding('2026-12-10'); assert.match(main(), /Player availability for the pelatnas/); assert.match(main(), /Wellbeing record access/);
+  await weekEnding('2026-12-22'); assert.doesNotMatch(main(), /Player availability for the pelatnas/); assert.match(main(), /Wellbeing record access/, 'questions without an end date stay');
   d.getElementById('brDl').click(); await wait();
   assert.match(saved.filename, /^timnas-brief-\d{4}-\d{2}-\d{2}\.md$/); assert.match(saved.data, /# Timnas weekly brief/);
 });

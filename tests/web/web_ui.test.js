@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { JSDOM } from 'jsdom';
 import { backend } from './fake-supabase.js';
 import { localDay, shiftDay } from '../../src/core/dates.js';
+import { nextEvent } from '../../src/core/season.js';
 
 let html;
 before(async () => {
@@ -385,11 +386,12 @@ test('V1.19 leadership: lands on the Main dashboard, sees every title, cannot sa
   B.addUser(people.ketua);
   const day = localDay(); const at = new Date().toISOString();
   B.tables.scrim_reports.push({ id: 'r-m', title: 'MLBB', data: { id: 'r-m', title: 'MLBB', date: day, by: 'x', partner: 'p', result: { mode: 'wl', won: 2, lost: 1, drawn: 0 }, focus: 'f', progress: 4, worked: 'w', adjust: 'a', notes: [], origin: 'operational', createdAt: at }, created_by: 'u-indra', created_at: at });
-  B.tables.wec_matches.push({ id: 'm1', title: 'Dota 2', data: { id: 'm1', title: 'Dota 2', date: '2026-12-16', time: '10:00', opponent: 'Mongolia', stage: 'Group', origin: 'operational' }, created_by: 'u-aufa', created_at: at, updated_at: at });
+  // Three days ahead, whatever the date: with a fixed day this test failed once the event was over.
+  B.tables.wec_matches.push({ id: 'm1', title: 'Dota 2', data: { id: 'm1', title: 'Dota 2', date: shiftDay(day, 3), time: '10:00', opponent: 'Mongolia', stage: 'Group', origin: 'operational' }, created_by: 'u-aufa', created_at: at, updated_at: at });
   const k = await open(B, 'ketua', null);
   for (let i = 0; i < 40 && !/Main dashboard/.test(k.text()); i++) await sleep(50);
   assert.equal(k.w.location.hash, '#overview');
-  assert.match(k.text(), /Days to WEC|WEC/);
+  const next = nextEvent(day); if (next) assert.ok(k.text().includes(next.name), `the season strip names the next event: ${next.name}`);
   const rows = [...k.d.querySelectorAll('#main tbody tr')].map((tr) => tr.cells[0].textContent);
   assert.deepEqual(rows, ['MLBB', 'MLBB Women', 'Dota 2', 'PUBG Mobile', 'eFootball', 'CS2', 'CS2 Women']);
   assert.match(k.d.querySelector('#main tbody tr').textContent, /2-1/);

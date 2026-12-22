@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { weeklyBrief } from '../src/core/brief.js';
 import { scrimReport } from '../src/core/reports.js';
+import { niceDay } from '../src/core/dates.js';
 
 const html = readFileSync(new URL('../dist/hub.html', import.meta.url), 'utf8');
 
@@ -63,7 +64,7 @@ test('a coach files a report: saved, shown by day, closes the planned session, c
   const saved = [...db.store.entries()].filter(([k]) => k.startsWith('scrim_reports/'));
   assert.equal(saved.length, 1); assert.equal(saved[0][1].result.won, 2); assert.equal(saved[0][1].origin, 'operational');
   assert.equal([...db.store.entries()].find(([k]) => k.startsWith('scrims/'))[1].status, 'done', 'planned session closed by the report');
-  assert.match(h.text(), new RegExp(t0)); assert.match(h.text(), /2-1/);
+  assert.match(h.text(), new RegExp(`\\b${niceDay(t0)}\\b`)); assert.match(h.text(), /2-1/);
   assert.match(h.text(), /Last 14 days/); assert.match(h.text(), /Win rate by day \(games won\)/); assert.equal(d.querySelectorAll('.trend .tb').length, 1); assert.match(d.querySelector('.trend .tm title').textContent, /2-1 \(67%\), 1 session/); assert.match(h.text(), /Faster turtle setup/); assert.match(h.text(), /Before today's session/);
   assert.ok(d.querySelector('[data-report-csv="Dota 2"]'));
   // correction

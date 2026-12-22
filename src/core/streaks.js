@@ -3,7 +3,8 @@
 // - A streak counts the days with activity: a saved report (support staff: their own; coaches: their title's scrim
 //   reports) or opening the hub (the daily login). Up to two days off in a calendar week (Mon–Sun) never break it,
 //   and today without activity yet does not break it either (the day is not over).
-// - Road to WEC: no break from the day this went live until the day before WEC.
+// - Road to WEC: no break from the day this went live until the day before WEC. V1.63: since WEC is over, only those who
+//   earned it still see it (a crossed-out badge for a finished event helps nobody).
 import { shiftDay } from './dates.js';
 import { EVENT } from './matchday.js';
 
@@ -59,6 +60,7 @@ const tier = (id, have, steps, label) => {
   const done = top ? [{ id: `${id}${top}`, label: label(top), earned: true }] : [];
   return next ? [...done, { id: `${id}${next}`, label: label(next), earned: false, have, need: next }] : done;
 };
+const roadBadge = (R, asOf) => { const r = roadToWec(R, asOf); return asOf > ROAD_TO && r.state !== 'earned' ? [] : [road(r)]; };
 const road = (r) => ({ id: 'wec', label: L('Road to WEC', 'Road to WEC'), earned: r.state === 'earned', lost: r.state === 'broken', have: r.day, need: r.total });
 const login7 = (loginDays, asOf) => (loginDays ? [{ id: 'login7', label: L('Logged in 7 days in a row', 'Login 7 hari beruntun'), earned: bestStreak(loginDays, asOf) >= 7, have: Math.min(7, streak(loginDays, asOf).n), need: 7 }] : []);
 
@@ -78,7 +80,7 @@ export function supportBadges({ reportDays, visits = 0, closed = 0, loginDays = 
     tier('visits', visits, VISIT_STEPS[disc === 'physio' ? 'physio' : 'other'], (n) => L(`${n} visits`, `${n} kunjungan`)),
     tier('closed', closed, [5, 15], (n) => L(`${n} follow-ups closed`, `${n} tindak lanjut tuntas`)),
     ...login7(loginDays, asOf),
-    road(roadToWec(R, asOf)),
+    ...roadBadge(R, asOf),
   ].flat();
 }
 // Coaches: their title's scrim report days and count, and their own login days.
@@ -90,7 +92,7 @@ export function coachBadges({ reportDays, reports = 0, loginDays = null, asOf })
     { id: 'week5', label: L('Full week (5 days)', 'Minggu penuh (5 hari)'), earned: bestWeek(R, asOf) >= 5, have: thisWeek(R, asOf), need: 5 },
     tier('reports', reports, [15, 30], (n) => L(`${n} scrim reports`, `${n} laporan scrim`)),
     ...login7(loginDays, asOf),
-    road(roadToWec(R, asOf)),
+    ...roadBadge(R, asOf),
   ].flat();
 }
 // Milestones reached by a change (e.g. the report just saved): the ids in after that were not earned before.

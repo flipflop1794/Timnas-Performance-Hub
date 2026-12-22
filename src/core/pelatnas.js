@@ -1,5 +1,6 @@
 import { hasContactNumber } from './pii.js';
-import { localDay } from './dates.js';
+import { localDay, niceRange } from './dates.js';
+import { nextEvent } from './season.js';
 // V1.16 Pelatnas board: the training camp's dates (as PB ESI decides them), each player's availability,
 // the day's schedule (taken from the scrim & practice planner, so nothing is planned twice) and attendance.
 // Rules: dates stay "TBD" until someone with the right role records them, and "proposed" until confirmed;
@@ -112,17 +113,20 @@ export function attendanceRate(records, title) {
 
 // ---------------------------------------------------------------- availability request (message to players)
 // Asks for dates and a reason category only.
+// V1.63: names the event the camp is for (the first one after it starts); without camp dates, no event is named.
 export function availabilityMessage({ lang = 'id', camp = null } = {}) {
+  const ev = camp ? nextEvent(camp.start) : null; const x = lang === 'id' ? 'id' : 'en';
+  const forEvent = ev ? (x === 'id' ? ` untuk ${ev.name}` : ` for ${ev.name}`) + ` (${niceRange(ev.start, ev.end, x, camp.start)}, ${ev.place[x]})` : '';
   const dates = camp ? `${camp.start} – ${camp.end}${camp.status === 'confirmed' ? '' : (lang === 'id' ? ' (usulan, belum final)' : ' (proposed, not final)')}` : (lang === 'id' ? 'tanggal masih menunggu konfirmasi PB ESI' : 'dates still to be confirmed by PB ESI');
   if (lang === 'id') return [
-    'Halo, ini dari staf pelatih Timnas Esports Indonesia untuk IESF WEC 2026 (15–20 Desember, ICE BSD City).',
+    `Halo, ini dari staf pelatih Timnas Esports Indonesia${forEvent}.`,
     `Kami sedang menyusun jadwal pelatnas (${dates}). Mohon balas pesan ini dengan:`,
     '1. Tanggal kamu BISA ikut pelatnas (dari – sampai).',
     '2. Tanggal yang TIDAK bisa, dengan kategori alasan saja: pertandingan/turnamen klub, bootcamp klub, sekolah/ujian, perjalanan, pribadi, lainnya. Tidak perlu detail pribadi.',
     'Terima kasih!',
   ].join('\n');
   return [
-    "Hi, this is the coaching staff of Indonesia's national esports team for IESF WEC 2026 (15–20 December, ICE BSD City).",
+    `Hi, this is the coaching staff of Indonesia's national esports team${forEvent}.`,
     `We are building the pelatnas schedule (${dates}). Please reply with:`,
     '1. The dates you CAN attend the training camp (from – to).',
     '2. Any dates you CANNOT, with the reason category only: club match/tournament, club bootcamp, school/exam, travel, personal, other. No personal details needed.',
