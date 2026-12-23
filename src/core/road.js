@@ -18,20 +18,22 @@ export function targetOf(f, from, second = false) {
   const gap = up(f) * (f.champ.v - from); const far = f.type === 'avg' ? f.spread * 0.35 : 0.1; if (gap <= 0) return round(f, f.champ.v);
   return round(f, second || gap <= far ? f.champ.v : from + (f.champ.v - from) / 2);
 }
-// A block starts from the measured level, or from an average team when nobody has measured ours.
-const block = (f, weeks, second) => ({ k: f.k, weeks, start: f.measured ? round(f, f.us.v) : null, target: targetOf(f, f.measured ? f.us.v : f.avg ?? 0.5, second) });
+// A block starts from the counted level, or from an average team when nobody has measured ours. The target is set from the
+// careful level: a bad week comes back towards the average by itself, and that is not progress.
+const block = (f, weeks, second) => ({ k: f.k, weeks, start: f.measured ? round(f, f.us.seen.v) : null, target: targetOf(f, f.measured ? f.us.v : f.avg ?? 0.5, second) });
 // The points worth a block, most valuable first: the measured gaps, a late sign far from a champion (deaths), what nobody
 // has measured yet, and last the small gaps, so that a plan does not go round the same two points.
 export function worthTraining(model) {
-  const open = (f) => f.state !== 'champion'; return [...new Set([...model.first.filter(open), ...model.factors.filter((f) => f.late && f.state === 'below'), ...model.unknown, ...model.order.filter((f) => f.measured && open(f))])];
+  const open = (f) => f.state !== 'champion' && !f.held; return [...new Set([...model.first.filter(open), ...model.factors.filter((f) => f.late && f.state === 'below'), ...model.unknown, ...model.order.filter((f) => f.measured && open(f))])];
 }
 // → { from, event, left (weeks), blocks: [{ k, weeks, from, to, start, target }] }. event: { id, name, start } or null.
 export function proposeRoad(model, { from = localDay(), event = null } = {}) {
   const left = event ? Math.floor(days(from, event.start) / 7) : 16; const list = worthTraining(model); if (!list.length || left < 1) return { from, event, blocks: [], left };
   const free = Math.max(1, left - (left > LAST_WEEKS + 1 ? LAST_WEEKS : 0)); const weeks = free <= 3 ? 1 : free <= 8 ? 2 : 3; const n = Math.min(MAX_ROAD, Math.max(1, Math.floor(free / weeks)));
-  // Few points: the most valuable one comes back for a second round, never twice in a row unless it is the only one.
-  // In the second round the points close to a champion wait while one far below is free.
-  const order = []; for (let i = 0; order.length < n && i < 6 * n + list.length; i++) { const f = list[i % list.length]; const last = order.at(-1); if (f === last && list.length > 1) continue; if (i >= list.length && f.state === 'close' && list.some((x) => x.state === 'below' && x !== last)) continue; order.push(f); }
+  // A point whose block aims at half of the way comes back once, for the other half; the others are done after one block.
+  // Then the plan ends and the model is asked again, instead of going round the same two points until the event.
+  const half = (f) => targetOf(f, f.measured ? f.us.v : f.avg ?? 0.5) !== round(f, f.champ.v); const order = list.slice(0, n); const again = list.filter(half); if (again.length > 1 && again[0] === order.at(-1)) again.push(again.shift());
+  for (const f of again) if (order.length < n) order.push(f);
   const seen = {}; return { from, event, left, blocks: withDates(from, order.map((f) => { const second = !!seen[f.k]; seen[f.k] = true; return block(f, weeks, second); })) };
 }
 export function withDates(from, blocks) { let at = from; return blocks.map((b) => { const to = shiftDay(at, b.weeks * 7 - 1); const out = { ...b, from: at, to }; at = shiftDay(to, 1); return out; }); }

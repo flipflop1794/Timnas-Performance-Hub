@@ -66,6 +66,17 @@ test('PUBG Mobile: the champion against an average finalist of PMGC 2026', () =>
   near((10 + 6 + 5 + 4 + 3 + 2 + 1 + 1) / 16, f('place').avg, 1e-9, 'average placement points'); near(sum(T, 'total') / 16 / n - 2, f('kills').avg, 0.05, 'average eliminations'); assert.equal(a.total - T[7].total, 50); assert.equal(a.placement - T[7].placement, 32);
 });
 
+test('how far teams really differ: the numbers behind `trust`, from the same tables', () => {
+  const sd = (xs) => { const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1)); };
+  // MPL ID: the share of lords, turtles and turrets per team on the log-odds scale, after taking out the luck of the draw.
+  const T = csv('research_notes/models/mpl_id_s18.csv'); const games = sum(T, 'won'); const real = ['lords', 'turtles', 'turrets'].map((k) => { const per = sum(T, k) / games; const n = (t) => t.won + t.lost; const luck = T.reduce((a, t) => a + 4 / (per * n(t)), 0) / T.length; return Math.sqrt(sd(T.map((t) => { const p = t[k] / (per * n(t)); return Math.log(p / (1 - p)); })) ** 2 - luck); });
+  near(real.reduce((a, b) => a + b, 0) / 3, 0.26, 0.03, 'teams of one league'); for (const f of WORLD.MLBB.factors.filter((x) => x.type === 'moment')) { const apart = Math.sqrt(4 / f.trust); assert.ok(apart > real[0] && apart < 2.6 * real[0], `${f.k}: ${apart} against ${real[0]}`); }
+  // PMGC 2026: most of the distance between the finalists is the luck of nineteen matches.
+  const P = csv('research_notes/models/pmgc_2026_finals.csv'); const all = sd(P.map((t) => t.total / 19)); const luck = WORLD['PUBG Mobile'].points.noise / Math.sqrt(19); near(all, 1.6, 0.06, 'finalists apart'); near(Math.sqrt(all ** 2 - luck ** 2), 0.7, 0.12, 'without luck');
+  // CS: the training run measures it on 32 teams.
+  const r = JSON.parse(rd('research_notes/models/cs2_esta.json')).teams_apart; assert.equal(r.teams, 32); near(r.sd.fk, 0.026, 0.0006, 'first kills'); near(r.sd.conv, 0.022, 0.0006, 'rounds after them'); near(r.sd.sal, 0.02, 0.0006, 'rounds saved'); near(r.sd.pistol, 0.055, 0.0006, 'pistols'); for (const v of [r.go_together['fk~conv'], r.go_together['fk~sal'], r.go_together['conv~sal']]) assert.ok(v >= 0.64 && v <= 0.81); assert.ok(WORLD.CS2.together < 0.65);
+});
+
 test('Dota 2 and eFootball: the plain counts match their sources', () => {
   const s = (k) => factorBy('Dota 2', k); near(s('rosh1').alone.won / s('rosh1').alone.of, 0.781, 0.001, 'Roshan'); near(s('torm1').alone.won / s('torm1').alone.of, 0.63, 0.001, 'Tormentor');
   // 743 public games of our players, from the file shipped with the hub.

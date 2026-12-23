@@ -9,6 +9,7 @@ export const num = (v, lang, d = 1) => { const s = Number(v).toFixed(d).replace(
 export const pct = (v) => `${Math.round(v * 100)}%`;
 export const big = (n, lang) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, lang === 'id' ? '.' : ',');
 export const levelText = (f, v, lang) => (f.type === 'avg' ? num(v, lang) : pct(v));
+export const oursText = (f, lang, lv = f.us) => levelText(f, lv.seen?.v ?? lv.v, lang);   // as counted: a coach can check it by hand
 export const low = (s) => (/^[A-Z][A-Z]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));   // "First lord" inside a sentence
 export const nameOf = (f, lang) => f.name[lang];
 
@@ -35,7 +36,7 @@ export const STATE = {
 export function gapText(model, f, lang) {
   const c = levelText(f, f.champ.v, lang); if (!f.measured) return L(lang, `A champion: ${c}. Ours is not measured yet.`, `Tim juara: ${c}. Tim kita belum terukur.`);
   const per = f.type === 'avg' ? L(lang, ` per ${model.unit}`, ` per ${model.unit}`) : '';
-  return L(lang, `Ours: ${levelText(f, f.us.v, lang)}${per} (${basisText(model, f, lang)}). A champion: ${c}.`, `Tim kita: ${levelText(f, f.us.v, lang)}${per} (${basisText(model, f, lang)}). Tim juara: ${c}.`);
+  return L(lang, `Ours: ${oursText(f, lang)}${per} (${basisText(model, f, lang)}). A champion: ${c}.`, `Tim kita: ${oursText(f, lang)}${per} (${basisText(model, f, lang)}). Tim juara: ${c}.`);
 }
 export const LATE = { en: 'A sign more than a cause: teams that are behind also die more. The model gives it no worth of its own.', id: 'Lebih merupakan tanda daripada sebab: tim yang tertinggal juga lebih sering mati. Model tidak memberinya nilai sendiri.' };
 export function worthText(model, f, lang) {
@@ -109,7 +110,7 @@ export function examText(model, e, lang) {
   return L(lang, `Shown only the key moments, the model called the winner of ${e.right} of our last ${e.n} ${u}, each time before it had learned from that day. Always calling our usual result gets ${num(e.simple, lang)}.`, `Hanya dengan momen kunci, model menebak pemenang ${e.right} dari ${e.n} ${u} terakhir kita, setiap kali sebelum belajar dari hari itu. Selalu menebak hasil kita yang biasa benar ${num(e.simple, lang)}.`);
 }
 export function movedText(m, lang) {
-  const [a, b] = [levelText(m.f, m.from.v, lang), levelText(m.f, m.to.v, lang)]; const n = nameOf(m.f, lang);
+  const [a, b] = [oursText(m.f, lang, m.from), oursText(m.f, lang, m.to)]; const n = nameOf(m.f, lang);
   return m.better ? L(lang, `${n}: better, ${a} to ${b}.`, `${n}: membaik, ${a} ke ${b}.`) : L(lang, `${n}: weaker, ${a} to ${b}.`, `${n}: menurun, ${a} ke ${b}.`);
 }
 export const gameLabel = (model, o, lang) => `${niceDay(o.date, lang)}, ${o.partner ? `vs ${o.partner}` : ''}${o.no ? `, ${unitWord(model.unit, 1, lang)} ${o.no}` : ''}`;
@@ -123,8 +124,8 @@ export function resultWord(model, o, lang) {
 // "First lord: usually theirs, 14 of 16 matches"
 export function habitText(title, f, lang) {
   const t = f.them; const def = f.type === 'moment' ? momentBy(title, f.k) : null; const name = nameOf(f, lang); const unit = unitWord('match', t.n, lang);
-  if (f.type === 'avg') return L(lang, `${name}: ${num(t.v, lang)} ${f.strong ? '(strong)' : f.weak ? '(weak)' : ''}`.trim(), `${name}: ${num(t.v, lang)} ${f.strong ? '(kuat)' : f.weak ? '(lemah)' : ''}`.trim());
-  if (f.type === 'share') return L(lang, `${name}: ${pct(t.v)}, ${t.k} of ${t.n} rounds`, `${name}: ${pct(t.v)}, ${t.k} dari ${t.n} ronde`);
+  if (f.type === 'avg') return L(lang, `${name}: ${oursText(f, lang, t)} ${f.strong ? '(strong)' : f.weak ? '(weak)' : ''}`.trim(), `${name}: ${oursText(f, lang, t)} ${f.strong ? '(kuat)' : f.weak ? '(lemah)' : ''}`.trim());
+  if (f.type === 'share') return L(lang, `${name}: ${oursText(f, lang, t)}, ${t.k} of ${t.n} rounds`, `${name}: ${oursText(f, lang, t)}, ${t.k} dari ${t.n} ronde`);
   if (def.kind === 'state') return L(lang, `${name}: ${f.strong ? 'usually theirs' : f.weak ? 'rarely theirs' : 'open'}, ahead ${t.has}, level ${t.even}, behind ${t.n - t.has - t.even}`, `${name}: ${f.strong ? 'biasanya milik mereka' : f.weak ? 'jarang milik mereka' : 'terbuka'}, unggul ${t.has}, imbang ${t.even}, tertinggal ${t.n - t.has - t.even}`);
   const how = def.kind === 'flag' ? (f.strong ? ['almost always', 'hampir selalu'] : f.weak ? ['rarely', 'jarang'] : ['sometimes', 'kadang']) : f.strong ? ['usually theirs', 'biasanya milik mereka'] : f.weak ? ['rarely theirs', 'jarang milik mereka'] : ['open', 'terbuka'];
   return L(lang, `${name}: ${how[0]}, ${num(t.k, lang)} of ${t.n} ${unit}`, `${name}: ${how[1]}, ${num(t.k, lang)} dari ${t.n} ${unit}`);
@@ -132,7 +133,7 @@ export function habitText(title, f, lang) {
 // What our side and theirs have done so far, under the bar of one point of the meeting.
 export function sidesText(model, r, name, lang) {
   const { f, g } = r; const def = f.type === 'moment' ? momentBy(model.title, f.k) : null;
-  if (def?.kind === 'state') { const s = (x) => L(lang, `ahead ${x.has}, level ${x.even}, behind ${x.n - x.has - x.even}`, `unggul ${x.has}, imbang ${x.even}, tertinggal ${x.n - x.has - x.even}`); return `${L(lang, 'Us', 'Kita')}: ${r.known ? s(f.us) : L(lang, 'not measured, taken as average', 'belum terukur, dianggap rata-rata')}. ${name}: ${s(g.them)}.`; } const of = (x, k, u) => (f.type === 'share' ? pct(x.v) : `${num(x.k, lang)} ${L(lang, 'of', 'dari')} ${x.n}`); const ours = r.known ? of(f.us) : L(lang, 'not measured, taken as average', 'belum terukur, dianggap rata-rata');
+  if (def?.kind === 'state') { const s = (x) => L(lang, `ahead ${x.has}, level ${x.even}, behind ${x.n - x.has - x.even}`, `unggul ${x.has}, imbang ${x.even}, tertinggal ${x.n - x.has - x.even}`); return `${L(lang, 'Us', 'Kita')}: ${r.known ? s(f.us) : L(lang, 'not measured, taken as average', 'belum terukur, dianggap rata-rata')}. ${name}: ${s(g.them)}.`; } const of = (x, k, u) => (f.type === 'share' ? pct(x.seen.v) : `${num(x.k, lang)} ${L(lang, 'of', 'dari')} ${x.n}`); const ours = r.known ? of(f.us) : L(lang, 'not measured, taken as average', 'belum terukur, dianggap rata-rata');
   return f.type === 'share' ? L(lang, `Ours: ${ours}. ${name}, ${low(nameOf(g, lang))}: ${of(g.them)}.`, `Kita: ${ours}. ${name}, ${low(nameOf(g, lang))}: ${of(g.them)}.`) : L(lang, `So far we had it in ${ours}, ${name} in ${of(g.them)}.`, `Sejauh ini kita mendapatkannya ${r.known ? 'di ' : ''}${ours}, ${name} di ${of(g.them)}.`);
 }
 // Who a point helps: by what it is worth in the game, so a clear split on something that hardly decides games says so.

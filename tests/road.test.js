@@ -19,6 +19,13 @@ test('every title gets a road, with and without games of its own, near and far f
   }
 });
 
+test('a point comes back once, for the second half of the way; after that the plan ends instead of going in circles', () => {
+  for (const t of MODEL_TITLES) for (const data of [{}, season(t), season(t, 24)]) {
+    const m = gameModel(t, data, { asOf: from }); const r = proposeRoad(m, { from, event: sea }); const seen = {};
+    for (const b of r.blocks) { const champ = m.factors.find((f) => f.k === b.k).champ.v; (seen[b.k] ||= []).push(b.target); if (seen[b.k].length === 2) { assert.ok(Math.abs(seen[b.k][0] - champ) > 0.004, `${t} ${b.k}: the first block aimed at half of the way`); assert.ok(Math.abs(b.target - champ) < 0.051, 'the second one goes for the champion'); } assert.ok(seen[b.k].length <= 2, `${t} ${b.k} ${seen[b.k].length} times`); }
+  }
+});
+
 test('the most valuable gap comes first, and the target lies between today and the champion', () => {
   const m = gameModel('MLBB', season('MLBB', 24), { asOf: from }); const r = proposeRoad(m, { from, event: sea }); assert.equal(r.blocks[0].k, m.first[0].k); const f = m.first[0]; assert.ok(r.blocks[0].target > r.blocks[0].start && r.blocks[0].target <= f.champ.v, JSON.stringify(r.blocks[0]));
   assert.equal(targetOf({ type: 'moment', champ: { v: 0.6 } }, 0.3), 0.45); assert.equal(targetOf({ type: 'moment', champ: { v: 0.6 } }, 0.3, true), 0.6); assert.equal(targetOf({ type: 'moment', champ: { v: 0.6 } }, 0.55), 0.6, 'near enough: the champion level itself'); assert.equal(targetOf({ type: 'moment', champ: { v: 0.6 } }, 0.7), 0.6);
@@ -60,7 +67,7 @@ test('what it should bring: reaching targets never costs wins, every game gives 
 });
 
 test('the level over time: only what was known on that day, ending at today', () => {
-  const m = gameModel('MLBB', season('MLBB', 24), { asOf: '2026-12-21' }); const x = levelOverTime(m, 'lord1'); assert.ok(x.length >= 3); assert.ok(x.every((p, i) => !i || p.date > x[i - 1].date)); const f = m.factors.find((g) => g.k === 'lord1'); assert.ok(Math.abs(x.at(-1).v - f.us.v) < 1e-9); assert.deepEqual(levelOverTime(gameModel('MLBB', {}, { asOf: from }), 'lord1'), []); assert.deepEqual(levelOverTime(m, 'nope'), []);
+  const m = gameModel('MLBB', season('MLBB', 24), { asOf: '2026-12-21' }); const x = levelOverTime(m, 'lord1'); assert.ok(x.length >= 3); assert.ok(x.every((p, i) => !i || p.date > x[i - 1].date)); const f = m.factors.find((g) => g.k === 'lord1'); assert.ok(Math.abs(x.at(-1).v - f.us.raw) < 1e-9, 'the chart ends at the number in the row'); assert.ok(x.every((p) => p.lo <= p.v && p.v <= p.hi)); assert.deepEqual(levelOverTime(gameModel('MLBB', {}, { asOf: from }), 'lord1'), []); assert.deepEqual(levelOverTime(m, 'nope'), []);
 });
 
 test('dates: a block of n weeks lasts exactly n weeks', () => { const x = withDates('2027-02-22', [{ weeks: 1 }, { weeks: 4 }]); assert.deepEqual(x.map((b) => [b.from, b.to]), [['2027-02-22', '2027-02-28'], ['2027-03-01', '2027-03-28']]); });

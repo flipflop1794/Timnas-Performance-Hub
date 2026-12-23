@@ -13,6 +13,7 @@ import { fitLogit, fitLinear, chance, sigmoid, rate, above, average, mapChance, 
 const LEVEL = { 'Tier 1 international': 1.5, 'Tier 1 domestic': 0.5, 'Tier 2': -0.5, 'Academy / amateur': -1.5 };
 const PRIOR = { own: [0, 0.6], level: [-0.35, 0.2] };     // our own strength, and what a stronger partner costs per step
 export const RECENT = 30;                                 // our own rate: the last 30 games in which the moment was noted
+export const recentOf = (title) => WORLD[title]?.recent || RECENT;   // PUBG Mobile: 60, one match says little
 export const MIN_OWN = 5;                                 // fewer noted games than this: not measured yet
 const HALF = 12;                                          // CS2: rounds in a half
 const byTime = (a, b) => a.date.localeCompare(b.date) || String(a.at).localeCompare(String(b.at)) || a.no - b.no;
@@ -121,22 +122,42 @@ export function csRounds(o) {
 // coin throws would, so three rounds count as two.
 const SCATTER = 1.5;
 const SHARES = { fk: ['fk', 'total'], conv: ['fkw', 'fk'], sal: ['saved', 'lost'], ct: ['ctw', 'ctr'], t: ['tw', 'tr'] };
-function shareOf(f, obs) {
+function shareOf(f, obs, prior) {
   const [a, b] = SHARES[f.k]; let k = 0; let n = 0; let maps = 0;
   for (const o of obs) { const c = csRounds(o); if (c && c[a] != null && c[b]) { k += c[a]; n += c[b]; maps++; } }
-  const r = rate(k / SCATTER, n / SCATTER, { mean: f.avg, strength: 30 });
-  return { ...r, k, n, raw: n ? k / n : null, games: maps };
+  const r = rate(k / SCATTER, n / SCATTER, { mean: prior.mean, strength: prior.trust }); const c = rate(k / SCATTER, n / SCATTER, { mean: f.avg, strength: 1 });
+  return { ...r, k, n, raw: n ? k / n : null, games: maps, seen: n ? { v: k / n, lo: c.lo, hi: c.hi } : null };
 }
 
-// Our level on one factor over a set of games: { v (estimate), lo, hi, raw, k, n, games } and, on the scale it was
-// estimated on, its middle m and how unsure it is s.
-export function levelOf(title, f, obs) {
-  if (f.type === 'share') { const r = shareOf(f, obs); return { v: r.p, lo: r.lo, hi: r.hi, raw: r.raw, k: r.k, n: r.n, games: r.games, m: r.m, s: r.s }; }
-  if (f.type === 'avg') { const a = average(obs.filter((o) => !o.bare).map((o) => valueOf(f, o)).filter((v) => v != null), { mean: f.avg, sd: f.spread, strength: 4 }); return { v: a.v, lo: a.lo, hi: a.hi, raw: a.raw, n: a.n, games: a.n, m: a.v, s: a.s }; }
+// Our level on one factor over a set of games. Two readings of the same games:
+//   seen  what a coach can count: { v, lo, hi }, with the range the true level could lie in if nothing else were known
+//   v     what the model works with: the same count pulled towards an average team, as far as teams really lie from each
+//         other (f.trust). Order, worth and state use this one; on its own scale m is its middle and s how unsure it is.
+// prior: where the reading starts and for how many games that counts; an average team unless the caller knows better.
+const middle = (f) => f.mid ?? (f.type === 'moment' ? 0.5 : f.avg);
+export function levelOf(title, f, obs, prior = { mean: middle(f), trust: f.trust }) {
+  if (f.type === 'share') { const r = shareOf(f, obs, prior); return { v: r.p, lo: r.lo, hi: r.hi, raw: r.raw, seen: r.seen, k: r.k, n: r.n, games: r.games, m: r.m, s: r.s }; }
+  if (f.type === 'avg') {
+    const xs = obs.filter((o) => !o.bare).map((o) => valueOf(f, o)).filter((v) => v != null); const a = average(xs, { mean: prior.mean, sd: f.spread, strength: prior.trust }); const c = xs.length ? average(xs, { mean: a.raw, sd: f.spread, strength: 1 }) : null;
+    return { v: a.v, lo: a.lo, hi: a.hi, raw: a.raw, seen: c && { v: a.raw, lo: c.lo, hi: c.hi }, n: a.n, games: a.n, m: a.v, s: a.s };
+  }
   const def = momentsOf(title).find((d) => d.k === f.k);
   // "Even" counts half for a state (gold level at 8:00); a goal nobody scored is left out.
   const v = obs.map((o) => momentValue(def, o.m[f.k])).filter((z) => z != null && !(def.kind === 'who' && z === 0)); const k = v.reduce((a, z) => a + (def.kind === 'flag' ? z : (z + 1) / 2), 0);
-  const r = rate(k, v.length, { mean: 0.5, strength: 4 }); return { v: r.p, lo: r.lo, hi: r.hi, raw: r.raw, k, n: v.length, has: v.filter((z) => z === 1).length, even: v.filter((z) => z === 0 && def.kind === 'state').length, games: v.length, m: r.m, s: r.s };
+  const n = v.length; const r = rate(k, n, { mean: prior.mean, strength: prior.trust }); const c = rate(k, n, { mean: 0.5, strength: 1 });
+  return { v: r.p, lo: r.lo, hi: r.hi, raw: r.raw, seen: n ? { v: k / n, lo: Math.min(c.lo, k / n), hi: Math.max(c.hi, k / n) } : null, k, n: v.length, has: v.filter((z) => z === 1).length, even: v.filter((z) => z === 0 && def.kind === 'state').length, games: v.length, m: r.m, s: r.s };
+}
+// All factors of a team. In CS a team that is good at one point is good at the others (0.65 to 0.8 among 32 professional
+// teams; w.together), so there each point starts from what the other points say about the team, and its own rounds decide.
+export function levelsOf(title, obs) {
+  const w = WORLD[title]; const last = recentOf(title); const games = Object.fromEntries(w.factors.map((f) => [f.k, recentFor(title, f, obs).slice(-last)])); const out = Object.fromEntries(w.factors.map((f) => [f.k, levelOf(title, f, games[f.k])])); const go = w.together; if (!go) return out;
+  // How far each count lies from an average team, in steps of how far teams usually lie apart, and how much of that is luck.
+  const seen = w.factors.map((f) => { const n = f.type === 'share' ? out[f.k].n / SCATTER : out[f.k].n; const apart = Math.sqrt((middle(f) * (1 - middle(f))) / f.trust); return { f, n, apart, z: n ? (out[f.k].raw - middle(f)) / apart : 0, luck: n ? f.trust / n : 0 }; });
+  for (const { f, apart } of seen) {
+    let top = 0; let sum = 1; for (const o of seen) if (o.f !== f && o.n) { const v = 1 - go + o.luck; top += (Math.sqrt(go) * o.z) / v; sum += go / v; }
+    out[f.k] = levelOf(title, f, games[f.k], { mean: Math.min(0.95, Math.max(0.05, middle(f) + apart * Math.sqrt(go) * (top / sum))), trust: f.trust / (go / sum + 1 - go) });
+  }
+  return out;
 }
 // Before and after a drill: the games of the 60 days before the first one against all games since. "Early" until both
 // sides have five measured games; "better" or "worse" from nine chances in ten.
@@ -178,37 +199,33 @@ const winsFor = (a) => 100 * a;   // wins in 100 games
 export function gameModel(title, data, { asOf = localDay(), obs = null } = {}) {
   const w = WORLD[title]; if (!w) return null;
   const all = (obs || observations(title, data)).filter((o) => o.date <= asOf); const ours = own(all); const noted = ours.filter((o) => hasMoments(o.m));
-  const defs = momentsOf(title); const factors = [];
-  const shares = Object.fromEntries(w.factors.filter((f) => f.type === 'share').map((f) => [f.k, shareOf(f, ours.slice(-RECENT))]));
-  const avgs = {}; for (const f of w.factors.filter((x) => x.type === 'avg')) {
-    const xs = ours.filter((o) => !o.bare).map((o) => valueOf(f, o)).filter((v) => v != null).slice(-RECENT); avgs[f.k] = average(xs, { mean: f.avg, sd: f.spread, strength: 4 });
-  }
+  const defs = momentsOf(title); const factors = []; const last = recentOf(title); const up = (f) => (f.type === 'avg' && f.better === 'down' ? -1 : 1);
+  const levels = levelsOf(title, ours);
+  // What is already counted at a champion's level is not what to practise next, however careful the model reads it.
+  const held = (f) => levels[f.k].raw != null && up(f) * (levels[f.k].raw - f.champ.v) >= 0;
   for (const f of w.factors) {
     const x = { ...f, note: f.champ.note || null };
     if (f.type === 'share') {
-      const r = shares[f.k]; x.us = { v: r.p, lo: r.lo, hi: r.hi, raw: r.raw, k: r.k, n: r.n, games: r.games, m: r.m, s: r.s }; x.sure = 1 - above(r, f.champ.v); x.measured = r.games >= 3;
-      const c = shares.conv?.p ?? 0.75; const s = shares.sal?.p ?? 0.25; const fk = shares.fk?.p ?? 0.5;
+      const r = levels[f.k]; x.us = r; x.sure = 1 - above(r, f.champ.v); x.measured = r.games >= 3; const [c, s, fk] = ['conv', 'sal', 'fk'].map((k) => levels[k].v);
       const per = { fk: c - s, conv: fk, sal: 1 - fk, ct: 0.5, t: 0.5 }[f.k];
-      const worth = (d) => winsFor(mapChance(Math.min(0.95, 0.5 + per * d)) - 0.5); x.per = per; x.worth10 = worth(0.1); x.gain = x.measured ? worth(Math.max(0, f.champ.v - r.p)) : null; x.top = worth(f.champ.v - f.avg);
+      const worth = (d) => winsFor(mapChance(Math.min(0.95, 0.5 + per * d)) - 0.5); x.per = per; x.worth10 = worth(0.1); x.gain = x.measured ? worth(held(f) ? 0 : Math.max(0, f.champ.v - r.v)) : null; x.top = worth(f.champ.v - f.avg);
     } else if (f.type === 'avg') {
-      const a = avgs[f.k]; const up = f.better === 'up' ? 1 : -1; x.us = { v: a.v, lo: a.lo, hi: a.hi, raw: a.raw, n: a.n, games: a.n, m: a.v, s: a.s }; x.measured = a.n >= MIN_OWN; x.sure = a.n ? phi(up * (f.champ.v - a.v) / a.s) : 0.5;
-      const d = Math.max(0, up * (f.champ.v - a.v));
+      const a = levels[f.k]; x.us = a; x.measured = a.n >= MIN_OWN; x.sure = a.n ? phi((up(f) * (f.champ.v - a.v)) / a.s) : 0.5;
+      const d = held(f) ? 0 : Math.max(0, up(f) * (f.champ.v - a.v));
       if (f.late) { x.gain = null; x.top = 0; } else if (w.engine === 'points') { x.gain = x.measured ? d * f.worth : null; x.top = Math.abs(f.champ.v - f.avg) * f.worth; }
       else if (w.engine === 'goals') {
-        const now = [avgs.gf.v, avgs.ga.v]; const half = (g, c) => { const o = goalOdds(Math.max(0.05, g), Math.max(0.05, c)); return o.win + o.draw / 2; };
+        const now = [levels.gf.v, levels.ga.v]; const half = (g, c) => { const o = goalOdds(Math.max(0.05, g), Math.max(0.05, c)); return o.win + o.draw / 2; };
         const better = f.k === 'gf' ? [Math.max(now[0], f.champ.v), now[1]] : [now[0], Math.min(now[1], f.champ.v)];
-        x.gain = x.measured ? winsFor(half(...better) - half(...now)) : null; x.top = winsFor(half(f.k === 'gf' ? f.champ.v : 1.4, f.k === 'ga' ? f.champ.v : 1.4) - 0.5);
+        x.gain = x.measured ? (held(f) ? 0 : winsFor(half(...better) - half(...now))) : null; x.top = winsFor(half(f.k === 'gf' ? f.champ.v : 1.4, f.k === 'ga' ? f.champ.v : 1.4) - 0.5);
       }
     } else {
-      const def = defs.find((d) => d.k === f.k); const seen = ours.filter((o) => momentValue(def, o.m[f.k]) != null).slice(-RECENT);
-      const r = levelOf(title, f, seen); x.learned = learnMoment(title, f, all); x.counts = counts(title, f, ours); x.others = counts(title, f, all.filter((o) => o.who !== 'us'));
+      const r = levels[f.k]; x.learned = learnMoment(title, f, all); x.counts = counts(title, f, ours); x.others = counts(title, f, all.filter((o) => o.who !== 'us'));
       x.us = r; x.measured = r.n >= MIN_OWN; x.sure = 1 - above(r, f.champ.v);
       const swing = w.engine === 'points' ? x.learned.b : winsFor(2 * x.learned.p - 1); x.swing = swing;
-      x.gain = x.measured ? Math.max(0, (f.champ.v - r.v) * swing) : null; x.top = Math.max(0, (f.champ.v - 0.5) * swing);
+      x.gain = x.measured ? (held(f) ? 0 : Math.max(0, (f.champ.v - r.v) * swing)) : null; x.top = Math.max(0, (f.champ.v - 0.5) * swing);
     }
     // Where we stand: at the champion's level, close to it (the range reaches it), or below it.
-    const up = f.type === 'avg' && f.better === 'down' ? -1 : 1;
-    x.state = !x.measured ? 'unknown' : up * (x.us.v - f.champ.v) >= 0 ? 'champion' : (up > 0 ? x.us.hi >= f.champ.v : x.us.lo <= f.champ.v) ? 'close' : 'below';
+    x.held = held(f); x.state = !x.measured ? 'unknown' : up(f) * (x.us.v - f.champ.v) >= 0 ? 'champion' : x.held || (up(f) > 0 ? x.us.hi >= f.champ.v : x.us.lo <= f.champ.v) ? 'close' : 'below';
     factors.push(x);
   }
   const measured = factors.filter((f) => f.measured); const order = [...factors].filter((f) => !f.late).sort((a, b) => (b.gain ?? -1) - (a.gain ?? -1) || b.top - a.top);
@@ -216,12 +233,17 @@ export function gameModel(title, data, { asOf = localDay(), obs = null } = {}) {
   const [some, plenty] = w.engine === 'points' ? [0.15, 0.3] : [0.5, 2]; const first = order.filter((f) => f.gain != null && f.gain > some);
   if (!(first[0]?.gain >= plenty)) first.unshift(...factors.filter((f) => f.late && f.state === 'below'));
   return {
-    title, asOf, engine: w.engine, name: w.name, how: w.how, unit: w.unit, world: w, factors, order, obs: all, ours,
+    title, asOf, recent: last, engine: w.engine, name: w.name, how: w.how, unit: w.unit, world: w, factors, order, obs: all, ours,
     first, unknown: order.filter((f) => !f.measured),
     at: { champion: measured.filter((f) => f.state === 'champion').length, close: measured.filter((f) => f.state === 'close').length, of: factors.length, measured: measured.length },
     own: { games: ours.length, noted: noted.length, need: w.need, ready: Math.min(1, noted.length / w.need), won: ours.reduce((a, o) => a + (o.y ?? 0), 0), pts: ours.length && w.engine === 'points' ? ours.reduce((a, o) => a + (o.pts || 0), 0) / ours.length : null, last: ours.at(-1)?.date || null },
     rivals: all.filter((o) => o.who !== 'us' && o.who !== 'other').length, others: all.filter((o) => o.who === 'other').length,
   };
+}
+// The games that say something about one factor, oldest first.
+export function recentFor(title, f, obs) {
+  if (f.type === 'moment') { const def = momentsOf(title).find((d) => d.k === f.k); return obs.filter((o) => momentValue(def, o.m[f.k]) != null); }
+  if (f.type === 'avg') return obs.filter((o) => !o.bare && valueOf(f, o) != null); return obs;
 }
 export function valueOf(f, o) {
   if (f.k === 'deaths') return o.deaths ?? null; if (f.k === 'kills') return o.kills ?? null; if (f.k === 'place') return o.place ? placementPoints(o.place) : null;
@@ -280,11 +302,10 @@ export function outlook(model, set = {}, r = readerOf(model)) {
   // One game: every mix of moments we get and moments they get, each as likely as the levels say.
   let sum = 0; for (let mix = 0; mix < 2 ** moments.length; mix++) { let q = 1; let z = own0; moments.forEach((f, i) => { const got = (mix >> i) & 1; q *= got ? to(f) : 1 - to(f); z += weight(f.k) * (got ? 1 : -1); }); sum += q * sigmoid(z); } return winsFor(sum);
 }
-// The same level looked at on earlier days, always on the last RECENT games before that day: are we getting closer?
+// The counted level on earlier days, always over the last games before that day: are we getting closer?
 export function levelOverTime(model, k, { weeks = 10, step = 7 } = {}) {
-  const f = model.factors.find((x) => x.k === k); if (!f) return []; const def = f.type === 'moment' ? momentsOf(model.title).find((d) => d.k === k) : null; const min = f.type === 'share' ? 3 : MIN_OWN;
-  const seen = model.ours.filter((o) => (def ? momentValue(def, o.m[k]) != null : f.type === 'avg' ? !o.bare && valueOf(f, o) != null : true)); const out = []; let last = -1;
-  for (let i = weeks; i >= 0; i--) { const date = shiftDay(model.asOf, -i * step); const upTo = seen.filter((o) => o.date <= date); if (upTo.length === last && i) continue; const lv = levelOf(model.title, f, upTo.slice(-RECENT)); if (lv.games < min) continue; last = upTo.length; out.push({ date, v: lv.v, lo: lv.lo, hi: lv.hi, games: lv.games }); }
+  const f = model.factors.find((x) => x.k === k); if (!f) return []; const min = f.type === 'share' ? 3 : MIN_OWN; const known = recentFor(model.title, f, model.ours); const out = []; let last = -1;
+  for (let i = weeks; i >= 0; i--) { const date = shiftDay(model.asOf, -i * step); const upTo = known.filter((o) => o.date <= date); if (upTo.length === last && i) continue; const lv = levelOf(model.title, f, upTo.slice(-recentOf(model.title))); if (lv.games < min) continue; last = upTo.length; out.push({ date, ...lv.seen, games: lv.games }); }
   return out;
 }
 
@@ -364,10 +385,11 @@ export function sinceLast(title, data, { asOf = localDay(), days = 7, model = nu
   const fresh = now.ours.filter((o) => o.date > then.asOf); const moved = [];
   for (const f of now.factors) {
     const g = then.factors.find((x) => x.k === f.k); if (!g.measured || !f.measured) continue;
-    const up = f.type === 'avg' && f.better === 'down' ? -1 : 1; const d = up * (f.us.v - g.us.v); const size = f.type === 'avg' ? Math.abs(d) / f.spread : Math.abs(d);
-    if (size >= (f.type === 'avg' ? 0.12 : 0.04)) moved.push({ k: f.k, f, from: g.us, to: f.us, better: d > 0, state: [g.state, f.state] });
+    // Worth a line when the count moved more than luck usually moves it, and the careful reading went the same way.
+    const up = f.type === 'avg' && f.better === 'down' ? -1 : 1; const d = up * (f.us.v - g.us.v); const c = up * (f.us.raw - g.us.raw); const [a, b] = { avg: [f.spread * 0.2, f.spread * 0.05], share: [0.03, 0.005], moment: [0.08, 0.02] }[f.type];
+    if (Math.abs(c) >= a && Math.abs(d) >= b && c > 0 === d > 0) moved.push({ k: f.k, f, from: g.us, to: f.us, better: c > 0, size: Math.abs(c) / a, state: [g.state, f.state] });
   }
-  return { days, games: fresh.length, noted: fresh.filter((o) => hasMoments(o.m)).length, moved: moved.sort((a, b) => Math.abs(b.to.v - b.from.v) - Math.abs(a.to.v - a.from.v)), first: [then.first[0]?.k || null, now.first[0]?.k || null] };
+  return { days, games: fresh.length, noted: fresh.filter((o) => hasMoments(o.m)).length, moved: moved.sort((a, b) => b.size - a.size), first: [then.first[0]?.k || null, now.first[0]?.k || null] };
 }
 // Games that could still teach the model: saved, but without key moments.
 export const withoutMoments = (model, n = 12) => model.ours.filter((o) => !o.bare && !o.public && !o.official && !String(o.id).startsWith('log-') && !hasMoments(o.m)).slice(-n).reverse();

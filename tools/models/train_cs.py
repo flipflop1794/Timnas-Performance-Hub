@@ -98,6 +98,23 @@ def fit(X, y):
     return b, se
 
 
+def apart(sides, least=12):
+    """How far teams really lie from each other on each point, once the luck of the draw is taken out, and how closely the
+    points go together. It tells the hub how much a handful of games may move its opinion of a team (`trust`)."""
+    T = collections.defaultdict(collections.Counter)
+    for _, name, s, w in sides:
+        T[name].update(s); T[name]['maps'] += 1; T[name]['won'] += w
+    big = [t for t in T.values() if t['maps'] >= least]; mean = lambda xs: sum(xs) / len(xs)
+    parts = {'fk': lambda t: (t['fk'], t['fk'] + t['fd']), 'conv': lambda t: (t['fkw'], t['fk']), 'sal': lambda t: (t['fdw'], t['fd']), 'ct': lambda t: (t['ctw'], t['ctr']), 't': lambda t: (t['tw'], t['tr']), 'pistol': lambda t: (t['p1'] + t['p2'], 2 * t['maps'])}
+    level = {k: [a / b for a, b in map(f, big)] for k, f in parts.items()}
+    # Rounds of one map are not independent: they scatter 1.5 times as much as separate coin throws. The two pistols do not.
+    luck = {k: mean([(a / b) * (1 - a / b) / b * (1 if k == 'pistol' else 1.5) for a, b in map(f, big)]) for k, f in parts.items()}
+    sd = lambda xs: math.sqrt(mean([(x - mean(xs)) ** 2 for x in xs]))
+    cor = lambda x, y: mean([(a - mean(x)) * (b - mean(y)) for a, b in zip(x, y)]) / (sd(x) * sd(y))
+    return {'teams': len(big), 'maps_at_least': least, 'sd': {k: round(math.sqrt(max(0, sd(v) ** 2 - luck[k])), 4) for k, v in level.items()},
+            'go_together': {f'{a}~{b}': round(cor(level[a], level[b]), 2) for a, b in (('fk', 'conv'), ('fk', 'sal'), ('conv', 'sal'), ('ct', 't'))}}
+
+
 def main(folder, out):
     files = [os.path.join(folder, f) for f in sorted(os.listdir(folder)) if f.endswith('.xz')]
     with Pool() as pool:
@@ -142,6 +159,7 @@ def main(folder, out):
         'exam_on_events_left_out': {'maps': n, 'right': round(right, 3), 'first_pistol_alone': round(pistol, 3), 'log_loss': round(-sum(math.log(p if y else 1 - p) for p, y, _ in calls) / n, 4),
                                     'calibration': [[round(q[1] / q[0], 2), round(q[2] / q[0], 2), q[0]] for q in bins if q[0]]},
         'everybody': level(sides), 'champions': level([s for s in sides if (s[0], s[1]) in CHAMPIONS]), 'champion_events': len(CHAMPIONS),
+        'teams_apart': apart(sides),
         'counts': {'more_first_kills_won': [sum(more), len(more)], 'first_pistol_won': [sum((r['p1'] > 0) == (r['y'] == 1) for r in row), len(row)], 'second_pistol_won': [sum((r['p2'] > 0) == (r['y'] == 1) for r in row), len(row)], 'both_pistols_won': [sum(both), len(both)],
                    'round_won_after_losing_first_player_traded': [S['tradedw'], S['traded']], 'round_won_after_losing_first_player_not_traded': [S['fdw'] - S['tradedw'], S['fd'] - S['traded']],
                    'map_won_by_half_time_lead': {str(k): [v[1], v[0]] for k, v in sorted(halves.items()) if k}},

@@ -5,7 +5,7 @@
 import { localDay } from './dates.js';
 import { momentsOf, momentValue, cleanMoments, hasMoments } from './moments.js';
 import { cleanRows, rowKind, placementPoints } from './comp_rows.js';
-import { observations, levelOf, flip, isUs, RECENT } from './game_model.js';
+import { observations, levelOf, levelsOf, flip, isUs, recentOf } from './game_model.js';
 import { WORLD } from './model_world.js';
 import { sigmoid, logit, phi, goalOdds, mapChance, Z80 } from './learn.js';
 import { liveOf } from './scouting.js';
@@ -78,9 +78,9 @@ function against(f, r, def) { const mid = f.type === 'moment' ? (def.kind === 'f
 
 // What one opponent does: { games, record, factors: [{...factor, them, sure}], tells (clear habits, the surest first), picks, bans, maps, first }.
 export function habitsOf(title, opp) {
-  const w = WORLD[title]; const seen = opp.obs.slice(-RECENT); const defs = momentsOf(title); const played = seen.filter((o) => o.y != null);
+  const w = WORLD[title]; const seen = opp.obs.slice(-recentOf(title)); const defs = momentsOf(title); const played = seen.filter((o) => o.y != null); const levels = levelsOf(title, opp.obs);
   const factors = w.factors.filter((f) => !f.late).map((f) => {
-    const def = defs.find((d) => d.k === f.k); const them = levelOf(title, f, f.type === 'moment' ? seen.filter((o) => momentValue(def, o.m[f.k]) != null) : seen); const above = against(f, them, def);
+    const def = defs.find((d) => d.k === f.k); const them = levels[f.k]; const above = against(f, them, def);
     const up = f.type === 'avg' && f.better === 'down' ? 1 - above : above; return { ...f, them, sure: up, measured: them.n >= (f.type === 'share' ? 20 : MIN_SEEN), strong: up >= 0.9, weak: up <= 0.1 };
   });
   const heroes = rowKind(title) === 'moba'; const picks = heroes ? tally(seen, (o) => o.heroes) : { of: 0, list: [] }; const bans = heroes ? tally(seen, (o) => o.bansOurs) : { of: 0, list: [] }; const maps = heroes ? { of: 0, list: [] } : tally(seen, (o) => (o.map ? [o.map] : []));

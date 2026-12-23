@@ -16,6 +16,32 @@ The model was trained eleven times, each time without one event, and then called
 who won each pistol round and the share of first kills. It named the winner in 78% of 673 maps; the first pistol alone gets
 61%. When it said 92%, that side won 93% of the time; when it said 29%, 31%.
 
+## Is the advice right?
+For a real team nobody knows the right answer. So `tools/models/advice_check.mjs` makes up 2,000 teams per game for which it
+is known: how often they get each point, and what each point is really worth in their games, drawn as widely as the model
+itself is unsure. They play; the model sees only the games and says what to practise first; then the truth is opened. In how
+many of 100 was the first advice after 30 games one of the two best things to practise?
+
+| Game | The model | Widest gap by eye | Always the advice for an average team | Drawn at random |
+|---|---|---|---|---|
+| MLBB | 83 | 72 | 73 | 50 |
+| MLBB Women | 82 | 70 | 69 | 50 |
+| Dota 2 | 81 | 71 | 65 | 40 |
+| CS2 | 88 | 24 | 89 | 29 |
+| CS2 Women | 86 | 24 | 89 | 29 |
+| PUBG Mobile | 98 | 74 | 100 | 29 |
+| eFootball | 99 | 99 | 89 | 33 |
+
+What it taught us, and what was changed because of it:
+- **The first version chased luck.** After ten maps its first advice for CS2 was the best one for 47 of 100 teams, and
+  simply giving everybody the same advice did better (73). Teams differ far less than a handful of games suggests. Every
+  point now knows how many games an average team counts for (`trust` in `model_world.js`), taken from how far real teams lie
+  apart, and the same check gives 69.
+- **In CS and PUBG Mobile the general advice is hard to beat**: rounds on the T side, and placement. There the model is worth
+  its counting and its follow-up, not a surprising first advice.
+- **The widest gap by eye misleads most in CS2**, because pistol rounds are few and swing widely.
+- The check is as good as its made-up teams. It says nothing about whether the starting weights are right for our teams.
+
 ## What to keep in mind
 - **CS:GO is not CS2.** Halves had 15 rounds, now 12, and money works a little differently. One page about CS2 maps of 2026
   (esportsodds.gg/learn/cs2-pistol-rounds, not confirmed elsewhere) gives 59.5% for the first pistol (here 61.4%) and 68% for

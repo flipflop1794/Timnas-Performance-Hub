@@ -79,15 +79,17 @@ test('the meeting: strong against weak goes our way, and the costliest point com
 test('CS2 and eFootball meet side against side and goals against goals', () => {
   const cs = csSessions({ sessions: 14, conv: 0.62 }); const notes = Array.from({ length: 6 }, (_, i) => ({ ...rivalGame({ title: 'CS2', nation: 'Mongolia', vs: 'X', date: `2026-12-0${i + 1}`, by, row: { map: 'Nuke', us: 13, them: 8, ct: 8 }, moments: { start: 'CT', fk: 10, fkl: 2 } }, now), id: `c${i}` }));
   const m = gameModel('CS2', { ...cs, notes }, { asOf: '2026-12-20' }); const h = habitsOf('CS2', opponents('CS2', { ...cs, notes }).find((t) => t.name === 'Mongolia')); const x = meeting(m, h); assert.deepEqual(x.rows.map((r) => `${r.f.k}/${r.g.k}`).sort(), ['conv/sal', 'ct/t', 'fk/fk', 'sal/conv', 't/ct']); assert.ok(x.rows.every((r) => Number.isFinite(r.p) && Number.isFinite(r.edge)));
-  const conv = x.rows.find((r) => r.k === 'conv'); assert.ok(conv.p < 0.62, 'a team that saves rounds makes our weak conversion worse'); assert.equal(h.maps.list[0].name, 'Nuke');
+  const conv = x.rows.find((r) => r.k === 'conv'); assert.ok(conv.p < conv.f.us.v - 0.03 && conv.f.us.v < 0.74, `a team that saves rounds makes our weak conversion worse: ${conv.p} after ${conv.f.us.v}`); assert.equal(h.maps.list[0].name, 'Nuke');
   const fb = footSessions({ sessions: 14, gf: 1.6, ga: 1.2 }); const fn = Array.from({ length: 6 }, (_, i) => ({ ...rivalGame({ title: 'eFootball', nation: 'Thailand', vs: 'Y', date: `2026-12-0${i + 1}`, by, row: { us: 3, them: 0 }, moments: { g1: 'us' } }, now), id: `f${i}` }));
   const g = meeting(gameModel('eFootball', { ...fb, notes: fn }, { asOf: '2026-12-20' }), habitsOf('eFootball', opponents('eFootball', { ...fb, notes: fn }).find((t) => t.name === 'Thailand'))).goals; assert.ok(g.them > g.us, `${g.us} : ${g.them}`); assert.ok(Math.abs(g.win + g.draw + g.loss - 1) < 0.01);
 });
 
 test('PUBG Mobile: every team of the logged lobbies has its habits', () => {
-  const rows = []; for (let i = 0; i < 6; i++) for (const [team, placement, elims, hot] of [['INA', 5, 4, 0], ['MGL', 1 + (i % 3), 9, 1], ['THA', 12, 2, 0]]) rows.push({ match_id: `m${i}`, date: `2026-12-0${i + 1}`, team, placement, elims, drop_contested: hot, vehicle_by_3min: 1, zone_entry: hot ? 'late' : 'early', map: 'Erangel' });
-  const list = opponents('PUBG Mobile', { pubgm: { rows, team: 'INA', points: (r) => r.elims + (r.placement === 1 ? 10 : 1) } }); assert.deepEqual(list.map((t) => t.name).sort(), ['MGL', 'THA']); const h = habitsOf('PUBG Mobile', list.find((t) => t.name === 'MGL'));
-  const f = Object.fromEntries(h.factors.map((x) => [x.k, x])); assert.ok(f.kills.strong, `kills ${f.kills.them.v}`); assert.ok(f.drop.weak); assert.ok(h.pts > 9); assert.deepEqual(meeting(gameModel('PUBG Mobile', {}, { asOf: '2026-12-20' }), h).rows, []);
+  const log = (n) => { const rows = []; for (let i = 0; i < n; i++) for (const [team, placement, elims, hot] of [['INA', 5, 4, 0], ['MGL', 1 + (i % 3), 9, 1], ['THA', 12, 2, 0]]) rows.push({ match_id: `m${i}`, date: `2026-12-${String(i + 1).padStart(2, '0')}`, team, placement, elims, drop_contested: hot, vehicle_by_3min: 1, zone_entry: hot ? 'late' : 'early', map: 'Erangel' }); return opponents('PUBG Mobile', { pubgm: { rows, team: 'INA', points: (r) => r.elims + (r.placement === 1 ? 10 : 1) } }); };
+  const list = log(12); assert.deepEqual(list.map((t) => t.name).sort(), ['MGL', 'THA']); const read = (xs) => habitsOf('PUBG Mobile', xs.find((t) => t.name === 'MGL')); const h = read(list); const at = (x) => Object.fromEntries(x.factors.map((y) => [y.k, y]));
+  // One match of PUBG Mobile says little: nine eliminations a match are counted after six, and called a habit after twelve.
+  const early = at(read(log(6))).kills; assert.equal(early.them.seen.v, 9); assert.equal(early.strong, false); assert.ok(early.sure > 0.8);
+  const f = at(h); assert.ok(f.kills.strong, `kills ${f.kills.them.v}`); assert.ok(f.drop.weak); assert.ok(h.pts > 9); assert.deepEqual(meeting(gameModel('PUBG Mobile', {}, { asOf: '2026-12-20' }), h).rows, []);
 });
 
 test('drafts from the live log count as drafts, not as results', () => {

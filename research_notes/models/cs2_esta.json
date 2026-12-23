@@ -104,6 +104,24 @@
   "plant": 0.8178
  },
  "champion_events": 7,
+ "teams_apart": {
+  "teams": 32,
+  "maps_at_least": 12,
+  "sd": {
+   "fk": 0.0261,
+   "conv": 0.0216,
+   "sal": 0.0197,
+   "ct": 0.0468,
+   "t": 0.0413,
+   "pistol": 0.0547
+  },
+  "go_together": {
+   "fk~conv": 0.65,
+   "fk~sal": 0.79,
+   "conv~sal": 0.68,
+   "ct~t": 0.44
+  }
+ },
  "counts": {
   "more_first_kills_won": [
    488,

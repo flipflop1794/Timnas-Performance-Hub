@@ -7,6 +7,12 @@
 // Public facts about teams and games only: no player names, nothing about our own athletes.
 // effect: [weight, how unsure] on the log-odds scale (points per match for PUBG Mobile). alone: the plain count behind it.
 // champ: the level of a champion on that point. late: more a sign of being ahead than a reason to win.
+// trust: with how many games an average team stands against our own count, so a handful of games does not decide what is
+// practised. It follows from how little teams really differ: 0.28 on the log-odds scale for lords, turtles and turrets in
+// MPL ID Season 18; 2.6 points for first kills, 2.2 and 2.0 for the rounds after them and 5.5 for the pistols among 32 CS
+// teams (after taking out the luck of the draw); 0.7 points a match among the finalists of PMGC 2026. Our teams meet
+// partners of every level, so they may lie 1.6 to 2.4 times as far apart. Chosen with tools/models/advice_check.mjs.
+// mid: where an average team stands on a habit, when that is not half of the games (a guess, used only as a start).
 const L = (en, id) => ({ en, id });
 
 export const SOURCES = {
@@ -37,29 +43,29 @@ export const championRate = (q) => Math.round((CHAMPION_WINS * q + (1 - CHAMPION
 const HOW = L('A team that wins three games in four gets it this often.', 'Tim yang menang tiga dari empat game mendapatkannya sesering ini.');
 
 const CS2 = {
-  engine: 'rounds', name: L('Round engine', 'Mesin ronde'), unit: 'map', need: 20,
+  engine: 'rounds', name: L('Round engine', 'Mesin ronde'), unit: 'map', need: 25, together: 0.5,
   how: L('It plays a map round by round: who gets the first kill, whether the man advantage is turned into a round, and what the pistols do to the rounds after them.', 'Model ini memainkan map ronde demi ronde: siapa yang mendapat kill pertama, apakah unggul satu pemain menjadi ronde, dan apa akibat pistol round untuk ronde berikutnya.'),
   games: 673, learned: L('18,046 rounds on 673 LAN maps', '18.046 ronde dari 673 map LAN'), src: ['esta'],
   exam: { right: 0.78, of: 673, simple: 0.614, simpleName: L('the first pistol alone', 'hanya melihat pistol round pertama'), calibration: [[0.08, 0.10, 182], [0.29, 0.31, 100], [0.50, 0.51, 109], [0.69, 0.66, 122], [0.92, 0.93, 160]] },
   factors: [
-    { k: 'fk', type: 'share', avg: 0.5, champ: { v: 0.546, kind: 'trained', src: ['esta'], of: 95 }, kind: 'trained', src: ['esta'], alone: { won: 488, of: 610 }, reader: [1.716, 0.14],
+    { k: 'fk', type: 'share', trust: 200, avg: 0.5, champ: { v: 0.546, kind: 'trained', src: ['esta'], of: 95 }, kind: 'trained', src: ['esta'], alone: { won: 488, of: 610 }, reader: [1.716, 0.14],
       name: L('First kill of the round', 'Kill pertama di ronde'), aloneText: L('The team with more first kills won 488 of 610 maps.', 'Tim dengan kill pertama lebih banyak menang 488 dari 610 map.'),
       why: L('The side that kills first wins three rounds in four.', 'Tim yang membunuh lebih dulu memenangkan tiga dari empat ronde.') },
-    { k: 'conv', type: 'share', avg: 0.75, champ: { v: 0.801, kind: 'trained', src: ['esta'], of: 95 }, kind: 'trained', src: ['esta'],
+    { k: 'conv', type: 'share', trust: 200, avg: 0.75, champ: { v: 0.801, kind: 'trained', src: ['esta'], of: 95 }, kind: 'trained', src: ['esta'],
       name: L('Rounds won with five against four', 'Ronde menang saat lima lawan empat'),
       why: L('An average team throws away one round in four after the first kill, a champion one in five.', 'Tim rata-rata membuang satu dari empat ronde setelah kill pertama, tim juara satu dari lima.') },
-    { k: 'sal', type: 'share', avg: 0.25, champ: { v: 0.312, kind: 'trained', src: ['esta'], of: 95 }, kind: 'trained', src: ['esta'],
+    { k: 'sal', type: 'share', trust: 250, avg: 0.25, champ: { v: 0.312, kind: 'trained', src: ['esta'], of: 95 }, kind: 'trained', src: ['esta'],
       name: L('Rounds saved with four against five', 'Ronde diselamatkan saat empat lawan lima'),
       why: L('Trading the first death within five seconds doubles the chance of the round: 38% instead of 19%.', 'Membalas kematian pertama dalam lima detik menggandakan peluang ronde itu: 38%, bukan 19%.') },
-    { k: 't', type: 'share', avg: 0.443, champ: { v: 0.541, kind: 'trained', src: ['esta'], of: 95 }, kind: 'trained', src: ['esta'],
+    { k: 't', type: 'share', trust: 130, avg: 0.443, champ: { v: 0.541, kind: 'trained', src: ['esta'], of: 95 }, kind: 'trained', src: ['esta'],
       name: L('Rounds won on the T side', 'Ronde menang di sisi T'),
       why: L('This is where champions differ most from the rest: 54% against 44%.', 'Di sinilah juara paling berbeda dari tim lain: 54% dibanding 44%.') },
-    { k: 'ct', type: 'share', avg: 0.557, champ: { v: 0.617, kind: 'trained', src: ['esta'], of: 95 }, kind: 'trained', src: ['esta'],
+    { k: 'ct', type: 'share', trust: 130, avg: 0.557, champ: { v: 0.617, kind: 'trained', src: ['esta'], of: 95 }, kind: 'trained', src: ['esta'],
       name: L('Rounds won on the CT side', 'Ronde menang di sisi CT'),
       why: L('The CT side wins 56% of rounds on average; champions win 62%.', 'Sisi CT rata-rata memenangkan 56% ronde; tim juara 62%.') },
-    { k: 'p1', type: 'moment', at: 1, champ: { v: 0.621, kind: 'trained', src: ['esta'], of: 95 }, effect: [0.463, 0.079], reader: [0.386, 0.102], kind: 'trained', src: ['esta'], alone: { won: 413, of: 673 },
+    { k: 'p1', type: 'moment', trust: 36, at: 1, champ: { v: 0.621, kind: 'trained', src: ['esta'], of: 95 }, effect: [0.463, 0.079], reader: [0.386, 0.102], kind: 'trained', src: ['esta'], alone: { won: 413, of: 673 },
       name: L('First pistol round', 'Pistol round pertama'), why: L('Its winner also takes the next round four times in five.', 'Pemenangnya juga mengambil ronde berikutnya empat dari lima kali.') },
-    { k: 'p2', type: 'moment', at: 13, champ: { v: 0.537, kind: 'trained', src: ['esta'], of: 95 }, effect: [0.273, 0.08], reader: [0.151, 0.102], kind: 'trained', src: ['esta'], alone: { won: 377, of: 673 },
+    { k: 'p2', type: 'moment', trust: 36, at: 13, champ: { v: 0.537, kind: 'trained', src: ['esta'], of: 95 }, effect: [0.273, 0.08], reader: [0.151, 0.102], kind: 'trained', src: ['esta'], alone: { won: 377, of: 673 },
       name: L('Second pistol round', 'Pistol round kedua'), why: L('It counts less than the first one, and both together win 68% of maps.', 'Pengaruhnya lebih kecil dari yang pertama; keduanya sekaligus memenangkan 68% map.') },
   ],
   lessons: [
@@ -74,15 +80,15 @@ const MLBB = {
   games: 215, learned: L('215 games of MPL ID Season 18', '215 game MPL ID Season 18'), src: ['mpl18', 'm7', 'mplDraft'], exam: null,
   side: { good: 'FP', effect: [0.29, 0.15], won: 107, of: 187, kind: 'published', src: ['m7', 'mplDraft'], name: L('Blue side (first pick)', 'Sisi biru (first pick)'), us: L('blue side', 'sisi biru'), them: L('red side', 'sisi merah') },
   factors: [
-    { k: 'lord1', type: 'moment', at: 9, champ: { v: 0.564, kind: 'trained', src: ['mpl18'], of: 173, note: L('The share of lords taken by the three best finishers of MPL ID Season 18; the two best teams of the regular season took 61%.', 'Porsi lord yang diambil tiga tim terbaik MPL ID Season 18; dua tim terbaik di fase reguler mengambil 61%.') }, effect: [0.9, 0.45], kind: 'assumption', src: [],
+    { k: 'lord1', type: 'moment', trust: 12, at: 9, champ: { v: 0.564, kind: 'trained', src: ['mpl18'], of: 173, note: L('The share of lords taken by the three best finishers of MPL ID Season 18; the two best teams of the regular season took 61%.', 'Porsi lord yang diambil tiga tim terbaik MPL ID Season 18; dua tim terbaik di fase reguler mengambil 61%.') }, effect: [0.9, 0.45], kind: 'assumption', src: [],
       name: L('First lord', 'Lord pertama'), why: L('Over a season, the share of lords goes with winning more closely than turtles or kills do.', 'Sepanjang satu musim, porsi lord lebih erat kaitannya dengan kemenangan daripada turtle atau kill.') },
-    { k: 'gold8', type: 'moment', at: 8, champ: { v: championRate(0.71), kind: 'derived', src: [], note: HOW }, effect: [0.9, 0.4], kind: 'assumption', src: [],
+    { k: 'gold8', type: 'moment', trust: 12, at: 8, champ: { v: championRate(0.71), kind: 'derived', src: [], note: HOW }, effect: [0.9, 0.4], kind: 'assumption', src: [],
       name: L('Gold lead at 8:00', 'Unggul gold di menit 8'), why: L('The lane phase ends here: a lead buys the first lord fight.', 'Fase lane berakhir di sini: keunggulan gold menentukan perebutan lord pertama.') },
-    { k: 'tower1', type: 'moment', at: 4, champ: { v: 0.565, kind: 'trained', src: ['mpl18'], of: 173, note: L('The share of turrets taken by the three best finishers of MPL ID Season 18.', 'Porsi turret yang diambil tiga tim terbaik MPL ID Season 18.') }, effect: [0.55, 0.4], kind: 'assumption', src: [],
+    { k: 'tower1', type: 'moment', trust: 12, at: 4, champ: { v: 0.565, kind: 'trained', src: ['mpl18'], of: 173, note: L('The share of turrets taken by the three best finishers of MPL ID Season 18.', 'Porsi turret yang diambil tiga tim terbaik MPL ID Season 18.') }, effect: [0.55, 0.4], kind: 'assumption', src: [],
       name: L('First turret', 'Turret pertama'), why: L('It opens the map for the jungler and the roamer.', 'Membuka map untuk jungler dan roamer.') },
-    { k: 'turtle1', type: 'moment', at: 2, champ: { v: 0.549, kind: 'trained', src: ['mpl18'], of: 173, note: L('The share of turtles taken by the three best finishers of MPL ID Season 18. The champion itself took only 45%.', 'Porsi turtle yang diambil tiga tim terbaik MPL ID Season 18. Juaranya sendiri hanya mengambil 45%.') }, effect: [0.35, 0.35], kind: 'assumption', src: [],
+    { k: 'turtle1', type: 'moment', trust: 12, at: 2, champ: { v: 0.549, kind: 'trained', src: ['mpl18'], of: 173, note: L('The share of turtles taken by the three best finishers of MPL ID Season 18. The champion itself took only 45%.', 'Porsi turtle yang diambil tiga tim terbaik MPL ID Season 18. Juaranya sendiri hanya mengambil 45%.') }, effect: [0.35, 0.35], kind: 'assumption', src: [],
       name: L('First turtle', 'Turtle pertama'), why: L('A help, not a must: the MPL ID champion took fewer turtles than its opponents.', 'Membantu, tapi tidak wajib: juara MPL ID mengambil turtle lebih sedikit dari lawan-lawannya.') },
-    { k: 'deaths', type: 'avg', better: 'down', avg: 11.3, spread: 4, champ: { v: 9.8, kind: 'trained', src: ['mpl18'], of: 173, note: L('The three best finishers of MPL ID Season 18; the three worst died 13.4 times a game.', 'Tiga tim terbaik MPL ID Season 18; tiga tim terbawah mati 13,4 kali per game.') }, late: true, kind: 'trained', src: ['mpl18'],
+    { k: 'deaths', type: 'avg', trust: 4, better: 'down', avg: 11.3, spread: 4, champ: { v: 9.8, kind: 'trained', src: ['mpl18'], of: 173, note: L('The three best finishers of MPL ID Season 18; the three worst died 13.4 times a game.', 'Tiga tim terbaik MPL ID Season 18; tiga tim terbawah mati 13,4 kali per game.') }, late: true, kind: 'trained', src: ['mpl18'],
       name: L('Our deaths per game', 'Kematian tim per game'), why: L('Kills alone say little; staying alive goes with winning.', 'Kill saja tidak banyak berarti; tidak mati sejalan dengan kemenangan.') },
   ],
   lessons: [
@@ -97,17 +103,17 @@ const DOTA = {
   games: 743, learned: L('The International 2026 and 743 public games of our players', 'The International 2026 dan 743 game publik pemain kita'), src: ['ti26', 'ti26n', 'opendota'], exam: null,
   side: { good: 'radiant', effect: [0.108, 0.15], won: 78, of: 148, kind: 'published', src: ['ti26n'], name: L('Radiant side', 'Sisi Radiant'), us: L('Radiant', 'Radiant'), them: L('Dire', 'Dire') },
   factors: [
-    { k: 'rosh1', type: 'moment', at: 23, champ: { v: championRate(0.781), kind: 'derived', src: ['ti26'], note: HOW }, effect: [0.85, 0.35], kind: 'published', src: ['ti26'], alone: { won: 82, of: 105 },
+    { k: 'rosh1', type: 'moment', trust: 12, at: 23, champ: { v: championRate(0.781), kind: 'derived', src: ['ti26'], note: HOW }, effect: [0.85, 0.35], kind: 'published', src: ['ti26'], alone: { won: 82, of: 105 },
       name: L('First Roshan', 'Roshan pertama'), why: L('At The International 2026 it went with winning more than any other single moment. Part of that is already being ahead.', 'Di The International 2026 kaitannya dengan kemenangan paling kuat dibanding momen lain. Sebagian karena tim itu memang sudah unggul.') },
-    { k: 'nw20', type: 'moment', at: 20, champ: { v: championRate(0.75), kind: 'derived', src: ['blunder'], note: HOW }, effect: [1.0, 0.4], kind: 'published', src: ['blunder'],
+    { k: 'nw20', type: 'moment', trust: 12, at: 20, champ: { v: championRate(0.75), kind: 'derived', src: ['blunder'], note: HOW }, effect: [1.0, 0.4], kind: 'published', src: ['blunder'],
       name: L('Gold lead at 20:00', 'Unggul gold di menit 20'), why: L('It decides who may fight for Tormentor and Roshan.', 'Menentukan siapa yang berani merebut Tormentor dan Roshan.') },
-    { k: 'lanes10', type: 'moment', at: 10, champ: { v: championRate(0.69), kind: 'derived', src: ['lund'], note: HOW }, effect: [0.8, 0.35], kind: 'published', src: ['lund'],
+    { k: 'lanes10', type: 'moment', trust: 12, at: 10, champ: { v: championRate(0.69), kind: 'derived', src: ['lund'], note: HOW }, effect: [0.8, 0.35], kind: 'published', src: ['lund'],
       name: L('Gold lead at 10:00', 'Unggul gold di menit 10'), why: L('The lanes give the first real lead of the game.', 'Lane memberi keunggulan nyata pertama di game.') },
-    { k: 'tower1', type: 'moment', at: 12, champ: { v: championRate(0.61), kind: 'derived', src: [], note: HOW }, effect: [0.45, 0.4], kind: 'assumption', src: [],
+    { k: 'tower1', type: 'moment', trust: 12, at: 12, champ: { v: championRate(0.61), kind: 'derived', src: [], note: HOW }, effect: [0.45, 0.4], kind: 'assumption', src: [],
       name: L('First tower', 'Tower pertama'), why: L('It frees a lane and gives the first choice of fight.', 'Membebaskan satu lane dan memberi pilihan fight pertama.') },
-    { k: 'torm1', type: 'moment', at: 21, champ: { v: championRate(0.63), kind: 'derived', src: ['ti26'], note: HOW }, effect: [0.35, 0.3], kind: 'published', src: ['ti26'], alone: { won: 63, of: 100 },
+    { k: 'torm1', type: 'moment', trust: 12, at: 21, champ: { v: championRate(0.63), kind: 'derived', src: ['ti26'], note: HOW }, effect: [0.35, 0.3], kind: 'published', src: ['ti26'], alone: { won: 63, of: 100 },
       name: L('First Tormentor', 'Tormentor pertama'), why: L('A shard for free, and proof that the team holds that half of the map.', 'Satu shard gratis, dan bukti tim menguasai separuh map itu.') },
-    { k: 'deaths', type: 'avg', better: 'down', avg: 5.3, spread: 2.2, per: 'player', champ: { v: 3.8, kind: 'trained', src: ['opendota'], of: 402, note: L('What our five players average in games they win; in games they lose it is 7.1.', 'Rata-rata lima pemain kita saat menang; saat kalah 7,1.') }, late: true, kind: 'trained', src: ['opendota'],
+    { k: 'deaths', type: 'avg', trust: 4, better: 'down', avg: 5.3, spread: 2.2, per: 'player', champ: { v: 3.8, kind: 'trained', src: ['opendota'], of: 402, note: L('What our five players average in games they win; in games they lose it is 7.1.', 'Rata-rata lima pemain kita saat menang; saat kalah 7,1.') }, late: true, kind: 'trained', src: ['opendota'],
       name: L('Deaths per player', 'Kematian per pemain'), why: L('With two deaths or fewer our players won 91% of their games, with nine or more 19%.', 'Dengan dua kematian atau kurang, pemain kita menang 91%; dengan sembilan atau lebih 19%.') },
   ],
   lessons: [
@@ -117,24 +123,24 @@ const DOTA = {
   ],
 };
 const PUBGM = {
-  engine: 'points', name: L('Points engine', 'Mesin poin'), unit: 'match', need: 30,
+  engine: 'points', name: L('Points engine', 'Mesin poin'), unit: 'match', need: 40, recent: 60,
   how: L('It takes the points of a match apart into placement and eliminations, and learns what each habit adds or costs per match.', 'Model ini memecah poin satu match menjadi placement dan eliminasi, lalu belajar berapa poin yang ditambah atau hilang dari tiap kebiasaan.'),
   games: 19, learned: L('the final table of PMGC 2026: 16 teams, 19 matches', 'klasemen akhir PMGC 2026: 16 tim, 19 match'), src: ['pmgc26'], exam: null,
   points: { champ: 9.05, avg: 6.1, noise: 6.3 },
   factors: [
-    { k: 'place', type: 'avg', better: 'up', worth: 1, avg: 2.0, spread: 3, champ: { v: 3.7, kind: 'published', src: ['pmgc26'], of: 19 }, kind: 'published', src: ['pmgc26'],
+    { k: 'place', type: 'avg', trust: 40, better: 'up', worth: 1, avg: 2.0, spread: 3, champ: { v: 3.7, kind: 'published', src: ['pmgc26'], of: 19 }, kind: 'published', src: ['pmgc26'],
       name: L('Placement points per match', 'Poin placement per match'), why: L('The champion took nearly twice the placement points of an average finalist.', 'Juara mengambil hampir dua kali poin placement finalis rata-rata.') },
-    { k: 'kills', type: 'avg', better: 'up', worth: 1, avg: 4.1, spread: 3.5, champ: { v: 5.4, kind: 'published', src: ['pmgc26'], of: 19 }, kind: 'published', src: ['pmgc26'],
+    { k: 'kills', type: 'avg', trust: 40, better: 'up', worth: 1, avg: 4.1, spread: 3.5, champ: { v: 5.4, kind: 'published', src: ['pmgc26'], of: 19 }, kind: 'published', src: ['pmgc26'],
       name: L('Eliminations per match', 'Eliminasi per match'), why: L('Every finalist can shoot: 5.4 for the champion, 4.1 on average.', 'Semua finalis bisa menembak: 5,4 untuk juara, 4,1 rata-rata.') },
-    { k: 'four', type: 'moment', at: 15, champ: { v: 0.65, kind: 'assumption', src: [] }, effect: [3, 1.8], kind: 'assumption', src: [],
+    { k: 'four', type: 'moment', trust: 8, mid: 0.6, at: 15, champ: { v: 0.65, kind: 'assumption', src: [] }, effect: [3, 1.8], kind: 'assumption', src: [],
       name: L('All four alive at zone 4', 'Berempat masih hidup di zona 4'), why: L('Four players hold ground and trade; two only hide.', 'Empat pemain bisa menahan posisi dan trade; dua pemain hanya bersembunyi.') },
-    { k: 'zone', type: 'moment', at: 10, champ: { v: 0.7, kind: 'assumption', src: [] }, effect: [1.5, 1.5], kind: 'assumption', src: [],
+    { k: 'zone', type: 'moment', trust: 8, mid: 0.6, at: 10, champ: { v: 0.7, kind: 'assumption', src: [] }, effect: [1.5, 1.5], kind: 'assumption', src: [],
       name: L('Early into the zone', 'Masuk zona lebih cepat'), why: L('Who comes late crosses open ground that others hold.', 'Yang terlambat harus melewati area terbuka yang sudah dijaga tim lain.') },
-    { k: 'drop', type: 'moment', at: 1, champ: { v: 0.8, kind: 'assumption', src: [] }, effect: [1.5, 1.5], kind: 'assumption', src: [],
+    { k: 'drop', type: 'moment', trust: 8, mid: 0.6, at: 1, champ: { v: 0.8, kind: 'assumption', src: [] }, effect: [1.5, 1.5], kind: 'assumption', src: [],
       name: L('A landing without a fight', 'Turun tanpa rebutan'), why: L('A contested landing can end the match in the first two minutes.', 'Drop yang diperebutkan bisa mengakhiri match di dua menit pertama.') },
-    { k: 'third', type: 'moment', at: 16, champ: { v: 0.7, kind: 'assumption', src: [] }, effect: [1.5, 1.5], kind: 'assumption', src: [],
+    { k: 'third', type: 'moment', trust: 8, mid: 0.6, at: 16, champ: { v: 0.7, kind: 'assumption', src: [] }, effect: [1.5, 1.5], kind: 'assumption', src: [],
       name: L('Not hit by a third team', 'Tidak diserang tim ketiga'), why: L('Long fights in the open call the next team.', 'Fight panjang di area terbuka mengundang tim berikutnya.') },
-    { k: 'car', type: 'moment', at: 3, champ: { v: 0.9, kind: 'assumption', src: [] }, effect: [0.8, 1.2], kind: 'assumption', src: [],
+    { k: 'car', type: 'moment', trust: 8, mid: 0.6, at: 3, champ: { v: 0.9, kind: 'assumption', src: [] }, effect: [0.8, 1.2], kind: 'assumption', src: [],
       name: L('Vehicle by 3:00', 'Kendaraan sebelum 3:00'), why: L('Without one, the first rotation depends on luck.', 'Tanpa kendaraan, rotasi pertama bergantung pada keberuntungan.') },
   ],
   lessons: [
@@ -148,17 +154,17 @@ const FOOT = {
   how: L('It turns goals scored and conceded into the chance to win, and learns what the first goal, half-time and the last fifteen minutes are worth.', 'Model ini mengubah gol masuk dan kemasukan menjadi peluang menang, dan belajar berapa nilai gol pertama, turun minum, dan lima belas menit terakhir.'),
   games: 0, learned: L('football statistics, borrowed: no public eFootball match data exists', 'statistik sepak bola, dipinjam: belum ada data pertandingan eFootball yang publik'), src: ['cies', 'sky26'], exam: null,
   factors: [
-    { k: 'ga', type: 'avg', better: 'down', avg: 1.4, spread: 1.2, champ: { v: 0.7, kind: 'derived', src: [], note: L('Scoring 2.4 and conceding 0.7 a match wins three matches in four.', 'Mencetak 2,4 dan kemasukan 0,7 gol per match memenangkan tiga dari empat match.') }, kind: 'derived', src: [],
+    { k: 'ga', type: 'avg', trust: 10, better: 'down', avg: 1.4, spread: 1.2, champ: { v: 0.7, kind: 'derived', src: [], note: L('Scoring 2.4 and conceding 0.7 a match wins three matches in four.', 'Mencetak 2,4 dan kemasukan 0,7 gol per match memenangkan tiga dari empat match.') }, kind: 'derived', src: [],
       name: L('Goals conceded per match', 'Kemasukan gol per match'), why: L('A goal not conceded turns a loss into a draw or a draw into a win, as surely as a goal scored.', 'Satu gol yang dicegah mengubah kalah menjadi seri atau seri menjadi menang, sama pastinya dengan satu gol yang dicetak.') },
-    { k: 'gf', type: 'avg', better: 'up', avg: 1.4, spread: 1.3, champ: { v: 2.4, kind: 'derived', src: [], note: L('Scoring 2.4 and conceding 0.7 a match wins three matches in four.', 'Mencetak 2,4 dan kemasukan 0,7 gol per match memenangkan tiga dari empat match.') }, kind: 'derived', src: [],
+    { k: 'gf', type: 'avg', trust: 10, better: 'up', avg: 1.4, spread: 1.3, champ: { v: 2.4, kind: 'derived', src: [], note: L('Scoring 2.4 and conceding 0.7 a match wins three matches in four.', 'Mencetak 2,4 dan kemasukan 0,7 gol per match memenangkan tiga dari empat match.') }, kind: 'derived', src: [],
       name: L('Goals scored per match', 'Gol dicetak per match'), why: L('Chances from the same two or three patterns, practised until they are automatic.', 'Peluang dari dua atau tiga pola yang sama, dilatih sampai otomatis.') },
-    { k: 'g1', type: 'moment', at: 1, champ: { v: championRate(0.7), kind: 'derived', src: ['cies'], note: HOW }, effect: [0.85, 0.3], kind: 'published', src: ['cies'],
+    { k: 'g1', type: 'moment', trust: 16, at: 1, champ: { v: championRate(0.7), kind: 'derived', src: ['cies'], note: HOW }, effect: [0.85, 0.3], kind: 'published', src: ['cies'],
       name: L('First goal', 'Gol pertama'), why: L('In real football the side that scores first wins almost seven matches in ten.', 'Di sepak bola nyata, tim yang mencetak gol pertama menang hampir tujuh dari sepuluh pertandingan.') },
-    { k: 'ht', type: 'moment', at: 45, champ: { v: championRate(0.75), kind: 'derived', src: [], note: HOW }, effect: [0.8, 0.45], kind: 'assumption', src: [],
+    { k: 'ht', type: 'moment', trust: 16, at: 45, champ: { v: championRate(0.75), kind: 'derived', src: [], note: HOW }, effect: [0.8, 0.45], kind: 'assumption', src: [],
       name: L('Ahead at half-time', 'Unggul saat turun minum'), why: L('It forces the opponent to open up in the second half.', 'Memaksa lawan membuka permainan di babak kedua.') },
-    { k: 'late', type: 'moment', at: 75, champ: { v: championRate(0.7), kind: 'derived', src: [], note: HOW }, effect: [0.9, 0.5], kind: 'assumption', src: [],
+    { k: 'late', type: 'moment', trust: 16, at: 75, champ: { v: championRate(0.7), kind: 'derived', src: [], note: HOW }, effect: [0.9, 0.5], kind: 'assumption', src: [],
       name: L('The last fifteen minutes', 'Lima belas menit terakhir'), why: L('Stamina is low, and one switch-off decides the tie.', 'Stamina menurun, dan satu kelengahan menentukan hasil.') },
-    { k: 'set', type: 'moment', at: 90, champ: { v: championRate(0.62), kind: 'derived', src: [], note: HOW }, effect: [0.5, 0.4], kind: 'assumption', src: ['sky26'],
+    { k: 'set', type: 'moment', trust: 16, at: 90, champ: { v: championRate(0.62), kind: 'derived', src: [], note: HOW }, effect: [0.5, 0.4], kind: 'assumption', src: ['sky26'],
       name: L('Set pieces', 'Bola mati'), why: L('One goal in four at the World Cup 2026 came from a set piece.', 'Satu dari empat gol di Piala Dunia 2026 datang dari bola mati.') },
   ],
   lessons: [
@@ -168,7 +174,11 @@ const FOOT = {
   ],
 };
 // The women's teams start from the men's numbers of the same game and trust them less, so their own games take over sooner.
-const borrow = (w, of) => ({ ...w, borrowed: of, need: Math.round(w.need * 0.8), factors: w.factors.map((f) => ({ ...f, ...(f.effect ? { effect: [f.effect[0] * 0.9, f.effect[1] * 1.4] } : {}) })) });
+const borrow = (w, of) => ({ ...w, borrowed: of, need: Math.round(w.need * 0.8), factors: w.factors.map((f) => ({ ...f, trust: Math.round(f.trust * 0.75), ...(f.effect ? { effect: [f.effect[0] * 0.9, f.effect[1] * 1.4] } : {}) })) });
+// Is the first advice right? tools/models/advice_check.mjs made up 2,000 teams per game whose real weakness is known. In how
+// many of 100 was the first advice after 30 games one of the two best, against drawing a point at random and against
+// taking the widest gap by eye.
+export const ADVICE = { teams: 2000, games: 30, by: { 'Dota 2': [81, 40, 71], MLBB: [83, 50, 72], 'MLBB Women': [82, 50, 70], 'PUBG Mobile': [98, 29, 74], eFootball: [99, 33, 99], CS2: [88, 29, 24], 'CS2 Women': [86, 29, 24] } };
 export const WORLD = { CS2, 'CS2 Women': borrow(CS2, 'CS2'), MLBB, 'MLBB Women': borrow(MLBB, 'MLBB'), 'Dota 2': DOTA, 'PUBG Mobile': PUBGM, eFootball: FOOT };
 export const MODEL_TITLES = ['Dota 2', 'MLBB', 'MLBB Women', 'PUBG Mobile', 'eFootball', 'CS2', 'CS2 Women'];
 export const hasModel = (title) => !!WORLD[title];
