@@ -5,6 +5,7 @@
 
 import { niceDates } from '../core/dates.js';
 import { NATIONS_ID } from '../core/nations.js';
+import { EVERY_TITLE } from '../core/titles.js';
 import { MESSAGES, messageRules } from './i18n_messages.js';
 import { PAGES, pageRules } from './i18n_pages.js';
 
@@ -253,7 +254,6 @@ const EXACT = {
   'Per game (optional): side and result': 'Per game (opsional): side dan hasil', 'Rounds won': 'Ronde menang', 'Rounds lost': 'Ronde kalah', 'CT rounds won (optional)': 'Ronde CT menang (opsional)',
   'Map (optional)': 'Map (opsional)', Placement: 'Peringkat', Eliminations: 'Eliminasi', 'Goals for': 'Gol dicetak', 'Goals against': 'Gol kemasukan', 'Extra time / penalties': 'Perpanjangan waktu / penalti',
   'Extra time': 'Perpanjangan waktu', 'Penalties scored': 'Penalti masuk', 'Penalties conceded': 'Penalti kebobolan', Win: 'Menang', Loss: 'Kalah',
-  'WEC scoring: 10-6-5-4-3-2-1-1 for places 1 to 8, then 0; +1 per elimination.': 'Poin WEC: 10-6-5-4-3-2-1-1 untuk peringkat 1 sampai 8, lalu 0; +1 per eliminasi.',
   'Played on competitive settings (Authentic, Superstar, 10 min, injuries off, extra time and penalties on, 5 subs in 3 windows)?': 'Dimainkan dengan setelan kompetitif (Authentic, Superstar, 10 menit, cedera mati, perpanjangan waktu dan penalti aktif, 5 pergantian dalam 3 kesempatan)?',
   'Played in tournament draft (Draft Pick)?': 'Dimainkan dengan draft turnamen (Draft Pick)?', 'Played in tournament draft (Captains Mode)?': 'Dimainkan dengan draft turnamen (Captains Mode)?',
   'Played on competitive settings.': 'Dimainkan dengan setelan kompetitif.', 'Not played on competitive settings.': 'Tidak dimainkan dengan setelan kompetitif.',
@@ -712,7 +712,7 @@ const RULES = [
   [/^Wellbeing records are limited to the readiness owner \(Coach Donny\) and admins until the Head Coach decides who else may see them\.$/, 'Data wellbeing hanya untuk penanggung jawab kesiapan (Coach Donny) dan admin, sampai Head Coach memutuskan siapa lagi yang boleh melihat.'],
   [/^Draft kept on this device(?: \(last typed (\d\d:\d\d)\))?\.$/, (m, a) => `Draf tersimpan di perangkat ini${a ? ` (terakhir diketik ${a})` : ''}.`],
   [/^Planned today: (.+)$/, 'Rencana hari ini: $1'],
-  [/^Report saved \((.+) vs (.+)\)\. Next partner\? The setup is kept\.$/, (m, a, b) => `Laporan tersimpan (${a.replace(/ pts in (\d+) match(es)?/, ' poin dalam $1 pertandingan')} vs ${b}). Lawan berikutnya? Pengaturan tetap disimpan.`],
+  [/^Report saved \((.+) vs (.+)\)\. Next partner\? The setup is kept\.$/, (m, a, b) => `Laporan tersimpan (${tr(a) ?? a} vs ${b}). Lawan berikutnya? Pengaturan tetap disimpan.`],
   [/^(games|matches|maps|Games|Matches|Maps) (won|lost)$/, (m, u, k) => `${{ games: 'Game', matches: 'Pertandingan', maps: 'Map' }[u.toLowerCase()]} ${k === 'won' ? 'menang' : 'kalah'}`],
   [/^(games|matches|maps|Games|Matches|Maps) drawn \(optional\)$/, (m, u) => `${{ games: 'Game', matches: 'Pertandingan', maps: 'Map' }[u.toLowerCase()]} seri (opsional)`],
   [/^Scrim reports — (.+)$/, 'Laporan scrim — $1'],
@@ -722,12 +722,12 @@ const RULES = [
   [/^No report for (\d+) days\.$/, 'Tidak ada laporan selama $1 hari.'], [/^If sessions took place, please file them\.$/, 'Jika sesi berlangsung, mohon dilaporkan.'],
   [/^Adjustment written by (.+) on (.+)\. If the next report does not mention it, ask whether it was tried\.$/, 'Penyesuaian ditulis oleh $1 pada $2. Jika laporan berikutnya tidak menyebutnya, tanyakan apakah sudah dicoba.'],
   [/^(\d+) older day\(s\) are in the CSV download\.$/, '$1 hari lebih lama ada di unduhan CSV.'],
-  [/^· (\d+) sessions? · (.+) · plan (\d(?:\.\d)?)\/5$/, (m, n, r, p) => `· ${n} sesi · ${r.replace(/ pts in (\d+) m$/, ' poin dalam $1 m')} · rencana ${p}/5`],
+  [/^· (\d+) sessions? · (?:(\d+) pts in (\d+) (m|races)|(\d+-\d+(?:-\d+)?))(?: · plan (\d(?:\.\d)?)\/5)?$/, (m, n, pts, k, u, wl, p) => `· ${n} sesi · ${wl || `${pts} poin dalam ${k} ${u === 'races' ? 'balapan' : 'm'}`}${p ? ` · rencana ${p}/5` : ''}`],
   [/^Plan (\d)\/5$/, 'Rencana $1/5'],
   [/^Practised: (.*) · (Far from the plan|Mostly off the plan|Partly followed the plan|Mostly followed the plan|Followed the plan well)$/, (m, f, l) => `Dilatih: ${f} · ${tr(l)}`],
   [/^(.*) · (Full national roster|Partial roster \/ stand-ins|Not applicable) · written by (.+)$/, (m, a, r, b) => `${a} · ${tr(r)} · ditulis oleh ${b}`],
   [/^Correction (\d{4}-\d{2}-\d{2}) — (.+?): (.+)$/, 'Koreksi $1 — $2: $3'],
-  [/^(\d+) points in (\d+) matches$/, '$1 poin dalam $2 pertandingan'],
+  [/^(\d+) points in (\d+) (matches|races)$/, (m, p, n, u) => `${p} poin dalam ${n} ${u === 'races' ? 'balapan' : 'pertandingan'}`],
   [/^(\d+) points in (\d+) matches over$/, '$1 poin dalam $2 pertandingan'],
   [/^over (\d+) sessions? · plan followed (.+)$/, 'dalam $1 sesi · kepatuhan rencana $2'],
   [/^Next session starts from: (.+) \((.+)\)$/, 'Sesi berikutnya dimulai dari: $1 ($2)'],
@@ -843,7 +843,6 @@ const RULES = [
   // V1.22: templated scrim report messages.
   [/^(Won|Lost|Drawn|Matches played|Points|Wins) must be a whole number from 0 to 999\.$/, (m, l) => `${({ Won: 'Menang', Lost: 'Kalah', Drawn: 'Seri', 'Matches played': 'Jumlah match', Points: 'Poin', Wins: 'Kemenangan' })[l]} harus bilangan bulat dari 0 sampai 999.`],
   [/^(Player notes|Note): remove phone or ID numbers; keep performance notes only\.$/, (m, l) => `${l === 'Note' ? 'Catatan' : 'Catatan pemain'}: hapus nomor telepon atau nomor identitas; tulis catatan performa saja.`],
-  [/^Wins \((\d+)\) cannot be more than matches played \((\d+)\)\.$/, 'Kemenangan ($1) tidak boleh lebih dari jumlah match ($2).'],
   [/^Record at least one (game|match|map) played \(won, lost or drawn\)\.$/, (m, u) => `Catat minimal satu ${({ game: 'game', match: 'match', map: 'map' })[u]} yang dimainkan (menang, kalah atau seri).`],
   [/^— ((?:in:|out:|coach →) .+)$/, (m, x) => `— ${x.replace(/(^| · )in: /, '$1masuk: ').replace(/(^| · )out: /, '$1keluar: ').replace(/(^| · )coach → /, '$1pelatih → ')}`],
   [/^Add a note, tier or VOD in (.+)$/, 'Tambah catatan, tier atau VOD di $1'],
@@ -998,8 +997,8 @@ RULES.unshift(
 // Page headlines ("Word <em>word</em>") are translated as a whole.
 export const LEADS = {
   'Scrim reports': 'Laporan <em>scrim</em>',
-  ...Object.fromEntries(['MLBB', 'MLBB Women', 'Dota 2', 'PUBG Mobile', 'eFootball', 'CS2', 'CS2 Women'].map((t) => [`Ask AI — ${t}`, `Tanya AI — <em>${t}</em>`])),
-  ...Object.fromEntries(['MLBB', 'MLBB Women', 'Dota 2', 'PUBG Mobile', 'eFootball', 'CS2', 'CS2 Women'].flatMap((t) => [[`Patterns — ${t}`, `Pola — <em>${t}</em>`], [`${t}: recurring weaknesses`, `${t}: kelemahan yang <em>berulang</em>`]])),
+  ...Object.fromEntries(EVERY_TITLE.map((t) => [`Ask AI — ${t}`, `Tanya AI — <em>${t}</em>`])),
+  ...Object.fromEntries(EVERY_TITLE.flatMap((t) => [[`Patterns — ${t}`, `Pola — <em>${t}</em>`], [`${t}: recurring weaknesses`, `${t}: kelemahan yang <em>berulang</em>`]])),
   'What do we train today?': 'Apa yang kita <em>latih hari ini</em>?', 'Road to Juara Umum': 'Menuju <em>Juara Umum</em>', 'Weekly brief': 'Ringkasan <em>mingguan</em>',
   'Competitor analysis': 'Analisis <em>kompetitor</em>', 'Tournament week': 'Pekan <em>turnamen</em>', 'Between games': 'Antar <em>game</em>', 'Athlete readiness': 'Kesiapan <em>atlet</em>',
   'Player plans': 'Rencana <em>pemain</em>', 'Support staff': 'Tim <em>pendukung</em>', 'Coaching cycle': 'Siklus <em>coaching</em>', 'Is the hub helping?': 'Apakah hub <em>membantu</em>?',
@@ -1112,7 +1111,7 @@ Object.assign(EXACT, {
 Object.assign(LEADS, {
   'Main dashboard': 'Dasbor utama', 'Practice quality': 'Kualitas latihan', 'Camp plan': 'Rencana pelatnas', 'Pelatnas board': 'Papan pelatnas', 'Live scouting': 'Scouting langsung', 'Preparation packs': 'Paket persiapan',
   'Users & access': 'Pengguna & akses', 'How to use the hub': 'Cara memakai hub',
-  ...Object.fromEntries(['MLBB', 'MLBB Women', 'Dota 2', 'PUBG Mobile', 'eFootball', 'CS2', 'CS2 Women'].flatMap((t) => [[`${t}: trends`, `${t}: tren`], [`${t}: weaknesses`, `${t}: kelemahan`], [`${t}: patterns`, `${t}: pola`]])),
+  ...Object.fromEntries(EVERY_TITLE.flatMap((t) => [[`${t}: trends`, `${t}: tren`], [`${t}: weaknesses`, `${t}: kelemahan`], [`${t}: patterns`, `${t}: pola`]])),
 });
 Object.assign(EXACT, {
   // Main dashboard, My day
@@ -1190,14 +1189,14 @@ Object.assign(EXACT, {
   Event: 'Event', '— Head Coach': '— Pelatih Kepala', '— Title coach': '— Pelatih title', '— Team manager / title coach': '— Manajer tim / pelatih title', '— Aufa / MLBB coach': '— Aufa / pelatih MLBB', 'Head Coach': 'Pelatih Kepala', 'Team manager / title coach': 'Manajer tim / pelatih title',
   'Match (optional)': 'Pertandingan (opsional)', 'e.g. Malaysia vs Myanmar, game 2': 'mis. Malaysia vs Myanmar, game 2', 'e.g. rotates mid at 4:00, invades our jungle': 'mis. rotasi ke mid menit 4:00, invasi jungle kita', '— Opponent card': '— Kartu lawan', '— Live scouting': '— Scouting langsung', 'e.g. rotate early on edge': 'mis. rotasi lebih awal lewat tepi zona',
 });
-const GAP_ID = [[/^No tournament data since ([\d.]+) for: (.+)$/, 'Tidak ada data turnamen sejak $1 untuk: $2'], [/^Newest note is (\d+) days old: re-check before the match$/, 'Catatan terbaru berumur $1 hari: cek ulang sebelum pertandingan'], [/^No reviewed VOD$/, 'Belum ada VOD yang ditinjau'], [/^Threat tier not set$/, 'Tier ancaman belum diisi']];
+const GAP_ID = [[/^No tournament data since ([\d.]+) for: (.+)$/, 'Tidak ada data turnamen sejak $1 untuk: $2'], [/^Newest note is (\d+) days old: re-check before the match$/, 'Catatan terbaru berumur $1 hari: cek ulang sebelum pertandingan'], [/^No reviewed VOD$/, 'Belum ada VOD yang ditinjau'], [/^Threat tier not set$/, 'Tier ancaman belum diisi'], [/^No roster on file$/, 'Belum ada roster'], [/^No staff notes yet$/, 'Belum ada catatan staf'], [/^Only hypotheses so far: no observed fact$/, 'Baru dugaan: belum ada fakta yang diamati']];
 const gapsId = (s) => s.replace(/\.$/, '').split(/\. (?=[A-Z])/).map((x) => { for (const [re, to] of GAP_ID) if (re.test(x)) return x.replace(re, to); return x; }).join('. ') + '.';
 const NEXT_ID = [[/^Waiting for review by the Head Coach or an assistant coach\.$/, 'Menunggu tinjauan Pelatih Kepala atau asisten pelatih.'], [/^Waiting for review by (.+)\.$/, 'Menunggu tinjauan $1.'], [/^Session (S\d+) logged: decide continue \/ adjust \/ retire \/ gather evidence\.$/, 'Sesi $1 sudah dicatat: putuskan lanjut / sesuaikan / tutup / kumpulkan bukti.']];
 const MONTHS_ID = { January: 'Januari', February: 'Februari', March: 'Maret', April: 'April', May: 'Mei', June: 'Juni', July: 'Juli', August: 'Agustus', September: 'September', October: 'Oktober', November: 'November', December: 'Desember' };
 const LEVEL_ID = { High: 'Tinggi', Medium: 'Sedang', Low: 'Rendah', Simulation: 'Simulasi', Off: 'Libur' };
 const DAY_ID = { Mon: 'Sen', Tue: 'Sel', Wed: 'Rab', Thu: 'Kam', Fri: 'Jum', Sat: 'Sab', Sun: 'Min' };
 RULES.push(
-  [/^(?:No tournament data since|Newest note is|No reviewed VOD|Threat tier not set).*\.$/, gapsId],
+  [/^(?:No tournament data since|Newest note is|No reviewed VOD|Threat tier not set|No roster on file\. |No staff notes yet\. |Only hypotheses so far).*\.$/, gapsId],
   ...NEXT_ID, ...NEXT_ID.flatMap(([re, to]) => [[new RegExp(re.source.replace('^', '^— ')), `— ${to}`], [new RegExp(re.source.replace('^', '^Next: ')), `Berikutnya: ${to}`]]),
   [/^Done when: (.+)$/, 'Selesai bila: $1'], [/^Next: (.+)$/, 'Berikutnya: $1'], [/^decide after (S\d+)$/, 'putuskan setelah $1'],
   [/^Attendance taken for (\d+) of (\d+) sessions? today\.$/, 'Kehadiran dicatat untuk $1 dari $2 sesi hari ini.'], [/^(\d+) of (\d+) titles$/, '$1 dari $2 title'],

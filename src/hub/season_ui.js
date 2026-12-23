@@ -2,9 +2,10 @@
 // the hub follows. The Head Coach and admins add, move or cancel an event, write down how one ended, and record which
 // of the 13 SEA Games events Indonesia enters and who is in charge. Everybody else reads it. Rules: src/core/
 // season_edit.js. Kept in app_config 'season'; text in both languages here.
-import { seasonList, cancelledEvents, announced, nextEvent, daysUntil, eventById, seaEntries, SEASON_TITLES, FINISH } from '../core/season.js';
+import { seasonList, cancelledEvents, announced, nextEvent, daysUntil, eventById, seaEntries, openTitles, SEASON_TITLES, SEVEN_TITLES, FINISH } from '../core/season.js';
 import { seasonEvent, withEvent, withoutEvent, withEntries, isBuiltIn, ENTRY } from '../core/season_edit.js';
 import { SEA_EVENTS } from '../core/milestones.js';
+import { isExtra } from '../core/titles.js';
 import { niceDay } from '../core/dates.js';
 import { NATIONS_ID } from '../core/nations.js';
 
@@ -23,7 +24,7 @@ export function seasonUi({ S, esc, tag, banner, setMsg, render, today, meName, c
     if (e.month) return tag('v-none', T('Days not published', 'Tanggal belum diumumkan'));
     return '';
   }
-  const teams = (e) => (e.titles.length >= SEASON_TITLES.length ? T('All seven teams', 'Ketujuh tim') : e.titles.length ? e.titles.join(', ') : T('Titles not announced', 'Title belum diumumkan'));
+  const teams = (e) => (SEVEN_TITLES.every((x) => e.titles.includes(x)) && e.titles.length === SEVEN_TITLES.length ? T('All seven teams', 'Ketujuh tim') : e.titles.length ? e.titles.join(', ') : T('Titles not announced', 'Title belum diumumkan'));
   // Who else takes part: these nations are the opponents the staff can scout for the event.
   const nameOf = (n) => (lang() === 'id' ? NATIONS_ID[n] || n : n).replace(/^(Hong Kong|Macau), China$/, '$1');
   const rivals = (e) => (Array.isArray(e?.nations) ? e.nations : []);
@@ -62,15 +63,16 @@ export function seasonUi({ S, esc, tag, banner, setMsg, render, today, meName, c
 
   // The 13 SEA Games events: which have a page, which Indonesia enters, who is in charge.
   function entries() {
-    const E = seaEntries(); const page = (x) => (x.title ? `<a href="#${esc(teamTab(x.title))}">${esc(x.title)}</a>` : `<span class="note">${T('no page yet', 'belum ada halaman')}</span>`);
-    const decided = SEA_EVENTS.filter((x) => ENTRY[E[x.id]?.state]).length; const pages = SEA_EVENTS.filter((x) => x.title).length;
+    const E = seaEntries(); const open = (x) => !isExtra(x.title) || openTitles().includes(x.title);
+    const page = (x) => (open(x) ? `<a href="#${esc(teamTab(x.title))}">${esc(x.title)}</a>` : `<span class="note">${E[x.id]?.state === 'skip' ? T('not needed', 'tidak perlu') : T('ready, opens when Indonesia enters', 'siap, terbuka saat Indonesia ikut')}</span>`);
+    const decided = SEA_EVENTS.filter((x) => ENTRY[E[x.id]?.state]).length;
     const rows = SEA_EVENTS.map((x) => { const r = E[x.id] || {};
       return `<tr><td><b>${esc(t(x.name))}</b></td><td>${page(x)}</td><td>${editor() ? `<select id="snE-${x.id}" aria-label="${esc(T(`Does Indonesia enter ${t(x.name)}?`, `Apakah Indonesia ikut ${t(x.name)}?`))}"><option value="">${T('not decided', 'belum pasti')}</option>${Object.entries(ENTRY).map(([k, l]) => `<option value="${k}" ${r.state === k ? 'selected' : ''}>${esc(t(l))}</option>`).join('')}</select>` : ENTRY[r.state] ? tag(r.state === 'enter' ? 'c-High' : 'v-none', t(ENTRY[r.state])) : `<span class="note">${T('not decided', 'belum pasti')}</span>`}</td>
         <td>${editor() ? `<input type="text" id="snO-${x.id}" maxlength="80" list="snPeople" autocomplete="off" aria-label="${esc(T(`Who is in charge of ${t(x.name)}`, `Penanggung jawab ${t(x.name)}`))}" value="${esc(r.owner || '')}">` : esc(r.owner || '') || '<span class="note">—</span>'}</td></tr>`; }).join('');
     const sea = eventById('sea-games-2027');
     return `<div class="panel" data-no-tr id="snSea"><h2>${T('SEA Games 2027: the 13 esports events', 'SEA Games 2027: 13 nomor esports')}</h2>
-      <p>${T(`${decided} of ${SEA_EVENTS.length} decided, ${pages} have a page in the hub.`, `${decided} dari ${SEA_EVENTS.length} sudah diputuskan, ${pages} punya halaman di hub.`)}${sea && !sea.cancelled ? ` ${T(`${daysUntil(today(), sea.start)} days left.`, `Tinggal ${daysUntil(today(), sea.start)} hari.`)}` : ''}</p>
-      <p class="note">${T('Whether Indonesia enters is a decision of PB ESI: write it down here once it is made.', 'Ikut atau tidaknya Indonesia adalah keputusan PB ESI: catat di sini setelah diputuskan.')}</p>
+      <p>${T(`${decided} of ${SEA_EVENTS.length} decided.`, `${decided} dari ${SEA_EVENTS.length} sudah diputuskan.`)}${sea && !sea.cancelled ? ` ${T(`${daysUntil(today(), sea.start)} days left.`, `Tinggal ${daysUntil(today(), sea.start)} hari.`)}` : ''}</p>
+      <p class="note">${T('Whether Indonesia enters is a decision of PB ESI: write it down here once it is made. A new team then gets its own pages in the menu: roster, scrim plan, reports, analysis and opponents.', 'Ikut atau tidaknya Indonesia adalah keputusan PB ESI: catat di sini setelah diputuskan. Tim baru lalu mendapat halamannya sendiri di menu: roster, rencana scrim, laporan, analisis, dan lawan.')}</p>
       <div class="tw"><table class="text cal-e${editor() ? '' : ' ro'}"><thead><tr><th>${T('Event', 'Nomor')}</th><th>${T('Page in the hub', 'Halaman di hub')}</th><th>${T('Indonesia', 'Indonesia')}</th><th>${T('In charge', 'Penanggung jawab')}</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${editor() ? `<datalist id="snPeople">${[...new Set([meName(), ...Object.values(E).map((r) => r.owner)].filter(Boolean))].map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist><div class="toolbar"><button type="button" class="btn primary" data-sn-entries="1">${T('Save the entries', 'Simpan pilihan nomor')}</button><span class="msg" id="snEMsg" role="status"></span></div>` : ''}
       ${doc().entriesBy ? `<p class="note">${T('Last changed by', 'Terakhir diubah oleh')} ${esc(doc().entriesBy)}, ${esc(niceDay(String(doc().entriesAt || '').slice(0, 10), lang()))}.</p>` : ''}</div>`;
@@ -116,7 +118,11 @@ export function seasonUi({ S, esc, tag, banner, setMsg, render, today, meName, c
     if (d.snUndo) { try { await saveDoc(withoutEvent(doc(), d.snUndo)); S.sn.edit = null; render(); setMsg('snPMsg', T('Saved.', 'Tersimpan.'), 'ok'); } catch (x) { setMsg('snMsg', x.message, 'err'); } return true; }
     if (d.snEntries) {
       const rows = Object.fromEntries(SEA_EVENTS.map((x) => [x.id, { state: el(`snE-${x.id}`)?.value || '', owner: el(`snO-${x.id}`)?.value || '' }]));
-      try { await saveDoc(withEntries(doc(), rows, { by: meName() })); render(); setMsg('snEMsg', T('Saved.', 'Tersimpan.'), 'ok'); } catch (x) { setMsg('snEMsg', x.message, 'err'); }
+      const had = [...openTitles()];
+      try {
+        await saveDoc(withEntries(doc(), rows, { by: meName() })); render(); const now = openTitles().filter((x) => !had.includes(x));
+        setMsg('snEMsg', now.length ? T(`Saved. New in the menu: ${now.join(', ')}.`, `Tersimpan. Baru di menu: ${now.join(', ')}.`) : T('Saved.', 'Tersimpan.'), 'ok');
+      } catch (x) { setMsg('snEMsg', x.message, 'err'); }
       return true;
     }
     return false;

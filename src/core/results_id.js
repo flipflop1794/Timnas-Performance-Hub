@@ -1,0 +1,148 @@
+// V1.64 the public results and built-in notes about our rivals (competitors.js) in Bahasa Indonesia: what happened, the name
+// of the event, and the remarks beside the source. Records keep the English line; only the words on the page change. A line without an
+// Indonesian version, for instance one a coach typed, is shown as it is. tests/results_id.test.js checks that every line
+// has one, with the same scores and numbers.
+import { NATIONS_ID } from './nations.js';
+
+const LINES = {
+  'Final 3–0. Indonesia 4th (lost the bronze match to Türkiye).': 'Final 3–0. Indonesia ke-4 (kalah dari Turki di perebutan perunggu).',
+  'Fourth SEA Games gold in a row for the Philippines.': 'Emas SEA Games keempat beruntun untuk Filipina.',
+  'Indonesia unbeaten; final 3–0 vs Cambodia.': 'Indonesia tak terkalahkan; final 3–0 lawan Kamboja.',
+  'Dota 2 main event listed as cancelled: no 2025 champion.': 'Babak utama Dota 2 tercatat batal: tidak ada juara 2025.',
+  'Thailand 128 pts over 12 matches. No WEC rival on the podium.': 'Thailand 128 poin dari 12 match. Tidak ada lawan WEC di podium.',
+  'Malaysia beat Cambodia 2–1 for bronze. The final: 3–1 in the press, 2–0 on iesf.org.': 'Malaysia mengalahkan Kamboja 2–1 untuk perunggu. Skor final: 3–1 menurut media, 2–0 di iesf.org.',
+  'Final 3–2. Bronze not found.': 'Final 3–2. Peraih perunggu tidak ditemukan.',
+  'Final 2–0. Bronze not found.': 'Final 2–0. Peraih perunggu tidak ditemukan.',
+  'Final 2–1. Bronze not found.': 'Final 2–1. Peraih perunggu tidak ditemukan.',
+  'Bronze not found.': 'Peraih perunggu tidak ditemukan.',
+  '203, 159 and 149 points after 18 matches; Malaysia fourth with 146.': '203, 159, dan 149 poin setelah 18 match; Malaysia keempat dengan 146.',
+  'Final 3–2. Jordan had beaten Indonesia 2–0 in the quarterfinal.': 'Final 3–2. Yordania mengalahkan Indonesia 2–0 di perempat final.',
+  'Final 4–3. Indonesia lost 1–3 to the Philippines in the semifinal.': 'Final 4–3. Indonesia kalah 1–3 dari Filipina di semifinal.',
+  'Final 2–1; Indonesia beat Malaysia in the semifinal.': 'Final 2–1; Indonesia mengalahkan Malaysia di semifinal.',
+  'Two clubs per country. Final 4–0; Indonesia beat the Philippines 4–3 for third place.': 'Dua klub per negara. Final 4–0; Indonesia mengalahkan Filipina 4–3 di perebutan tempat ketiga.',
+  'Final 4–0. Indonesia went out in the quarterfinal, 0–2 against China.': 'Final 4–0. Indonesia tersingkir di perempat final, 0–2 lawan Tiongkok.',
+  'Two clubs per country. Final 4–0.': 'Dua klub per negara. Final 4–0.',
+  'Brazil 124 points, South Korea 119. Thailand 6th with 96, Vietnam 7th with 94, the Philippines 14th with 55, Indonesia 16th with 46.': 'Brasil 124 poin, Korea Selatan 119. Thailand ke-6 dengan 96, Vietnam ke-7 dengan 94, Filipina ke-14 dengan 55, Indonesia ke-16 dengan 46.',
+  'Vietnam 216 points in 18 matches.': 'Vietnam 216 poin dari 18 match.',
+  'Malaysia 36 points, Saudi Arabia and South Korea 25 each. Indonesia fifth with 19.': 'Malaysia 36 poin, Arab Saudi dan Korea Selatan masing-masing 25. Indonesia kelima dengan 19.',
+  'An Indonesian driver won all three races.': 'Pembalap Indonesia memenangi ketiga balapan.',
+  'Second and third place not found.': 'Peringkat kedua dan ketiga tidak ditemukan.',
+  'Played on a version made for the Games. Indonesia went out in the group.': 'Dimainkan dengan versi khusus Asian Games. Indonesia tersingkir di fase grup.',
+  'Thailand withdrew after a disqualification.': 'Thailand mundur setelah ada diskualifikasi.',
+  'Indonesia did not enter.': 'Indonesia tidak ikut.',
+  'Bronze: beat Indonesia in the bronze match. First European MLBB medal at a WEC.': 'Perunggu: mengalahkan Indonesia di perebutan perunggu. Medali MLBB pertama negara Eropa di WEC.',
+  'Gold, back-to-back WEC titles (WEC24 and WEC25); 3–0 over Cambodia in the final.': 'Emas, juara WEC dua kali beruntun (WEC24 dan WEC25); 3–0 atas Kamboja di final.',
+  'Silver in both MLBB (0–3 to Malaysia in the final) and MLBB Women.': 'Perak di MLBB (0–3 dari Malaysia di final) dan di MLBB Women.',
+  'Gold: 4–0 over Indonesia in the best-of-seven final. Side built on the Yangon Galacticos core.': 'Emas: 4–0 atas Indonesia di final best of seven. Timnya dibangun dari inti Yangon Galacticos.',
+  "Selangor Red Giants beat Team Rey 4–3 (SRG's sixth MPL MY title in a row). Team Rey is the club of Sepat and NovaXcobar in Season 17 data; SRG had Unii as a substitute.": 'Selangor Red Giants mengalahkan Team Rey 4–3 (gelar MPL MY keenam beruntun untuk SRG). Team Rey adalah klub Sepat dan NovaXcobar di data Season 17; Unii tercatat sebagai cadangan SRG.',
+  'Vigor Apex beat Team Flash KH 4–2; TNR Esports third. Which of the WEC five (Linnn, Ayzen, Darkside, Runnn, Wickyyy) play for these clubs: to check.': 'Vigor Apex mengalahkan Team Flash KH 4–2; TNR Esports ketiga. Siapa dari lima pemain WEC (Linnn, Ayzen, Darkside, Runnn, Wickyyy) yang bermain untuk klub-klub ini: perlu dicek.',
+  'Myanmar club Yangon Galacticos lost 3–4 to Team Spirit: first Myanmar team in a major final since 2020. Whether the WEC five are that core: to verify.': 'Klub Myanmar Yangon Galacticos kalah 3–4 dari Team Spirit: tim Myanmar pertama di final turnamen besar sejak 2020. Apakah lima pemain WEC berasal dari inti itu: perlu dicek.',
+  'Group record 2–1, behind Mongolia, Hong Kong and Pakistan; not among the medallists.': 'Rekor grup 2–1, di belakang Mongolia, Hong Kong, dan Pakistan; tidak meraih medali.',
+  'Took part (19-nation field); no podium.': 'Ikut serta (19 negara); tidak naik podium.',
+  'Bronze for the second WEC running (also WEC24). Met Indonesia in the upper-bracket final.': 'Perunggu di dua WEC beruntun (juga WEC24). Bertemu Indonesia di final upper bracket.',
+  'Turkish club FUT Esports FE won the Türkiye qualifier and finished 11th at MWI 2026 (won by Indonesia’s Team Vitality, 4–2 over NAVI PH).': 'Klub Turki FUT Esports FE menjuarai kualifikasi Turki dan finis ke-11 di MWI 2026 (juaranya Team Vitality dari Indonesia, 4–2 atas NAVI PH).',
+  'Egyptian club Falcons Vega MENA reached the playoffs.': 'Klub Mesir Falcons Vega MENA lolos ke playoff.',
+  'Group stage: lost 0–2 to Indonesia.': 'Fase grup: kalah 0–2 dari Indonesia.',
+  'Gold: 2–0 over Sweden in the final. Defending champion (no WEC25 Dota event).': 'Emas: 2–0 atas Swedia di final. Juara bertahan (Dota tidak dimainkan di WEC25).',
+  "Projected #2 nation in Dota 2 (from its players' points; a projection, not a result). Sources conflict on whether the ENC main event ran in Nov 2026 or moved to Nov 2027.": 'Diproyeksikan negara #2 di Dota 2 (dari poin para pemainnya; proyeksi, bukan hasil). Sumbernya berbeda: babak utama ENC berlangsung Nov 2026, atau pindah ke Nov 2027.',
+  'Lost 0–2 to Indonesia. Group results: beat India and Bangladesh 1–0, lost 0–1 to Myanmar.': 'Kalah 0–2 dari Indonesia. Hasil grup: mengalahkan India dan Bangladesh 1–0, kalah 0–1 dari Myanmar.',
+  'Beat Pakistan 2–0 in the upper-bracket final.': 'Mengalahkan Pakistan 2–0 di final upper bracket.',
+  'Beat Nigeria 2–0.': 'Mengalahkan Nigeria 2–0.',
+  'Beat Chile 2–1; lost 0–2 to Ecuador.': 'Mengalahkan Cile 2–1; kalah 0–2 dari Ekuador.',
+  'Lost 0–2 to Myanmar in the upper-bracket quarterfinal.': 'Kalah 0–2 dari Myanmar di perempat final upper bracket.',
+  'Beat Belarus 2–0 (best of three).': 'Mengalahkan Belarus 2–0 (best of three).',
+  'Lost 0–2 to North Macedonia.': 'Kalah 0–2 dari Makedonia Utara.',
+  'Beat Jordan 2–1.': 'Mengalahkan Yordania 2–1.',
+  'Lost 0–2 to Kyrgyzstan; other scores unclear across sources. No official active roster listed on score sites.': 'Kalah 0–2 dari Kirgizstan; skor lainnya tidak jelas karena sumbernya berbeda. Situs skor tidak mencantumkan roster aktif resmi.',
+  'Qualified for the main event: beat Serbia 2–1 in the lower-bracket final (Czechia won the upper bracket).': 'Lolos ke babak utama: mengalahkan Serbia 2–1 di final lower bracket (Ceko menjuarai upper bracket).',
+  'Group A: level at the top with Colombia and Cuba.': 'Grup A: sama kuat di puncak dengan Kolombia dan Kuba.',
+  'Gold (defending WEC champion).': 'Emas (juara bertahan WEC).',
+  "Turkish club S2G Esports won (154 pts over 18 matches); two of its players (HamsiG, S2GKam1kaze) are in Türkiye's WEC four.": 'Klub Turki S2G Esports juara (154 poin dari 18 match); dua pemainnya (HamsiG, S2GKam1kaze) termasuk empat pemain Turki di WEC.',
+  'Top three of the ENC PUBG Mobile ranking with Mongolia and Brazil (direct invites). Sources conflict on whether the ENC main event ran in Nov 2026 or was postponed to Nov 2027.': 'Tiga besar peringkat PUBG Mobile ENC bersama Mongolia dan Brasil (undangan langsung). Sumbernya berbeda: babak utama ENC berlangsung Nov 2026, atau ditunda ke Nov 2027.',
+  'Bronze. Also top three of the ENC 2026 ranking.': 'Perunggu. Juga tiga besar peringkat ENC 2026.',
+  "The MongolZ (Fearless's club) won the region and qualified for PMGC 2026.": 'The MongolZ (klub Fearless) menjuarai wilayahnya dan lolos ke PMGC 2026.',
+  'Top three of the ENC PUBG Mobile ranking (direct invite).': 'Tiga besar peringkat PUBG Mobile ENC (undangan langsung).',
+  'Myanmar club Yangon Galacticos won the World Cup.': 'Klub Myanmar Yangon Galacticos menjuarai World Cup.',
+  '10th, 47 pts over 12 matches (26 eliminations).': 'Ke-10, 47 poin dari 12 match (26 eliminasi).',
+  '11th, 43 pts over 12 matches.': 'Ke-11, 43 poin dari 12 match.',
+  '12th (last), 28 pts over 12 matches.': 'Ke-12 (terakhir), 28 poin dari 12 match.',
+  'Third, behind Jordan and Saudi Arabia.': 'Ketiga, di belakang Yordania dan Arab Saudi.',
+  'Second, behind Mexico.': 'Kedua, di belakang Meksiko.',
+  'Gold: beat Malaysia in the final.': 'Emas: mengalahkan Malaysia di final.',
+  'Silver: lost the final to Iran.': 'Perak: kalah dari Iran di final.',
+  'Bronze.': 'Perunggu.',
+  'Console champion.': 'Juara konsol.',
+  'Mobile champion.': 'Juara mobile.',
+  "Mobile division won by Brazil's Juninho (individual event).": 'Divisi mobile dimenangi Juninho dari Brasil (nomor perorangan).',
+  'Fourth: lost 3–4 to Indonesia.': 'Keempat: kalah 3–4 dari Indonesia.',
+  'Out in the group; lost 0–2 to Indonesia.': 'Tersingkir di fase grup; kalah 0–2 dari Indonesia.',
+  'Philippine club HYVE won the final 2–0 against AG Global of Malaysia.': 'Klub Filipina HYVE memenangi final 2–0 atas AG Global dari Malaysia.',
+  'Malaysian club AG Global, the champion before, lost the final 0–2.': 'Klub Malaysia AG Global, juara sebelumnya, kalah 0–2 di final.',
+  'Sixth with 96 points.': 'Keenam dengan 96 poin.',
+  'Seventh with 94 points.': 'Ketujuh dengan 94 poin.',
+  '14th with 55 points.': 'Ke-14 dengan 55 poin.',
+  'Fourth by country with 81 points, as many as Singapore in third.': 'Keempat per negara dengan 81 poin, sama dengan Singapura di posisi ketiga.',
+  'Beat Indonesia 2–0 in the group; lost the quarterfinal 0–2 to Japan.': 'Mengalahkan Indonesia 2–0 di fase grup; kalah 0–2 dari Jepang di perempat final.',
+  'Beat Indonesia in the group; lost the quarterfinal 0–2 to Malaysia.': 'Mengalahkan Indonesia di fase grup; kalah 0–2 dari Malaysia di perempat final.',
+  'Thai clubs won it from 2023 to 2025.': 'Klub Thailand juara dari 2023 sampai 2025.',
+  'Fourth: lost the bronze match 1–2 to Malaysia. Lost 0–2 to Indonesia in the group.': 'Keempat: kalah 1–2 dari Malaysia di perebutan perunggu. Kalah 0–2 dari Indonesia di fase grup.',
+  'Bronze: 2–1 over Cambodia, after losing the semifinal 1–2 to Indonesia.': 'Perunggu: 2–1 atas Kamboja, setelah kalah 1–2 dari Indonesia di semifinal.',
+  'Silver: lost the final to Indonesia.': 'Perak: kalah dari Indonesia di final.',
+  'Philippine club NAVI PH was runner-up: lost 2–4 to Team Vitality.': 'Klub Filipina NAVI PH runner-up: kalah 2–4 dari Team Vitality.',
+  'Silver: beat Indonesia 3–1 in the semifinal, lost the final 3–4 to Malaysia.': 'Perak: mengalahkan Indonesia 3–1 di semifinal, kalah 3–4 dari Malaysia di final.',
+  'Cambodian club Galaxy Phoenix reached the semifinal, lost 0–3 to Geltek Cyber Team.': 'Klub Kamboja Galaxy Phoenix sampai ke semifinal, kalah 0–3 dari Geltek Cyber Team.',
+  'Knockout stage: lost 0–3 to Indonesia.': 'Fase gugur: kalah 0–3 dari Indonesia.',
+  'Level with Indonesia on 95 pts, behind the podium.': 'Sama dengan Indonesia, 95 poin, di luar podium.',
+  'Fourth with 146 pts, three behind Indonesia.': 'Keempat dengan 146 poin, terpaut tiga dari Indonesia.',
+  'Second, behind Indonesia and ahead of Malaysia.': 'Kedua, di belakang Indonesia dan di depan Malaysia.',
+  'Did not qualify.': 'Tidak lolos.',
+  'Lost the semifinal to Indonesia.': 'Kalah dari Indonesia di semifinal.',
+  'Gold: 3–0 over Indonesia in the final.': 'Emas: 3–0 atas Indonesia di final.',
+  'Console runner-up: beat Indonesia 2–1 on aggregate in the semifinal.': 'Runner-up konsol: mengalahkan Indonesia 2–1 secara agregat di semifinal.',
+  // What the staff already knew about the nations of IESF WEC 2026 (KNOWN).
+  "Won Asian Games 2026 MLBB gold: 4–0 vs Indonesia's Asian Games squad (a different roster from the WEC five), 2–0 vs Malaysia. Same five at WEC: to verify.": 'Emas MLBB Asian Games 2026: 4–0 lawan skuad Asian Games Indonesia (rosternya berbeda dari lima pemain WEC), 2–0 lawan Malaysia. Apakah lima pemain yang sama di WEC: perlu dicek.',
+  'WEC26 roster is not the Todak + SRG.OG core that won WEC25.': 'Roster WEC26 bukan inti Todak + SRG.OG yang menjuarai WEC25.',
+  'WEC26 roster = its ENC 2026 roster (ENC ranking #5).': 'Roster WEC26 = rosternya di ENC 2026 (peringkat ENC #5).',
+  'Roster includes EKSI, Blotzfet, Rx (ENC ranking #4).': 'Di rosternya ada EKSI, Blotzfet, Rx (peringkat ENC #4).',
+  'Roster includes a Yangon Galacticos-tagged player (PUBG Mobile World Cup 2025 champions). 12th at the Asian Games PUBGM event.': 'Di rosternya ada pemain bertag Yangon Galacticos (juara PUBG Mobile World Cup 2025). Ke-12 di nomor PUBGM Asian Games.',
+  '4/5 players matched; captain Se not found, "11" ambiguous. NARMAN plays club Dota with Indonesia\'s Jhocam (Team Nemesis). Full pool report in Scouting.': '4/5 pemain ditemukan; kapten Se tidak ditemukan, "11" meragukan. NARMAN bermain Dota klub bersama Jhocam dari Indonesia (Team Nemesis). Laporan hero pool lengkap ada di Scouting.',
+  'WEC roster fully replaced since 3 Nov: now J3X (C), Coin, Dear, Niko, Shyco; coach Thet Lynn Htut. The Asian Games gold side (4–0 over Indonesia in the final) was the core of Yangon Galacticos: whether these five are that core is still to verify.': 'Roster WEC diganti seluruhnya sejak 3 Nov: sekarang J3X (C), Coin, Dear, Niko, Shyco; pelatih Thet Lynn Htut. Tim peraih emas Asian Games (4–0 atas Indonesia di final) adalah inti Yangon Galacticos: apakah lima pemain ini inti yang sama, masih perlu dicek.',
+  'WEC roster fully replaced since 3 Nov (EKSI, Blotzfet, Rx no longer listed): now Sunshine (C), Harikasın Samet, intangible, Saviom, Zeichnen; coach Jeff. Sunshine (Emre Sarı) played the M6 Swiss Stage with ULFHEDNAR.': 'Roster WEC diganti seluruhnya sejak 3 Nov (EKSI, Blotzfet, Rx tidak tercantum lagi): sekarang Sunshine (C), Harikasın Samet, intangible, Saviom, Zeichnen; pelatih Jeff. Sunshine (Emre Sarı) bermain di Swiss Stage M6 bersama ULFHEDNAR.',
+  'Three changes since 3 Nov: Ayzen, Darkside, Runnn in; SryimFelix, PPPPPP, Saa out. Linnn now captain; Wickyyy stays.': 'Tiga perubahan sejak 3 Nov: Ayzen, Darkside, Runnn masuk; SryimFelix, PPPPPP, Saa keluar. Linnn sekarang kapten; Wickyyy bertahan.',
+  'WEC four includes HamsiG and S2GKam1kaze of S2G Esports, the 2026 PUBG Mobile World Cup winners (HamsiG: two-time world champion). Expect club-level coordination.': 'Empat pemain WEC termasuk HamsiG dan S2GKam1kaze dari S2G Esports, juara PUBG Mobile World Cup 2026 (HamsiG: dua kali juara dunia). Perkirakan koordinasi setingkat klub.',
+  'Skylark and Focus found (both JustBetter); SsaSpartan, dEsire, Thugitoo not yet matched.': 'Skylark dan Focus ditemukan (keduanya JustBetter); SsaSpartan, dEsire, Thugitoo belum ditemukan.',
+  'Liquipedia lists a sixth player, "sogeking", besides the official five (Se, 11, 423, NARMAN, sanctity). Possibly a substitute: confirm who plays on 16 Dec.': 'Liquipedia mencantumkan pemain keenam, "sogeking", di samping lima pemain resmi (Se, 11, 423, NARMAN, sanctity). Mungkin cadangan: pastikan siapa yang bermain pada 16 Des.',
+  "Reported as Indonesia's first group match, 16 Dec (Bo1). The official schedule is not out: see the reported schedule in the Dota match-day runbook.": 'Dilaporkan sebagai laga grup pertama Indonesia, 16 Des (Bo1). Jadwal resmi belum keluar: lihat jadwal yang dilaporkan di runbook hari pertandingan Dota.',
+  'Kuka11 has no club listed; HardL listed at CSKA Esports. Liquipedia\'s five match the official five ("b4x4zZz" is BAXA). Reported as Indonesia\'s second match on 16 Dec.': 'Kuka11 tidak tercatat di klub mana pun; HardL tercatat di CSKA Esports. Lima pemain di Liquipedia sama dengan lima pemain resmi ("b4x4zZz" adalah BAXA). Dilaporkan sebagai laga kedua Indonesia pada 16 Des.',
+  'Official page lists Rokji (coach SaintDeLucaz); Liquipedia lists Rough (gold lane, RRQ Tora) with staff OzoraVeki. The official page is current; confirm on match day. Kyym (mid) plays for RRQ Tora.': 'Halaman resmi mencantumkan Rokji (pelatih SaintDeLucaz); Liquipedia mencantumkan Rough (gold lane, RRQ Tora) dengan staf OzoraVeki. Halaman resmi yang terbaru; pastikan di hari pertandingan. Kyym (mid) bermain untuk RRQ Tora.',
+  'S2G Esports (HamsiG, S2GKam1kaze) is in PMGC 2026 in Istanbul; the Grand Finals are 11–13 Dec, two days before WEC (Istanbul is 4 h behind WIB). If S2G reaches the final, two of the four arrive late and jet-lagged.': 'S2G Esports (HamsiG, S2GKam1kaze) ikut PMGC 2026 di Istanbul; Grand Final-nya 11–13 Des, dua hari sebelum WEC (Istanbul 4 jam di belakang WIB). Jika S2G sampai ke final, dua dari empat pemain datang terlambat dan jet lag.',
+  'Fearless plays for The MongolZ, which is in PMGC 2026 (Grand Finals 11–13 Dec, Istanbul). Same calendar squeeze as Türkiye. Which of the other three (C1丨Demo, ATOMIC, KEENO) are club-mates: to check.': 'Fearless bermain untuk The MongolZ, yang ikut PMGC 2026 (Grand Final 11–13 Des, Istanbul). Jadwalnya semepet Turki. Siapa dari tiga lainnya (C1丨Demo, ATOMIC, KEENO) yang satu klub: perlu dicek.',
+  'Unohana (jungle) and Kujou (mid) played the Türkiye qualifier for the 2026 MLBB Women’s International. FUT Esports FE won that qualifier and finished 11th at MWI. Whether the WEC five are that club: to confirm.': 'Unohana (jungle) dan Kujou (mid) bermain di kualifikasi Turki untuk MLBB Women’s International 2026. FUT Esports FE menjuarai kualifikasi itu dan finis ke-11 di MWI. Apakah lima pemain WEC dari klub itu: perlu dikonfirmasi.',
+  'Syrinx and Nucci appear among the Egyptian players at MWI 2026, where Falcons Vega MENA (Egypt) reached the playoffs. Club and roles of the WEC five: to confirm.': 'Syrinx dan Nucci termasuk pemain Mesir di MWI 2026, saat Falcons Vega MENA (Mesir) lolos ke playoff. Klub dan peran lima pemain WEC: perlu dikonfirmasi.',
+  'Mizz played for Argentina at WEC25 (Kuala Lumpur). No 2026 club result found for the WEC five.': 'Mizz bermain untuk Argentina di WEC25 (Kuala Lumpur). Tidak ditemukan hasil klub 2026 untuk lima pemain WEC.',
+  'Captain Bymas was benched by Luminosity after two last-place finishes: possibly little top-level play since August. MAGILA was at Lazer Cats (may be stale).': 'Kapten Bymas dicadangkan Luminosity setelah dua kali finis terakhir: mungkin jarang bermain di level atas sejak Agustus. MAGILA sebelumnya di Lazer Cats (mungkin sudah tidak berlaku).',
+  'lauNX plays for FUT Esports (won PGL Bucharest in April 2026, played the Cologne Major). MoDo at SINNERS, XELLOW at aimclub. Tier-1 club experience: plan for a structured team, not a pick-up five.': 'lauNX bermain untuk FUT Esports (juara PGL Bucharest April 2026, bermain di Cologne Major). MoDo di SINNERS, XELLOW di aimclub. Pengalaman klub tier-1: siapkan diri untuk tim yang terstruktur, bukan lima pemain dadakan.',
+};
+// The part after the name of an event, and where "qualifier" stands in a name.
+const REGION = { 'South & East Asia': 'Asia Selatan & Timur', 'East & South Asia': 'Asia Timur & Selatan', 'Sub-Saharan Africa': 'Afrika Sub-Sahara', 'South America': 'Amerika Selatan', 'SEA & Oceania': 'Asia Tenggara & Oseania', 'MENA & Central Asia': 'MENA & Asia Tengah',
+  'Europe East': 'Eropa Timur', MENA: 'MENA', 'North & Central America': 'Amerika Utara & Tengah', 'Southeast Asia': 'Asia Tenggara', 'South & South-East Asia': 'Asia Selatan & Tenggara', Europe: 'Eropa', 'West Asia': 'Asia Barat', Americas: 'Amerika', 'Eastern Europe & Central Asia': 'Eropa Timur & Asia Tengah' };
+const PART = { team: 'tim', individual: 'perorangan', console: 'konsol', 'console 2v2': 'konsol 2v2', 'console (boys)': 'konsol (putra)', 'by country': 'per negara', men: 'putra', women: 'putri', 'group stage': 'fase grup', playoffs: 'playoff', 'Türkiye qualifier and finals': 'kualifikasi Turki dan final' };
+
+const has = (text) => Object.prototype.hasOwnProperty.call(LINES, text);
+export const publicResult = (text, lang) => (lang === 'id' && has(text) ? LINES[text] : text);
+export function publicEvent(name, lang) {
+  if (lang !== 'id' || !name) return name;
+  const [head, ...rest] = name.split(', '); const tail = rest.map((x) => PART[x] || REGION[x] || x);
+  const q = /^(.+?)(?: (\d{4}))? (.+?) qualifier$/i.exec(head) || /^(.+?) (.+?) Qualifier (\d{4})$/.exec(head); let h = head;
+  if (/ qualifier$/.test(head)) h = q && REGION[q[3]] ? `Kualifikasi ${q[1]}${q[2] ? ` ${q[2]}` : ''} ${REGION[q[3]]}` : `Kualifikasi ${head.replace(/ qualifier$/, '')}`;
+  else if (q && REGION[q[2]]) h = `Kualifikasi ${q[1]} ${REGION[q[2]]} ${q[3]}`;
+  else if (/ (national )?ranking$/.test(head)) h = `Peringkat ${/ national ranking$/.test(head) ? 'negara ' : ''}${head.replace(/ (national )?ranking$/, '')}`;
+  h = h.replace(/\((\d+)-nation final\)$/, '(final $1 negara)').replace(/ (\S+)$/, (m, n) => (/^SEA Games/.test(h) && NATIONS_ID[n] ? ` ${NATIONS_ID[n]}` : m));
+  return [h, ...tail].join(', ');
+}
+const REMARK = [[/\bone source\b/g, 'satu sumber'], [/\bsearch summary\b/g, 'ringkasan pencarian'], [/the lower places: /g, 'peringkat bawah: '], [/, medal (?:table|tally)/g, ', tabel medali'], [/Mongolian report/g, 'laporan berbahasa Mongolia'],
+  [/\(Honor of Kings at the Asian Games\)/g, '(Honor of Kings di Asian Games)'], [/\(WEC25 MLBB field\)/g, '(peserta MLBB WEC25)'], [/\(IESF 2025 SSEA qualifier\)/g, '(kualifikasi IESF 2025 SSEA)'], [/ team page /g, ' halaman tim '], [/\bdecision log\b/g, 'catatan keputusan'],
+  [/\bAsian Games 2026 results\b/g, 'hasil Asian Games 2026'], [/\bsearch summaries\b/g, 'ringkasan pencarian'], [/\(single source\)/g, '(satu sumber)'], [/\(undated\)/g, '(tanpa tanggal)'], [/\bre-read (\d+ Nov)/g, 'dibaca ulang $1'], [/\(read (\d+) and (\d+ Nov)/g, '(dibaca $1 dan $2'], [/\(read (\d+ Nov)/g, '(dibaca $1'], [/ on the Asian Games side\b/g, ' tentang tim Asian Games'], [/ on Sunshine\b/g, ' tentang Sunshine'],
+  [/\broster vs WEC25\b/g, 'roster dibanding WEC25'], [/\b(\d{1,2}) Dec\b/g, '$1 Des'], [/\b(\d{1,2}) Oct\b/g, '$1 Okt'], [/\b(\d{1,2}) Aug\b/g, '$1 Agu'], [/\b(\d{1,2}) May\b/g, '$1 Mei']];
+export const publicSource = (text, lang) => (lang === 'id' ? REMARK.reduce((s, [re, to]) => s.replace(re, to), String(text || '')) : text);
+export const hasPublicResult = (text) => has(text) || /^Final \d–\d\.$/.test(text);

@@ -1,6 +1,8 @@
 // V1.63 the menu's icons, drawn inline so they load with the page (the website's security policy allows no outside
 // scripts). Outlines from Lucide 0.383.0, ISC License, Copyright (c) 2022 Lucide Contributors; parts Copyright (c)
 // 2013-2022 Cole Bemis (Feather, MIT). They carry no text, so the buttons read the same as before.
+import { extraBy } from '../core/titles.js';
+
 const P = (d) => `<path d="${d}"/>`;
 const SHAPES = {
   home: P('m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z') + '<polyline points="9 22 9 12 15 12 15 22"/>',
@@ -17,4 +19,4 @@ export const icon = (name) => (SHAPES[name] ? `<svg class="ico" viewBox="0 0 24 
 
 // Two letters instead of a game logo (the logos belong to the publishers). Shown through CSS, so a button's text stays
 // just the title's name.
-export const MONO = { 'Dota 2': 'D2', 'PUBG Mobile': 'PM', MLBB: 'ML', 'MLBB Women': 'MW', eFootball: 'eF', CS2: 'CS', 'CS2 Women': 'CW' };
+export const MONO = { ...extraBy('mono'), 'Dota 2': 'D2', 'PUBG Mobile': 'PM', MLBB: 'ML', 'MLBB Women': 'MW', eFootball: 'eF', CS2: 'CS', 'CS2 Women': 'CW' };

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { GROUPS, MILESTONES, FEATURES, STAGES, SIZES, SEA_EVENTS, SEA_TITLES, CHECKED_ON, LIVE_CHECKS, roadmap } from '../src/core/milestones.js';
+import { GROUPS, MILESTONES, FEATURES, STAGES, SIZES, SEA_EVENTS, seaTitles, CHECKED_ON, LIVE_CHECKS, roadmap } from '../src/core/milestones.js';
 import { shiftDay } from '../src/core/dates.js';
 import { SEASON, nextEvent } from '../src/core/season.js';
 import { milestonesDoc, DOC } from '../tools/milestones_doc.mjs';
@@ -14,7 +14,7 @@ test('twenty checks, four in each of five groups, in both languages; every featu
   assert.deepEqual(MILESTONES.map((m) => m.n), Array.from({ length: 20 }, (_, i) => i + 1));
   for (const g of GROUPS) assert.equal(MILESTONES.filter((m) => m.g === g.id).length, 4, g.id);
   for (const x of [...GROUPS, ...MILESTONES, ...FEATURES, ...SEA_EVENTS, ...Object.values(STAGES).map((s) => ({ s })), ...Object.values(SIZES).map((s) => ({ s }))]) for (const t of texts(x)) assert.ok(t.en.trim() && t.id.trim(), JSON.stringify(t));
-  assert.equal(SEA_EVENTS.length, 13); assert.deepEqual(SEA_TITLES, ['MLBB', 'MLBB Women', 'eFootball', 'PUBG Mobile']);
+  assert.equal(SEA_EVENTS.length, 13); assert.deepEqual([...seaTitles()].sort(), ['MLBB', 'MLBB Women', 'PUBG Mobile', 'eFootball']);
   for (const f of FEATURES) { assert.ok(STAGES[f.when] && SIZES[f.size], f.name.en); assert.ok(f.checks.length && f.checks.every((n) => n >= 1 && n <= 20), f.name.en); }
   // Hosting is a decision and Whoop needs invitations: neither is a feature. Every other check has one.
   assert.deepEqual(MILESTONES.map((m) => m.n).filter((n) => !FEATURES.some((f) => f.checks.includes(n))), [4, 11]);
@@ -28,7 +28,7 @@ test('with no records nothing that is counted passes, except the calendar', () =
   assert.equal(R.items[1].live, false); assert.deepEqual([nights(0).status, nights(13).status, nights(14).status], ['part', 'part', 'done']); assert.match(nights(14).now.en, /^14 nights in a row\. .*23 Dec, in 9 seconds\.$/);
   assert.deepEqual(R.items.filter((m) => m.status === 'done').map((m) => m.n), [1]);
   assert.equal(R.done + R.part + R.none, 20); assert.equal(R.total, 20);
-  assert.match(at(R, 5).now.en, /^5 of 13\. Missing: .*Honor of Kings men.*Arena of Valor\.$/);
+  assert.match(at(R, 5).now.en, /^5 of 13\. Pages ready, waiting for the decision to enter: Honor of Kings men.*Arena of Valor\.$/);
   assert.match(at(R, 7).now.en, /MLBB 0, MLBB Women 0, eFootball 0, PUBG Mobile 0/);
   // Past the last event on the calendar the first check stops passing by itself.
   const end = SEASON.map((e) => e.end || e.start).sort().at(-1);
@@ -37,7 +37,7 @@ test('with no records nothing that is counted passes, except the calendar', () =
 
 test('check 7: four scrim reports a week, four weeks in a row, in every SEA Games title', () => {
   const asOf = '2027-03-31';
-  const reports = SEA_TITLES.flatMap((title) => Array.from({ length: 28 }, (_, i) => i).filter((i) => i % 7 < 4).map((i) => ({ id: `${title}-${i}`, title, date: shiftDay(asOf, -i) })));
+  const reports = seaTitles().flatMap((title) => Array.from({ length: 28 }, (_, i) => i).filter((i) => i % 7 < 4).map((i) => ({ id: `${title}-${i}`, title, date: shiftDay(asOf, -i) })));
   assert.equal(at(roadmap({ reports }, asOf), 7).status, 'done');
   const less = reports.filter((r) => r.id !== 'MLBB Women-9');
   assert.equal(at(roadmap({ reports: less }, asOf), 7).status, 'part'); assert.match(at(roadmap({ reports: less }, asOf), 7).now.en, /MLBB 4, MLBB Women 3, eFootball 4/);
@@ -48,7 +48,7 @@ test('check 7: four scrim reports a week, four weeks in a row, in every SEA Game
 test('check 13: practice quality of 70 in each of the last four weeks, not on average', () => {
   const asOf = '2027-03-31';
   const rep = (title, i, progress = 5) => ({ id: `${title}-${i}`, title, date: shiftDay(asOf, -i), createdAt: `${shiftDay(asOf, -i)}T12:00:00.000Z`, progress });
-  const good = SEA_TITLES.flatMap((t) => Array.from({ length: 28 }, (_, i) => rep(t, i)));
+  const good = seaTitles().flatMap((t) => Array.from({ length: 28 }, (_, i) => rep(t, i)));
   assert.equal(at(roadmap({ reports: good }, asOf), 13).status, 'done');
   const oneBadWeek = good.map((r) => (r.title === 'eFootball' && r.date > shiftDay(asOf, -14) && r.date <= shiftDay(asOf, -7) ? { ...r, progress: 1, createdAt: `${shiftDay(r.date, 5)}T12:00:00.000Z` } : r));
   const m = at(roadmap({ reports: oneBadWeek }, asOf), 13); assert.equal(m.status, 'part'); assert.match(m.now.en, /MLBB 4, MLBB Women 4, eFootball 3, PUBG Mobile 4/);

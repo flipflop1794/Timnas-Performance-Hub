@@ -1,8 +1,13 @@
 import { localDay } from './dates.js';
+import { extraBy } from './titles.js';
+import { ROW_KIND } from './comp_rows.js';
 // Scrim / practice planner and log, shared by all titles. A scrim can carry the accepted objectives it
 // is meant to practise; completing it logs a session on each of those objectives (core/cycle.js).
 
 export const FORMATS = ['Bo1', 'Bo2', 'Bo3', 'Bo5', 'Lobby (BR)', 'Custom scenario', 'Internal (5v5 / split)'];
+// What a title is played in: a lobby belongs to the battle royales, a series to the others, and racing has its own words.
+// now: the format a record already has, which stays on the list.
+export const formatsOf = (title, now = '') => [...new Set([...(extraBy('formats')[title] || FORMATS.filter((f) => /^(Custom|Internal)/.test(f) || (f === 'Lobby (BR)') === (ROW_KIND[title] === 'br'))), now].filter(Boolean))];
 export const KINDS = ['scrim', 'scenario drill', 'review', 'individual practice', 'physical / recovery', 'team practice'];
 
 const need = (c, m) => { if (!c) throw new Error(m); };

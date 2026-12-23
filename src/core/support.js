@@ -91,7 +91,8 @@ export const isBlankRow = (r) => !r.athlete && !r.athleteSeen && !r.did && !r.fo
 
 // The AI's reading of a pasted WhatsApp report → rows for the form. roster: { title: [names] }.
 const norm = (s) => String(s || '').toLowerCase().replace(/^(kak|bang|mba|mbak|mas|dek|coach)\s+/, '').replace(/[^a-z0-9]/g, '');
-const TITLE_HINT = [[/mlbb.*(w|women|wanita|putri)|mlbbw/i, 'MLBB Women'], [/mlbb/i, 'MLBB'], [/dota/i, 'Dota 2'], [/pubg/i, 'PUBG Mobile'], [/e-?football/i, 'eFootball'],
+const TITLE_HINT = [[/mlbb.*(w|women|wanita|putri)|mlbbw/i, 'MLBB Women'], [/mlbb/i, 'MLBB'], [/dota/i, 'Dota 2'], [/(\bhok\b|hono[u]?r of kings).*\b(w|women|wanita|putri)\b/i, 'Honor of Kings Women'], [/\bhok\b|hono[u]?r of kings/i, 'Honor of Kings'],
+  [/pubg.*\bpc\b/i, 'PUBG PC'], [/gran turismo|\bgt ?7\b/i, 'Gran Turismo 7'], [/e-?racing/i, 'E-Racing'], [/identity/i, 'Identity V'], [/arena of valor|\baov\b/i, 'Arena of Valor'], [/pubg/i, 'PUBG Mobile'], [/e-?football/i, 'eFootball'],
   [/cs.*(w|women|wanita|putri)/i, 'CS2 Women'], [/\bcs|counter/i, 'CS2']];
 export function titleOf(seen) { const s = String(seen || ''); return TITLE_HINT.find(([re]) => re.test(s))?.[1] || ''; }
 export function findAthlete(name, roster, hintTitle = '') {

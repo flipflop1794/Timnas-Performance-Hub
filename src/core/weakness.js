@@ -2,10 +2,10 @@
 // coach), from a fixed list per kind of game, kept as a separate record (reports themselves never change).
 // The tracker counts labels over a window, compares with the window before, and flags a label that comes
 // back 3 or more times so the staff can turn it into a coaching objective.
-import { tagsOf } from '../../supabase/functions/_shared/scrim_spec.js';
+import { tagsOf, WEAKNESS_TAGS } from '../../supabase/functions/_shared/scrim_spec.js';
 import { shiftDay } from './dates.js';
 
-export { tagsOf };
+export { tagsOf, WEAKNESS_TAGS };
 export const FLAG_AT = 3;
 export const MAX_TAGS = 3;
 

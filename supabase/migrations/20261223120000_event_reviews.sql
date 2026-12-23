@@ -5,6 +5,8 @@
 -- 3. backup_checks: one row per backup that was restored and compared. Written by the nightly job (as the database
 --    owner), read by admins only, never written from the hub. No row for a night means no proven backup for that night.
 -- 4. One more setting in app_config: 'season', the calendar when the Head Coach or an admin changes it.
+-- 5. The seven SEA Games titles that had no team yet (src/core/titles.js). The hub shows a team only once the calendar
+--    says that Indonesia enters, or an admin gives somebody the title. The rows hold nothing until then.
 do $$
 declare t text;
 begin
@@ -51,3 +53,8 @@ grant select on public.backup_checks to authenticated;
 
 alter table public.app_config drop constraint if exists app_config_key_check;
 alter table public.app_config add constraint app_config_key_check check (key in ('runbooks', 'rules', 'pelatnas', 'season'));
+
+insert into public.disciplines (id, short_name, sort_order) values
+  ('Honor of Kings', 'HoK', 8), ('Honor of Kings Women', 'HoK W', 9), ('PUBG PC', 'PUBG', 10), ('Gran Turismo 7', 'GT7', 11),
+  ('E-Racing', 'E-Racing', 12), ('Identity V', 'IDV', 13), ('Arena of Valor', 'AoV', 14)
+on conflict (id) do nothing;

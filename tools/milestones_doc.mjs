@@ -3,6 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { GROUPS, FEATURES, STAGES, SIZES, CHECKED_ON, SEA_EVENTS, LIVE_CHECKS, roadmap } from '../src/core/milestones.js';
+import { isExtra } from '../src/core/titles.js';
 
 const WORD = { done: 'Passed', part: 'Under way', none: 'Not started' };
 const cell = (s) => String(s).replace(/\|/g, '\\|');
@@ -47,7 +48,7 @@ ${FEATURES.filter((f) => f.when === k).map((f) => `| ${cell(f.name.en)}${f.built
 ## Decisions that are not features
 
 - **Hosting plans** (check 4): PB ESI decides.
-- **Which SEA Games titles Indonesia enters** (check 5): PB ESI decides; the hub adds the ones it enters.
+- **Which SEA Games titles Indonesia enters** (check 5): PB ESI decides; the Head Coach writes it in the season calendar, and the teams it enters get their pages.
 - **The target of 70 for practice quality** (check 13): proposed here, the Head Coach confirms or changes it.
 - **Who may see a daily availability status** (check 9): the Head Coach decides with Coach Donny.
 - **Consent of every athlete** before Whoop or a check-in is switched on for them (checks 10 and 11).
@@ -56,7 +57,7 @@ ${FEATURES.filter((f) => f.when === k).map((f) => `| ${cell(f.name.en)}${f.built
 
 | Event | Page in the hub |
 |---|---|
-${SEA_EVENTS.map((e) => `| ${e.name.en} | ${e.title || 'none yet'} |`).join('\n')}
+${SEA_EVENTS.map((e) => `| ${e.name.en} | ${e.title}${isExtra(e.title) ? ' (opens when the calendar says Indonesia enters)' : ''} |`).join('\n')}
 `;
 }
 export const DOC = new URL('../docs/MILESTONES.md', import.meta.url);

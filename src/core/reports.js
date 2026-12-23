@@ -4,13 +4,15 @@ import { cleanRows, rowsFields, rowsText, tiesOf } from './comp_rows.js';
 import { SCRIM_LOG_HEAD, scrimLogRows, isScrimLog } from './scrim_log.js';
 import { MIN_MINUTES, MAX_MINUTES } from './load.js';
 import { round } from './stats.js';
+import { extraBy } from './titles.js';
+import { follow } from './season.js';
 // Daily scrim reports: what a coach writes after a scrim session. One report = one session
 // (one sparring partner). The daily roll-up groups the day's sessions. Reports are not deleted; since
 // V1.36 the author (or the Head Coach, an assistant coach, an admin) can edit one, and the database keeps
 // every earlier version. Correction notes stay available for later follow-ups.
 // Operational data only. Player notes are performance notes: no health, personal or contact details.
 
-export const REPORT_TITLES = ['Dota 2', 'MLBB', 'MLBB Women', 'PUBG Mobile', 'eFootball', 'CS2', 'CS2 Women'];
+export const REPORT_TITLES = follow(['Dota 2', 'MLBB', 'MLBB Women', 'PUBG Mobile', 'eFootball', 'CS2', 'CS2 Women']);
 
 // How each game records a result, and which game-specific detail a coach is asked for.
 export const GAME_SPEC = {
@@ -21,7 +23,10 @@ export const GAME_SPEC = {
   eFootball: { mode: 'wl', unit: 'matches', detail: 'Formation, tactics and goals', hint: 'e.g. 4-2-3-1 presets; conceded from set pieces; goals 5 for, 3 against' },
   CS2: { mode: 'wl', unit: 'maps', detail: 'Maps and round scores', hint: 'e.g. Mirage 13-9 (CT 8-4), Inferno 10-13; utility timing on B site' },
   'CS2 Women': { mode: 'wl', unit: 'maps', detail: 'Maps and round scores', hint: 'e.g. Mirage 13-9 (CT 8-4), Inferno 10-13; utility timing on B site' },
+  ...extraBy('spec'),
 };
+// Titles scored in points say "matches", racing says "races": one word for the form, the sentences and the exports.
+export const unitOf = (title, n = 2) => { const u = GAME_SPEC[title]?.unit || 'matches'; return n === 1 ? (u === 'matches' ? 'match' : u.slice(0, -1)) : u; };
 export const PROGRESS = [
   [1, 'Far from the plan'], [2, 'Mostly off the plan'], [3, 'Partly followed the plan'], [4, 'Mostly followed the plan'], [5, 'Followed the plan well'],
 ];
@@ -58,13 +63,13 @@ export function scrimReport(x) {
   if (rf) x = { ...x, ...(rf.played ? { played: rf.played, points: rf.points, avgPlacement: rf.avg, chicken: rf.chicken } : { won: rf.won, lost: rf.lost, drawn: rf.drawn }) };
   let result;
   if (spec.mode === 'points') {
-    const played = int(x.played, 'Matches played'); const points = int(x.points, 'Points');
-    need(played, 'Matches played is required (at least 1).'); need(points != null, 'Total points is required.');
-    const avgPlacement = num(x.avgPlacement); if (avgPlacement != null) need(avgPlacement >= 1 && avgPlacement <= 25, 'Average placement must be between 1 and 25.');
+    const races = spec.unit === 'races'; const played = int(x.played, races ? 'Races' : 'Matches played'); const points = int(x.points, 'Points');
+    need(played, races ? 'The number of races is required (at least 1).' : 'Matches played is required (at least 1).'); need(points != null, 'Total points is required.');
+    const avgPlacement = num(x.avgPlacement); if (avgPlacement != null) need(avgPlacement >= 1 && avgPlacement <= 25, races ? 'Average finishing place must be between 1 and 25.' : 'Average placement must be between 1 and 25.');
     const wins = int(x.chicken, 'Wins') ?? 0;
-    need(wins <= played, `Wins (${wins}) cannot be more than matches played (${played}).`);
-    if (avgPlacement != null && wins) need(avgPlacement >= 1 && (wins < played || avgPlacement === 1), 'Average placement must be 1 when every match was a win.');
-    result = { mode: 'points', played, points, avgPlacement, wins };
+    need(wins <= played, races ? `Wins (${wins}) cannot be more than races played (${played}).` : `Wins (${wins}) cannot be more than matches played (${played}).`);
+    if (avgPlacement != null && wins) need(avgPlacement >= 1 && (wins < played || avgPlacement === 1), races ? 'Average finishing place must be 1 when every race was won.' : 'Average placement must be 1 when every match was a win.');
+    result = { mode: 'points', played, points, avgPlacement, wins, ...(races ? { unit: 'races' } : {}) };
   } else {
     const won = int(x.won, 'Won') ?? 0; const lost = int(x.lost, 'Lost') ?? 0; const drawn = int(x.drawn, 'Drawn') ?? 0;
     need(won + lost + drawn > 0, `Record at least one ${spec.unit.slice(0, -1)} played (won, lost or drawn).`);
@@ -94,7 +99,7 @@ export function addNote(report, { text, by }) {
 }
 
 export const resultText = (r) => (r.mode === 'points'
-  ? `${r.points} pts in ${r.played} match${r.played === 1 ? '' : 'es'}${r.avgPlacement != null ? `, avg place ${r.avgPlacement}` : ''}${r.wins ? `, ${r.wins} win${r.wins === 1 ? '' : 's'}` : ''}`
+  ? `${r.points} pts in ${r.played} ${r.unit === 'races' ? 'race' : 'match'}${r.played === 1 ? '' : r.unit === 'races' ? 's' : 'es'}${r.avgPlacement != null ? `, avg place ${r.avgPlacement}` : ''}${r.wins ? `, ${r.wins} win${r.wins === 1 ? '' : 's'}` : ''}`
   : `${r.won}-${r.lost}${r.drawn ? `-${r.drawn}` : ''}`);
 
 const dayDiff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
@@ -188,7 +193,7 @@ const WA = {
 const FIX_ID = { Fixed: 'Sudah beres', 'Better, not fixed yet': 'Membaik, belum beres', 'No change': 'Belum berubah', 'Not practised today': 'Tidak dilatih hari ini' };
 export function reportWhatsApp(r, lang = 'id') {
   const L = WA[lang] || WA.id; const id = lang === 'id';
-  const res = id ? resultText(r.result).replace(/ pts in (\d+) match(es)?/, ' poin dari $1 match').replace(/, avg place /, ', rata-rata posisi ').replace(/, (\d+) wins?$/, ', $1 menang') : resultText(r.result);
+  const res = id ? resultText(r.result).replace(/ pts in (\d+) (match|race)(?:es|s)?/, (m, n, u) => ` poin dari ${n} ${u === 'race' ? 'balapan' : 'match'}`).replace(/, avg place /, ', rata-rata posisi ').replace(/, (\d+) wins?$/, ', $1 menang') : resultText(r.result);
   const body = [
     `${L.result}: ${res}`,
     r.focus && `${L.focus}: ${r.focus}`,
@@ -215,7 +220,7 @@ export function reportsSheets(reports, { titles = REPORT_TITLES, asOf = localDay
   const summary = present.map((t) => {
     const s = reportSummary(reports, t, asOf); const pts = GAME_SPEC[t].mode === 'points';
     const all = reports.filter((r) => r.title === t);
-    return [t, all.length, s.sessions, s.sessions ? (pts ? `${s.points} pts in ${s.matches} matches` : `${s.won}-${s.lost}${s.drawn ? `-${s.drawn}` : ''}`) : '', s.progress ?? '', s.last ? s.last.date : '', s.carryOver?.adjust || ''];
+    return [t, all.length, s.sessions, s.sessions ? (pts ? `${s.points} pts in ${s.matches} ${unitOf(t)}` : `${s.won}-${s.lost}${s.drawn ? `-${s.drawn}` : ''}`) : '', s.progress ?? '', s.last ? s.last.date : '', s.carryOver?.adjust || ''];
   });
   sheets.push({ name: 'Summary', columns: [{ header: 'Title', width: 16 }, { header: 'Reports (all)', width: 12 }, { header: 'Sessions, last 7 days', width: 14 },
     { header: 'Result, last 7 days', width: 22 }, { header: 'Plan followed, 7-day average (1–5)', width: 16 }, { header: 'Last report', width: 12 }, { header: 'Next session starts from', width: 60, wrap: true }], rows: summary });
@@ -223,7 +228,7 @@ export function reportsSheets(reports, { titles = REPORT_TITLES, asOf = localDay
     const pts = GAME_SPEC[t].mode === 'points'; const spec = GAME_SPEC[t];
     const mine = reports.filter((r) => r.title === t).sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     const result = pts
-      ? [{ header: 'Matches', width: 9 }, { header: 'Points', width: 8 }, { header: 'Avg place', width: 9 }, { header: 'Match wins', width: 9 }]
+      ? [{ header: spec.unit === 'races' ? 'Races' : 'Matches', width: 9 }, { header: 'Points', width: 8 }, { header: 'Avg place', width: 9 }, { header: spec.unit === 'races' ? 'Race wins' : 'Match wins', width: 9 }]
       : [{ header: `${spec.unit[0].toUpperCase()}${spec.unit.slice(1)} won`, width: 9 }, { header: `${spec.unit[0].toUpperCase()}${spec.unit.slice(1)} lost`, width: 9 }, ...(t === 'eFootball' ? [{ header: 'Drawn', width: 8 }] : [])];
     const columns = [{ header: 'Date', width: 11 }, { header: 'Time', width: 10 }, { header: 'Sparring partner', width: 20 }, { header: 'Partner level', width: 16 }, { header: 'Format', width: 10 },
       { header: 'Result', width: 14 }, ...result,

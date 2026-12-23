@@ -1,4 +1,5 @@
 // V1.64 the season calendar as the staff change it: an event added, moved, cancelled, its results, the SEA Games entries.
+import { isExtra } from '../src/core/titles.js';
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { SEASON, applySeason, seasonList, cancelledEvents, announced, seaEntries, nextEvent, countdown, upcomingEvents, matchEvents, eventOn, eventById, playedEvents, lastEvent, onLine } from '../src/core/season.js';
@@ -61,10 +62,10 @@ test('a damaged setting never breaks the calendar', () => {
 
 test('SEA Games entries: 13 events with an id that never changes; an event Indonesia does not enter needs no page (check 5)', () => {
   assert.equal(SEA_EVENTS.length, 13); assert.equal(new Set(SEA_EVENTS.map((e) => e.id)).size, 13); assert.deepEqual(SEA_EVENTS.map((e) => e.id).slice(0, 5), ['mlbb-men', 'mlbb-women', 'efootball-mobile', 'efootball-mixed', 'pubg-mobile']);
-  const five = () => roadmap({}, '2026-12-23').items.find((m) => m.n === 5); assert.match(five().now.en, /^5 of 13\. Missing: Honor of Kings men/);
-  const rows = Object.fromEntries(SEA_EVENTS.map((e) => [e.id, { state: e.title ? 'enter' : 'skip', owner: e.id === 'mlbb-men' ? ' Coach  A ' : '' }])); rows['hok-men'] = { state: 'enter', owner: '' }; rows['hok-women'] = { state: 'maybe', owner: '' };
+  const five = () => roadmap({}, '2026-12-23').items.find((m) => m.n === 5); assert.match(five().now.en, /^5 of 13\. Pages ready, waiting for the decision to enter: Honor of Kings men/);
+  const rows = Object.fromEntries(SEA_EVENTS.map((e) => [e.id, { state: isExtra(e.title) ? 'skip' : 'enter', owner: e.id === 'mlbb-men' ? ' Coach  A ' : '' }])); rows['hok-men'] = { state: 'maybe', owner: '' }; rows['hok-women'] = { state: 'maybe', owner: '' }; rows['identity-v'] = { state: 'enter', owner: '' };
   const doc = withEntries({ events: [1] }, rows, { by: 'Head Coach', at: 'now' }); assert.deepEqual([doc.events, doc.entriesBy, doc.entries['mlbb-men'], doc.entries['hok-women']], [[1], 'Head Coach', { state: 'enter', owner: 'Coach A' }, undefined]);
-  applySeason(doc); assert.equal(seaEntries()['gran-turismo'].state, 'skip'); assert.match(five().now.en, /^5 of 7\. Missing: Honor of Kings men, Honor of Kings women\. Not entered: PUBG PC team/); assert.equal(five().status, 'part');
-  rows['hok-men'].state = 'skip'; rows['hok-women'].state = 'skip'; applySeason(withEntries(null, rows, { by: 'H' })); assert.equal(five().status, 'done');
+  applySeason(doc); assert.equal(seaEntries()['gran-turismo'].state, 'skip'); assert.match(five().now.en, /^6 of 8\. Pages ready, waiting for the decision to enter: Honor of Kings men, Honor of Kings women\. Not entered: PUBG PC team/); assert.equal(five().status, 'part');
+  rows['hok-men'].state = 'enter'; rows['hok-women'].state = 'skip'; applySeason(withEntries(null, rows, { by: 'H' })); assert.equal(five().status, 'done');
   assert.throws(() => withEntries(null, { 'mlbb-men': { state: 'enter', owner: 'Coach 081234567890' } }, { by: 'H' }), /phone/);
 });

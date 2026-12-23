@@ -6,7 +6,7 @@ import { sessionLoad } from './load.js';
 import { rosterState } from './roster_check.js';
 import { reviewToDo, openChanges } from './event_review.js';
 import { daysUntil } from './season.js';
-import { SEA_TITLES, REPORTS_A_WEEK, CARD_DAYS } from './milestones.js';
+import { seaTitles, REPORTS_A_WEEK, CARD_DAYS } from './milestones.js';
 
 export function weekDays(asOf) {
   const wd = (new Date(`${asOf}T00:00:00Z`).getUTCDay() + 6) % 7; const from = shiftDay(asOf, -wd);
@@ -18,7 +18,7 @@ export function weekStatus(title, state = {}, asOf = localDay()) {
   const s = { reports: [], scrims: [], reviews: [], rosterChecks: [], rosters: {}, matches: [], cards: {}, on: {}, ...state };
   const W = weekDays(asOf); const mine = s.reports.filter((r) => r.title === title && r.date >= W.from && r.date <= W.to);
   // Four reports a week are asked of the SEA Games titles only (check 7 of the roadmap); the others are counted, not chased.
-  const want = SEA_TITLES.includes(title) ? REPORTS_A_WEEK : null; const open = [];
+  const want = seaTitles().includes(title) ? REPORTS_A_WEEK : null; const open = [];
   if (want && mine.length < want) open.push({ k: 'reports', n: want - mine.length });
   const late = s.scrims.filter((x) => x.title === title && x.status === 'planned' && x.date < asOf && x.date >= shiftDay(asOf, -14)).length; if (late) open.push({ k: 'results', n: late });
   const bare = mine.filter((r) => sessionLoad(r) == null).length; if (bare) open.push({ k: 'load', n: bare });

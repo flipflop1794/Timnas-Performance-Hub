@@ -107,8 +107,8 @@ nav.tabs button.more:hover{color:var(--ink);border-color:var(--muted)}
   body{padding-left:var(--rail-w)}
   .rail{position:fixed;inset:0 auto 0 0;z-index:30;width:var(--rail-w);display:grid;grid-template:auto minmax(0,1fr) / minmax(0,1fr);padding:max(16px,env(safe-area-inset-top,0px)) 12px 12px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.4) transparent}
   .brand{padding:0 0 13px 6px}.edition{position:absolute;top:max(18px,env(safe-area-inset-top,0px));right:18px}
-  .titles{--row:clamp(25px,calc((100vh - 262px)/15),35px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(var(--n,14),auto) minmax(8px,1fr);grid-auto-rows:auto;gap:1px 6px}
-  .titles button[data-go]{grid-column:1/-1;display:flex;align-items:center;gap:11px;min-height:var(--row);padding:0 9px;border-radius:8px;font-weight:600;font-size:14px;line-height:1.2;text-align:left}
+  .titles{--row:clamp(25px,calc((100vh - 262px)/max(15,var(--b,15))),35px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(var(--n,14),max-content) minmax(max-content,1fr);grid-auto-rows:max-content;gap:1px 6px}
+  .titles button[data-go]{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:var(--row);padding:0 6px 0 9px;border-radius:8px;font-weight:600;font-size:14px;line-height:1.2;text-align:left}
   .titles button[data-go]:not([aria-pressed="true"]):hover{background:rgba(255,255,255,.13)}
   .titles button[data-go] .ico{width:22px;height:17px}
   .titles .grp{grid-column:1/-1;padding:9px 9px 3px}
@@ -235,6 +235,8 @@ ul.rows.teams>li{align-items:start;padding:11px 0}ul.rows.teams>li>.r-n{padding-
 ul.rows .today>li{padding:0 0 8px;border:0}ul.rows .today>li:last-child{padding-bottom:0}
 @media (max-width:640px){.attention ul.rows>li,ul.rows.teams>li{grid-template-columns:minmax(0,1fr) auto}.attention ul.rows>li>.tag,ul.rows.teams>li>.r-n{grid-column:1/-1}ul.rows.teams>li>.r-m{grid-column:1/-1}ul.rows.teams>li>.btn{justify-self:start;margin-top:4px}ul.rows.teams.short>li>:is(.r-n,.r-m){grid-column:1}ul.rows.teams.short>li>.btn{grid-column:2;grid-row:1/span 2;align-self:center;margin:0}ul.rows.wide-tag>li{grid-template-columns:104px minmax(0,1fr) auto}}
 /* Dates and what happens: side by side with room, the date above the text in a narrow panel or on a phone. */
+ul.rows.steps>li{grid-template-columns:minmax(150px,max-content) minmax(0,1fr) auto;min-height:49px}
+@media (max-width:640px){ul.rows.steps>li{grid-template-columns:minmax(0,1fr) auto;padding:11px 0}ul.rows.steps>li>:is(.r-m,.toolbar){grid-column:1/-1}ul.rows.steps>li>.tag{grid-column:2;grid-row:1}ul.rows.steps>li>.toolbar{margin-top:6px}}
 ul.rows.days{container-type:inline-size}
 @container (max-width:430px){ul.rows.days>li{grid-template-columns:minmax(0,1fr) auto}ul.rows.days>li>:is(.r-n,.r-m){grid-column:1}ul.rows.days>li>:is(.btn,.tag,a){grid-column:2;grid-row:1/span 2;align-self:center}}
 ul.rows.teams.short>li{align-items:center}ul.rows.teams.short>li>.r-n{padding-top:0}
@@ -441,7 +443,7 @@ button.tick.on{background:var(--good);border-color:var(--good)}
 .person[open]>summary .btn{background:var(--raised)}
 .person>:not(summary){margin:0 0 12px 52px}
 .objpick.two{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:6px 18px}
-.objpick label{display:flex;gap:8px;align-items:flex-start}.objpick label input{flex:none;margin-top:2px}
+.objpick.two>p{grid-column:1/-1;margin:6px 0 0}.objpick label{display:flex;gap:8px;align-items:flex-start}.objpick label input{flex:none;margin-top:2px}
 @media (max-width:760px){.person>summary{grid-template-columns:38px minmax(0,1fr) auto}.person .p-r,.person .p-t{grid-column:2/-1}.person .btn{grid-column:3;grid-row:1}.person>:not(summary){margin-left:0}}
 
 /* ---------- product roadmap (Staff): the twenty checks as one scoreboard, five groups of four, then one row each ---------- */
@@ -496,6 +498,12 @@ ul.rows.wk-l>li{grid-template-columns:auto minmax(0,1fr) auto}.wk-l .crest{width
 .sheet.tight .sh-in{padding-top:18px}.tight .sh-say{margin-bottom:12px;font-size:21px}.tight .sh-t tbody>tr:first-child>td{height:46px}.tight .sh-l>td{padding-bottom:8px!important;font-size:13.5px}.tight .sh-two{margin-top:14px}.tight .sh-two li{padding-block:3px;font-size:13.5px}.tight .sh-two li::before{top:9px}.tight .sh-f{margin-top:10px;padding-bottom:16px}
 @media (min-width:1180px){.ws.two{grid-template-columns:minmax(320px,1fr) minmax(0,794px);align-items:start}}
 @media (min-width:820px){.sheet{aspect-ratio:210/297}}
+@media print,(min-width:820px){   /* more than seven teams: still one page, with every field full */
+  .sheet.many .sh-top{padding:18px 36px 14px}.many .sh-h{font-size:27px}.many .sh-e b{font-size:19px}.sheet.many .sh-in{padding-top:13px}.many .sh-say{margin-bottom:8px;font-size:18px;line-height:1.25}
+  .many .sh-t{font-size:13px}.many .sh-t th{padding-bottom:3px;font-size:11.5px}.many .sh-t td{line-height:1.12}.many .sh-t tbody>tr:first-child>td{height:29px}.many .sh-t td>b{line-height:1.12}.many .sh-t :is(.sh-r,.sh-x)>span{display:block;font-size:11px;line-height:1.12}
+  .many .sh-t .sh-n .crest{width:24px;height:24px;margin-right:9px;border-radius:5px 5px 8px 8px;font-size:10.5px}.many .sh-t .sh-n>b{font-size:13.5px}.many .sh-t :is(.sh-r,.sh-qn)>b{font-size:14px}.many .sh-qn>span{font-size:11.5px}
+  .many .sh-5 .last5 i{min-width:20px;height:18px;font-size:10.5px}.many .sh-qn{margin-bottom:2px}.many .sh-q .meter{height:5px}.many .sh-l>td{padding:0 0 4px 33px!important;font-size:12px;line-height:1.15!important}
+  .many .sh-two{gap:12px 24px;margin-top:10px}.many .sh-two h3{margin-bottom:1px;font-size:15px;line-height:1.25}.many .sh-two li{padding-block:1.5px;font-size:12px;line-height:1.3}.many .sh-two li::before{top:7px}.many .sh-f{margin-top:7px;padding-top:8px;padding-bottom:13px;font-size:11px;line-height:1.4}}
 @media (max-width:640px){
   .sh-top{padding:18px 16px 16px}.sh-h{font-size:25px}.sh-e{text-align:left}.sh-e b{font-size:18px}.sh-in{padding:18px 16px 0}.sh-say{font-size:20px}.sh-f{padding:12px 16px 18px}.sh-two{grid-template-columns:1fr}
   .sh-t thead{display:none}.sh-t,.sh-t tbody{display:block}.sh-t tbody{padding:11px 0}.sh-t tbody>tr:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px 14px;align-items:center}.sh-t tbody>tr:first-child>td{height:auto;padding:0}.sh-r{text-align:right!important}

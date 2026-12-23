@@ -51,7 +51,7 @@ export function weeklyBrief({ asOf, cycle, scrims, rivals, tiers, checkins, rost
     lines.push('|---|---|---|---|---|---|');
     for (const [t, s] of repRows) {
       const pts = GAME_SPEC[t.id]?.mode === 'points';
-      lines.push(`| ${t.id} | ${s.sessions} | ${s.sessions ? (pts ? T(`${s.points} pts in ${s.matches} matches`, `${s.points} poin dalam ${s.matches} pertandingan`) : `${s.won}-${s.lost}${s.drawn ? `-${s.drawn}` : ''}`) : '—'} | ${s.progress ?? '—'}${s.trend === 'up' ? ' ↑' : s.trend === 'down' ? ' ↓' : ''} | ${s.last ? day(s.last.date) : T('none', 'belum ada')} | ${s.carryOver ? s.carryOver.adjust.replace(/\|/g, '/') : '—'} |`);
+      lines.push(`| ${t.id} | ${s.sessions} | ${s.sessions ? (pts ? T(`${s.points} pts in ${s.matches} ${GAME_SPEC[t.id].unit}`, `${s.points} poin dalam ${s.matches} ${GAME_SPEC[t.id].unit === 'races' ? 'balapan' : 'pertandingan'}`) : `${s.won}-${s.lost}${s.drawn ? `-${s.drawn}` : ''}`) : '—'} | ${s.progress ?? '—'}${s.trend === 'up' ? ' ↑' : s.trend === 'down' ? ' ↓' : ''} | ${s.last ? day(s.last.date) : T('none', 'belum ada')} | ${s.carryOver ? s.carryOver.adjust.replace(/\|/g, '/') : '—'} |`);
     }
   }
   const main = Object.values(tiers).filter((x) => x.tier === 'main threat');

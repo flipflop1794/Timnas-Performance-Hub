@@ -3,7 +3,7 @@
 // basketball hubs open with (docs/HUB_V1_63.md), drawn from the records the staff already keep: nothing new to type,
 // team level only, no scores of people and no win chances. Text is written here in both languages.
 import { MONO } from './icons.js';
-import { countdown, upcomingEvents, onLine, lastEvent, announced, FINISH } from '../core/season.js';
+import { countdown, upcomingEvents, onLine, lastEvent, announced, FINISH, SEASON_TITLES } from '../core/season.js';
 import { MONTHS, niceDay, niceRange, shiftDay, weekdayOf } from '../core/dates.js';
 import { headCoachOf } from '../core/people.js';
 import { lastResults } from '../core/reports.js';
@@ -37,7 +37,8 @@ export function squadUi({ S, esc, tag, reviewLine = () => '' }) {
   const day = (iso) => niceDay(iso, S.lang);
   const place = (e) => esc(T(e.place.en, e.place.id));
   const when = (e) => (e.month ? `${MONTHS[S.lang === 'id' ? 'id' : 'en'][+e.start.slice(5, 7) - 1]} ${e.start.slice(0, 4)}` : e.end ? niceRange(e.start, e.end, S.lang) : T(`from ${day(e.start)}`, `mulai ${day(e.start)}`));
-  const eventTitles = (e) => (e.titles.length >= 7 ? T('All titles', 'Semua title') : e.titles.join(', '));
+  // "All" only when it is all of them; a long list is counted, because the season line has room for a few names.
+  const eventTitles = (e) => (SEASON_TITLES.every((t) => e.titles.includes(t)) ? T('All titles', 'Semua title') : e.titles.length > 6 ? T(`${e.titles.length} titles`, `${e.titles.length} title`) : e.titles.join(', '));
 
   // How the last event went, and what is announced without a date: the line under the season.
   function past(asOf, titles) {

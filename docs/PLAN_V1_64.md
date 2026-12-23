@@ -25,4 +25,10 @@ The aim is option A of the report of 23 December: **get it used**. The checks ar
 | 7 | Faster first visit: parts most people never open load only when needed | 18 | Under 3 seconds on slow 4G (simulated) |
 | 8 | Second polish round: Indonesian texts, keyboard, dark mode, long pages, empty pages | 18 | No sideways scroll, no English left in Indonesian, no page without a next step |
 | 9 | If time is left: the season calendar the Head Coach can edit, then the SEA Games events that are missing | 1, 5 | A new event moves every countdown |
+| 9b | Rivals of the coming events can be scouted, not only the nations that were at WEC 2026 | 15 | A note about any nation on the calendar can be saved |
+| 9c | Pages for the seven SEA Games titles the hub does not cover, shown once the calendar says Indonesia enters them | 5 | Setting an event to "Enters" opens the team for everyone, without a new version of the site |
+| 10 | Accessibility and keyboard check on every page | 18 | No serious finding left, and every form can be filled without a mouse |
+| 11 | One page per athlete, from what is already recorded | 8 | A coach sees the last sessions, the notes and the open tasks of one player on one page |
+| 12 | Who can train today: one tap per player, seen by the coach, without a health reason | 9 | Off until the database update; no medical detail anywhere on it |
+| 13 | Match day without internet: the pages of match day stay on the device | 17 | The page opens with the network off, and says how old it is |
 | Last | Release note, full test run, the five-page report | | Sent before the block ends |

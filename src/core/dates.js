@@ -21,8 +21,9 @@ export const MONTHS = {
 export const WEEKDAYS = { en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], id: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'] };
 export const weekdayOf = (iso, lang = 'en') => (WEEKDAYS[lang] || WEEKDAYS.en)[new Date(`${iso}T00:00:00Z`).getUTCDay()];
 export function niceDay(iso, lang = 'en', asOf = localDay()) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); const mon = m && (MONTHS[lang] || MONTHS.en)[m[2] - 1];
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(iso || ''); const mon = m && (MONTHS[lang] || MONTHS.en)[m[2] - 1];
   if (!mon) return String(iso ?? '');
+  if (!m[3]) return `${mon} ${m[1]}`;   // a result of which only the month is known: "Dec 2025"
   return `${+m[3]} ${mon}${m[1] === asOf.slice(0, 4) ? '' : ` ${m[1]}`}`;
 }
 // "11–17 Jan 2027", "28 Dec – 3 Jan 2027": the month and the year are written once when they are the same.

@@ -180,6 +180,7 @@ export const GUIDE = [
       'Between games: per game, side, outcome, worked, failed, one required adjustment. Coaching-contact rules are still unconfirmed with IESF.',
       'Tournament → Event review: within two weeks after an event each team writes what worked and what changes, each change with a name and a day.',
       'Tournament → Season calendar: every event we prepare for, and which SEA Games events Indonesia enters. The Head Coach and admins add, move or cancel an event; every countdown follows.',
+      'Seven SEA Games titles have pages ready but no place in the menu yet: Honor of Kings, Honor of Kings Women, PUBG PC, Gran Turismo 7, E-Racing, Identity V, Arena of Valor. Set one to "Enters" in the season calendar and its team appears for everyone, with its first four steps. An admin can also open one for a single person under Staff → Users & access.',
     ] },
     { title: 'Pekan turnamen', steps: [
       'Turnamen → Runbook hari pertandingan: checklist H-1 sampai mulai pertandingan per title. Tertulis "belum disepakati" sampai staf mengubahnya.',
@@ -187,6 +188,7 @@ export const GUIDE = [
       'Antar game: per game, side, hasil, yang berhasil, yang gagal, satu penyesuaian wajib. Aturan kontak pelatih masih belum dikonfirmasi IESF.',
       'Turnamen → Evaluasi event: dalam dua minggu setelah event, tiap tim menulis yang berhasil dan yang diubah, tiap perubahan dengan nama dan tanggal.',
       'Turnamen → Kalender musim: semua event yang kita persiapkan, dan nomor SEA Games mana yang diikuti Indonesia. Pelatih Kepala dan admin menambah, memindahkan, atau membatalkan event; semua hitung mundur mengikuti.',
+      'Tujuh title SEA Games sudah punya halaman tetapi belum ada di menu: Honor of Kings, Honor of Kings Women, PUBG PC, Gran Turismo 7, E-Racing, Identity V, Arena of Valor. Ubah salah satunya menjadi "Ikut" di kalender musim, lalu timnya muncul untuk semua orang, lengkap dengan empat langkah pertama. Admin juga bisa membukanya untuk satu orang saja di Staf → Pengguna & akses.',
     ] }),
   S('cycle', null, { en: 'All staff', id: 'Semua staf' }, 'staff-cycle',
     { title: 'Proposals, approvals and player plans', steps: [

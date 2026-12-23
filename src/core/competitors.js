@@ -1,5 +1,5 @@
 import { localDay, dayAt } from './dates.js';
-import { seasonList, daysUntil } from './season.js';
+import { seasonList, daysUntil, follow } from './season.js';
 // Competitor fields and verified notes per title. Fields as published on wec.iesf.org (read 3 Nov 2026).
 // Notes come from the project decision log with their dates; staff add more in the hub. Threat tiers are
 // staff judgements, never computed.
@@ -129,6 +129,25 @@ EVENTS.push(
   { title: 'eFootball', event: 'FIFAe World Cup 2024 Riyadh, console 2v2', date: '2024-12', gold: 'Indonesia', silver: 'Brazil', bronze: [], source: 'FIFA — inside.fifa.com' },
   { title: 'eFootball', event: 'Asian Esports Games 2024 Bangkok, mobile', date: '2024-11', gold: 'Thailand', silver: 'Malaysia', bronze: ['India'], source: 'aesf.com (one source)', check: true },
 );
+// V1.64, read 23 Dec 2026: the SEA Games titles that open with the calendar (titles.js). In Honor of Kings the clubs of a
+// country play for it at the Nation Clash.
+const AG26_HOK = 'gizmologi.id (Honor of Kings at the Asian Games); sheepesports.com, medal table';
+EVENTS.push(
+  { title: 'Honor of Kings', event: 'HoK Nation Clash 2026 Penang', date: '2026-11-29', gold: 'China', silver: 'Malaysia', bronze: ['Indonesia'], extra: 'Two clubs per country. Final 4–0; Indonesia beat the Philippines 4–3 for third place.', source: 'gadgetpilipinas.net; boomesports.gg' },
+  { title: 'Honor of Kings', event: 'Asian Games 2026 Aichi-Nagoya', date: '2026-09-28', gold: 'China', silver: 'Malaysia', bronze: ['Philippines', 'Hong Kong, China'], extra: 'Final 4–0. Indonesia went out in the quarterfinal, 0–2 against China.', source: AG26_HOK },
+  { title: 'Honor of Kings', event: 'HoK Nation Clash 2025', date: '2025-10-26', gold: 'Malaysia', silver: 'Philippines', bronze: [], extra: 'Two clubs per country. Final 4–0.', source: 'skor.id; gmanetwork.com' },
+  { title: 'PUBG PC', event: 'PUBG Nations Cup 2026 Seoul', date: '2026-06-28', gold: 'Brazil', silver: 'South Korea', bronze: [], extra: 'Brazil 124 points, South Korea 119. Thailand 6th with 96, Vietnam 7th with 94, the Philippines 14th with 55, Indonesia 16th with 46.', source: 'invenglobal.com; players.com.ua (the lower places: one source)', check: true },
+  { title: 'PUBG PC', event: 'PUBG Nations Cup 2025 Seoul', date: '2025-07-27', gold: 'Vietnam', silver: 'China', bronze: ['Thailand'], extra: 'Vietnam 216 points in 18 matches.', source: 'pubgesports.com/en/news/8985; talkesport.com' },
+  { title: 'Gran Turismo 7', event: 'Asian Games 2026 Aichi-Nagoya', date: '2026-09', gold: 'Malaysia', silver: 'Saudi Arabia', bronze: ['South Korea'], extra: 'Malaysia 36 points, Saudi Arabia and South Korea 25 each. Indonesia fifth with 19.', source: 'inet.detik.com/esport/d-8675537 (one source)', check: true },
+  { title: 'Gran Turismo 7', event: 'TGR Asia Esports GT Championship 2026 Kuala Lumpur, by country', date: '2026-11-15', gold: 'Indonesia', silver: 'Philippines', bronze: ['Singapore'], extra: 'An Indonesian driver won all three races.', source: 'pokde.net; autoindustriya.com' },
+  { title: 'Gran Turismo 7', event: 'TGR Asia Esports GT Championship 2025, by country', date: '2025-11', gold: 'Indonesia', silver: null, bronze: [], extra: 'Second and third place not found.', source: 'aap.com.au; techedt.com' },
+  { title: 'Identity V', event: 'Asian Games 2026 Aichi-Nagoya', date: '2026-09-30', gold: 'China', silver: 'Japan', bronze: ['Malaysia', 'Chinese Taipei'], extra: 'Played on a version made for the Games. Indonesia went out in the group.', source: 'malaymail.com, 30 Sep 2026; taipeitimes.com, 1 Oct 2026; jabar.antaranews.com' },
+  { title: 'Arena of Valor', event: 'SEA Games 2025 Bangkok, men', date: '2025-12', gold: 'Vietnam', silver: 'Thailand', bronze: ['Laos'], source: 'talkesport.com/wiki/sea-games/2025 (one source)', check: true },
+  { title: 'Arena of Valor', event: 'SEA Games 2025 Bangkok, women', date: '2025-12', gold: 'Vietnam', silver: 'Laos', bronze: ['Timor-Leste'], extra: 'Thailand withdrew after a disqualification.', source: 'esportsinsider.com; e.vnexpress.net' },
+  { title: 'Arena of Valor', event: 'Asian Games 2022 Hangzhou', date: '2023-09', gold: 'China', silver: 'Malaysia', bronze: ['Thailand'], source: 'esports.net, medal tally' },
+  { title: 'Arena of Valor', event: 'SEA Games 2021 Hanoi', date: '2022-05', gold: 'Thailand', silver: 'Vietnam', bronze: ['Malaysia'], extra: 'Indonesia did not enter.', source: 'liputan6.com (one source)', check: true },
+  { title: 'Arena of Valor', event: 'SEA Games 2019 Philippines', date: '2019-12', gold: 'Thailand', silver: 'Indonesia', bronze: ['Vietnam'], extra: 'Final 3–0.', source: 'oneesports.gg' },
+);
 // Results of nations in our fields that are not already visible from an event podium above.
 export const FORM = [
   { title: 'MLBB', nation: 'Türkiye', date: '2025-12-07', event: 'WEC25 Kuala Lumpur', result: 'Bronze: beat Indonesia in the bronze match. First European MLBB medal at a WEC.', source: `${IESF25}; medcom.id` },
@@ -180,6 +199,20 @@ export const FORM = [
   { title: 'eFootball', nation: 'Thailand', date: '2025-12-13', event: 'FIFAe World Cup 25 ft. eFootball', result: 'Mobile champion.', source: 'FIFA — inside.fifa.com' },
   { title: 'eFootball', nation: 'Brazil', date: '2025-07', event: 'eFootball Championship 2025 World Finals, Tokyo', result: 'Mobile division won by Brazil\'s Juninho (individual event).', source: 'gekisaka.jp; sportsdunia.com', check: true, club: true },
 ];
+// V1.64, read 23 Dec 2026: rivals in the SEA Games titles that open with the calendar.
+FORM.push(
+  { title: 'Honor of Kings', nation: 'Philippines', date: '2026-11-29', event: 'HoK Nation Clash 2026 Penang', result: 'Fourth: lost 3–4 to Indonesia.', source: 'boomesports.gg' },
+  { title: 'Honor of Kings', nation: 'Thailand', date: '2026-09', event: 'Asian Games 2026 Aichi-Nagoya', result: 'Out in the group; lost 0–2 to Indonesia.', source: 'gizmologi.id (one source)', check: true },
+  { title: 'Honor of Kings Women', nation: 'Philippines', date: '2026-02', event: 'Honor of Kings Women’s Series 3, Jakarta', result: 'Philippine club HYVE won the final 2–0 against AG Global of Malaysia.', source: 'gmanetwork.com', club: true },
+  { title: 'Honor of Kings Women', nation: 'Malaysia', date: '2026-02', event: 'Honor of Kings Women’s Series 3, Jakarta', result: 'Malaysian club AG Global, the champion before, lost the final 0–2.', source: 'gmanetwork.com', club: true },
+  { title: 'PUBG PC', nation: 'Thailand', date: '2026-06-28', event: 'PUBG Nations Cup 2026 Seoul', result: 'Sixth with 96 points.', source: 'players.com.ua (one source)', check: true },
+  { title: 'PUBG PC', nation: 'Vietnam', date: '2026-06-28', event: 'PUBG Nations Cup 2026 Seoul', result: 'Seventh with 94 points.', source: 'players.com.ua (one source)', check: true },
+  { title: 'PUBG PC', nation: 'Philippines', date: '2026-06-28', event: 'PUBG Nations Cup 2026 Seoul', result: '14th with 55 points.', source: 'players.com.ua (one source)', check: true },
+  { title: 'Gran Turismo 7', nation: 'Malaysia', date: '2026-11-15', event: 'TGR Asia Esports GT Championship 2026 Kuala Lumpur', result: 'Fourth by country with 81 points, as many as Singapore in third.', source: 'pokde.net' },
+  { title: 'Identity V', nation: 'Thailand', date: '2026-09', event: 'Asian Games 2026 Aichi-Nagoya', result: 'Beat Indonesia 2–0 in the group; lost the quarterfinal 0–2 to Japan.', source: 'jabar.antaranews.com; search summary', check: true },
+  { title: 'Identity V', nation: 'Philippines', date: '2026-09', event: 'Asian Games 2026 Aichi-Nagoya', result: 'Beat Indonesia in the group; lost the quarterfinal 0–2 to Malaysia.', source: 'search summary', check: true },
+  { title: 'Arena of Valor', nation: 'Thailand', date: '2025-12', event: 'Arena of Valor International Championship', result: 'Thai clubs won it from 2023 to 2025.', source: 'search summary', check: true, club: true },
+);
 // V1.64, read 23 Dec 2026: the SEA Games nations that had no line yet, and the last matches at WEC 2026.
 FORM.push(
   { title: 'MLBB', nation: 'Cambodia', date: '2026-12-20', event: 'IESF WEC 2026', result: 'Fourth: lost the bronze match 1–2 to Malaysia. Lost 0–2 to Indonesia in the group.', source: 'Bernama, 20 Dec 2026; iesf.org' },
@@ -270,7 +303,7 @@ export function board(title, notes = [], tiers = {}, field = rivalsOf(title), ev
 // In how many of our titles a nation stands on a list: at one event, or at any event we know.
 export const titleCount = (nation, event = '') => TITLE_ORDER.filter((t) => fieldsOf(t).some((e) => (!event || e.id === event) && e.nations.includes(nation))).length;
 // Every nation Indonesia can meet, across titles, with what the staff hold on it. Counts only; nothing is scored.
-export const TITLE_ORDER = ['Dota 2', 'MLBB', 'MLBB Women', 'PUBG Mobile', 'CS2', 'CS2 Women', 'eFootball'];
+export const TITLE_ORDER = follow(['Dota 2', 'MLBB', 'MLBB Women', 'PUBG Mobile', 'CS2', 'CS2 Women', 'eFootball']);
 const lc = (s) => (s || '').toLowerCase();
 
 export function nationProfile(nation, { rivals = [], tiers = {}, vods = [], partners = [], scrims = [], matches = [] } = {}) {

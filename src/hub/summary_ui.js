@@ -6,6 +6,7 @@ import { summaryMaterial, briefFromAi } from '../core/coach_ai.js';
 import { daysUntil, nextEvent } from '../core/season.js';
 import { PQ_TARGET } from '../core/milestones.js';
 import { niceDay, niceRange, shiftDay, localDay } from '../core/dates.js';
+import { SEVEN } from '../core/titles.js';
 import { MONO } from './icons.js';
 
 const EMPTY = () => ({ headline: '', lines: {}, attention: ['', '', ''], nextWeek: ['', '', ''], flags: {}, ai: false });
@@ -40,7 +41,7 @@ export function summaryUi({ S, esc, tag, banner, setMsg, render, sid, today, tit
         <td class="sh-x">${f.next ? `<b>${esc(day(f.next.date))}</b><span>vs ${esc(f.next.opponent)}</span>` : '<span>–</span>'}</td></tr>
         <tr class="sh-l"${line ? '' : ' hidden'}><td colspan="5" data-ws-out="l-${esc(sid(f.title))}">${esc(line)}</td></tr></tbody>`; };
     const list = (k, xs, head) => `<section${xs.some(Boolean) ? '' : ' hidden'} data-ws-box="${k}"><h3>${head}</h3><ul>${xs.map((t, i) => `<li data-ws-out="${k}${i}"${t ? '' : ' hidden'}>${esc(t)}</li>`).join('')}</ul></section>`;
-    return `<article class="sheet${tight(d) ? ' tight' : ''}" aria-label="${esc(T(`Weekly summary, ${range(w)}`, `Ringkasan mingguan, ${range(w)}`))}">
+    return `<article class="sheet${tight(d) ? ' tight' : ''}${figs.length > SEVEN.length ? ' many' : ''}" aria-label="${esc(T(`Weekly summary, ${range(w)}`, `Ringkasan mingguan, ${range(w)}`))}">
       <header class="sh-top"><div><div class="sh-h">${T('Weekly summary', 'Ringkasan mingguan')}</div><span>${T('Indonesia esports national teams', 'Tim nasional esports Indonesia')}, ${esc(range(w))}</span></div><div class="sh-e">${event}</div></header>
       <div class="sh-in"><p class="sh-say${d.headline ? '' : ' none'}" data-ws-out="h">${esc(d.headline || T('No sentence about this week yet.', 'Belum ada kalimat tentang minggu ini.'))}</p>
       ${old ? d.lines && Object.entries(d.lines).map(([t, x]) => `<p><b>${esc(t)}:</b> ${esc(x)}</p>`).join('') : `<table class="sh-t"><thead><tr><th>${T('Team', 'Tim')}</th><th>${T('This week', 'Minggu ini')}</th><th>${T('Last five', 'Lima terakhir')}</th><th>${T('Practice quality', 'Kualitas latihan')}</th><th>${T('Next match', 'Laga berikutnya')}</th></tr></thead>${figs.map(row).join('')}</table>`}

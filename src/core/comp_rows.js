@@ -10,18 +10,21 @@
 //   in 3 windows.
 // - MLBB: Draft Pick; Dota 2: Captains Mode.
 import { MAPS as PUBGM_MAPS } from '../pubgm/screenshot.js';
+import { extraBy } from './titles.js';
 
 export const CS2_MAPS = ['Ancient', 'Anubis', 'Cache', 'Dust II', 'Inferno', 'Mirage', 'Nuke'];
 export const PUBGM_POINTS = [10, 6, 5, 4, 3, 2, 1, 1];
 export const EFOOTBALL_SETTINGS = 'Authentic, Superstar, 10 min, injuries off, extra time and penalties on, 5 subs in 3 windows';
-export const ROW_KIND = { CS2: 'cs', 'CS2 Women': 'cs', 'PUBG Mobile': 'br', eFootball: 'foot', MLBB: 'moba', 'MLBB Women': 'moba', 'Dota 2': 'moba' };
-export const MOBA_SIDES = { MLBB: ['blue', 'red'], 'MLBB Women': ['blue', 'red'], 'Dota 2': ['radiant', 'dire'] };
+export const ROW_KIND = { CS2: 'cs', 'CS2 Women': 'cs', 'PUBG Mobile': 'br', eFootball: 'foot', MLBB: 'moba', 'MLBB Women': 'moba', 'Dota 2': 'moba', ...extraBy('rows') };
+export const MOBA_SIDES = { MLBB: ['blue', 'red'], 'MLBB Women': ['blue', 'red'], 'Dota 2': ['radiant', 'dire'], ...extraBy('sides') };
+export const BR_MAPS = { 'PUBG Mobile': PUBGM_MAPS, ...extraBy('maps') };
 export const DRAFT_MODE = { MLBB: 'Draft Pick', 'MLBB Women': 'Draft Pick', 'Dota 2': 'Captains Mode' };
 // The one-tap "played as in competition?" question per title (CS2 and PUBG Mobile are covered by the map pool
 // and the scoring table).
 export const COMP_QUESTION = {
   eFootball: `Played on competitive settings (${EFOOTBALL_SETTINGS})?`,
   MLBB: 'Played in tournament draft (Draft Pick)?', 'MLBB Women': 'Played in tournament draft (Draft Pick)?', 'Dota 2': 'Played in tournament draft (Captains Mode)?',
+  ...extraBy('comp'),
 };
 export const rowKind = (title) => ROW_KIND[title] || null;
 export const placementPoints = (place) => PUBGM_POINTS[place - 1] ?? 0;
@@ -50,7 +53,7 @@ export function cleanRows(title, rows) {
     } else if (kind === 'br') {
       if ([x.place, x.kills].every(blank)) return;
       const place = whole(x.place, `Match ${n}: placement`, 16, 1); const kills = whole(x.kills, `Match ${n}: eliminations`, 80);
-      const map = PUBGM_MAPS.includes(x.map) ? x.map : '';
+      const map = BR_MAPS[title].includes(x.map) ? x.map : '';
       out.push({ ...(map ? { map } : {}), place, kills, pts: placementPoints(place) + kills });
     } else if (kind === 'foot') {
       if ([x.us, x.them].every(blank)) return;

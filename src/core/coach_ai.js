@@ -26,7 +26,7 @@ export function summaryMaterial(state, asOf, event) {
     const overdue = state.scrims.filter((s) => s.title === title && s.followUp && s.followUp.status !== 'Done' && s.followUp.due < asOf).length;
     return {
       title, practice_quality: q.score, practice_quality_change: q.change, sessions_7d: q.sessions,
-      record_7d: sm.sessions ? (spec.mode === 'points' ? `${sm.points} points in ${sm.matches} matches` : `${sm.won}-${sm.lost}${sm.drawn ? `-${sm.drawn}` : ''}`) : 'no report',
+      record_7d: sm.sessions ? (spec.mode === 'points' ? `${sm.points} points in ${sm.matches} ${spec.unit}` : `${sm.won}-${sm.lost}${sm.drawn ? `-${sm.drawn}` : ''}`) : 'no report',
       plan_followed: sm.progress, results_trend: tr ? tr.verdict : 'no data', overdue_follow_ups: overdue,
       recurring_weaknesses: weaknessCounts(state.tags || [], title, asOf, 14).filter((w) => w.flagged).slice(0, 3).map((w) => `${w.tag} (${w.n} reports)`),
       next_match: next ? `${next.date} vs ${next.opponent}` : 'none entered',

@@ -1,3 +1,4 @@
+import { EVERY_TITLE } from '../src/core/titles.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -21,8 +22,8 @@ const scores = [
 ];
 const source = { papanTim: async () => rows, trenTim: async () => scores, konfigurasiSkor: async () => ({ ambangMerah: 35, ambangKuning: 45, formulaVersion: 'v1.1' }) };
 
-test("Donny's titles map onto all seven hub titles", () => {
-  assert.deepEqual(Object.values(NOMOR_TO_TITLE).sort(), TITLES.map((t) => t.id).sort());
+test("Donny's titles map onto every hub title: the seven, and the ones that open for the SEA Games", () => {
+  assert.deepEqual(Object.values(NOMOR_TO_TITLE).sort(), [...EVERY_TITLE].sort()); assert.ok(TITLES.every((t) => EVERY_TITLE.includes(t.id)));
 });
 
 test("his board → the hub's contract: statuses, components, his thresholds, most in need first", async () => {

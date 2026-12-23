@@ -3,19 +3,22 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { localDay } from '../src/core/dates.js';
+import { EVERY_TITLE, isExtra } from '../src/core/titles.js';
+import { eventById } from '../src/core/season.js';
 import { FIELDS, FORM, EVENTS, everyRival, formOf, fieldForm, coverage, rosterWatch } from '../src/core/competitors.js';
 import { autoCard, cardMarkdown } from '../src/core/oppcard.js';
 
+const seaNations = eventById('sea-games-2027').nations;
 const DATE = /^\d{4}(-\d\d(-\d\d)?)?$/;
 
 test('public results: every line names a nation on that title\'s lists, a date and a source', () => {
   for (const f of FORM) {
-    assert.ok(FIELDS[f.title], `${f.title} is a WEC title`);
-    assert.ok(everyRival(f.title, '2026-12-23').includes(f.nation), `${f.nation} is on a ${f.title} list`);
+    assert.ok(EVERY_TITLE.includes(f.title), `${f.title} is a title of the hub`);
+    assert.ok((isExtra(f.title) ? seaNations : everyRival(f.title, '2026-12-23')).includes(f.nation), `${f.nation} is on a ${f.title} list`);
     assert.match(f.date, DATE, `${f.title}|${f.nation} date`);
     assert.ok(f.event && f.result && f.source, `${f.title}|${f.nation} has event, result and source`);
   }
-  for (const e of EVENTS) { assert.ok(FIELDS[e.title]); assert.match(e.date, DATE); assert.ok(e.source); }
+  for (const e of EVENTS) { assert.ok(EVERY_TITLE.includes(e.title)); assert.match(e.date, DATE); assert.ok(e.source); }
 });
 
 test('formOf: own line replaces the bare podium for the same event; newest first', () => {

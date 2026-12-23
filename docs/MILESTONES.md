@@ -29,7 +29,7 @@ Does it hold every team and every training day?
 
 | # | Check | It passes when | Status | Where it stands |
 |---|---|---|---|---|
-| 5 | Every SEA Games event has a page | Every esports event of SEA Games 2027 that Indonesia enters (there are 13) can be planned, reported and scouted in the hub. | Under way | 5 of 13. Missing: Honor of Kings men, Honor of Kings women, PUBG PC team, Gran Turismo 7, E-Racing Track solo, E-Racing Track duo, Identity V, Arena of Valor. |
+| 5 | Every SEA Games event has a page | Every esports event of SEA Games 2027 that Indonesia enters (there are 13) can be planned, reported and scouted in the hub. | Under way | 5 of 13. Pages ready, waiting for the decision to enter: Honor of Kings men, Honor of Kings women, PUBG PC team, Gran Turismo 7, E-Racing Track solo, E-Racing Track duo, Identity V, Arena of Valor. |
 | 6 | Rosters confirmed by their coaches | Each title coach has confirmed the roster in the last 30 days, and the page shows the date. | Under way | Counted live on the Roadmap page. |
 | 7 | Training is written down | Every SEA Games title in the hub files at least 4 scrim reports a week, 4 weeks in a row. | Under way | Counted live on the Roadmap page. |
 | 8 | One page per athlete | Role, games, goals, availability and history of each athlete on one page, shown only to people allowed to see it. | Under way | Goals and the scrim trail share a page. Availability and load are elsewhere. |
@@ -90,7 +90,7 @@ basketball platform the idea is taken from (links in [HUB_V1_63.md](HUB_V1_63.md
 |---|---|---|---|---|
 | Squad availability board | Available, limited or out for everyone, set by the support staff each morning. Coaches see the status, never the reason. | Medium | 9 | Kitman Labs, Teamworks |
 | Athlete page | Role, last sessions, goals and availability in one place, and a fair comparison with players in the same role. | Medium | 8 | Kitman Labs, Hudl Statsbomb |
-| Six more SEA Games titles | Honor of Kings, PUBG PC, Gran Turismo 7, E-Racing Track, Identity V and Arena of Valor, once PB ESI says which ones it enters. | Large | 5 |  |
+| Seven more SEA Games teams (built, V1.64) | Honor of Kings men and women, PUBG PC, Gran Turismo 7, E-Racing, Identity V and Arena of Valor. A team gets its pages the moment the calendar says that Indonesia enters. | Large | 5 |  |
 | Season calendar editor (built, V1.64) | Admins and the Head Coach add, move or cancel an event, and write down which SEA Games events Indonesia enters. Every countdown follows. | Small | 1, 5 |  |
 | Invites from the hub | Invite, choose the role and resend from Users & access, through our own email sender. | Medium | 3 |  |
 | Lighter first visit (built, V1.64) | The sign-in page comes first, the hub follows while someone signs in, Coach Donny's screens and the scanner only when they are opened. | Small | 18 |  |
@@ -107,7 +107,7 @@ basketball platform the idea is taken from (links in [HUB_V1_63.md](HUB_V1_63.md
 ## Decisions that are not features
 
 - **Hosting plans** (check 4): PB ESI decides.
-- **Which SEA Games titles Indonesia enters** (check 5): PB ESI decides; the hub adds the ones it enters.
+- **Which SEA Games titles Indonesia enters** (check 5): PB ESI decides; the Head Coach writes it in the season calendar, and the teams it enters get their pages.
 - **The target of 70 for practice quality** (check 13): proposed here, the Head Coach confirms or changes it.
 - **Who may see a daily availability status** (check 9): the Head Coach decides with Coach Donny.
 - **Consent of every athlete** before Whoop or a check-in is switched on for them (checks 10 and 11).
@@ -121,11 +121,11 @@ basketball platform the idea is taken from (links in [HUB_V1_63.md](HUB_V1_63.md
 | eFootball mobile 2v2 | eFootball |
 | eFootball mobile and console 2v2 | eFootball |
 | PUBG Mobile team | PUBG Mobile |
-| Honor of Kings men | none yet |
-| Honor of Kings women | none yet |
-| PUBG PC team | none yet |
-| Gran Turismo 7 | none yet |
-| E-Racing Track solo | none yet |
-| E-Racing Track duo | none yet |
-| Identity V | none yet |
-| Arena of Valor | none yet |
+| Honor of Kings men | Honor of Kings (opens when the calendar says Indonesia enters) |
+| Honor of Kings women | Honor of Kings Women (opens when the calendar says Indonesia enters) |
+| PUBG PC team | PUBG PC (opens when the calendar says Indonesia enters) |
+| Gran Turismo 7 | Gran Turismo 7 (opens when the calendar says Indonesia enters) |
+| E-Racing Track solo | E-Racing (opens when the calendar says Indonesia enters) |
+| E-Racing Track duo | E-Racing (opens when the calendar says Indonesia enters) |
+| Identity V | Identity V (opens when the calendar says Indonesia enters) |
+| Arena of Valor | Arena of Valor (opens when the calendar says Indonesia enters) |

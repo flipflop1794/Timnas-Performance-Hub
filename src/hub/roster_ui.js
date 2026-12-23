@@ -4,6 +4,7 @@
 import { ROSTER_DAYS, rosterCheck, rosterState, rostersToConfirm } from '../core/roster_check.js';
 import { niceDay } from '../core/dates.js';
 import { nameLabel } from '../core/people.js';
+import { isExtra } from '../core/titles.js';
 
 export function rosterUi({ S, esc, tag, setMsg, render, meName, today, canWrite, canApply }) {
   S.rosterChecks ||= []; S.rosterEdit ||= null;
@@ -36,6 +37,8 @@ export function rosterUi({ S, esc, tag, setMsg, render, meName, today, canWrite,
       old: T(`Last confirmed by ${by}. Is it still right?`, `Terakhir dikonfirmasi ${by}. Masih benar?`), changed: T(`The list changed after ${by}. Is it right now?`, `Daftarnya berubah setelah ${by}. Sekarang sudah benar?`),
       wait: `${T(`Change proposed by ${by}`, `Perubahan diusulkan ${by}`)}: ${[st.added?.length ? `${T('in', 'masuk')} ${who(title, st.added)}` : '', st.removed?.length ? `${T('out', 'keluar')} ${who(title, st.removed)}` : ''].filter(Boolean).join('; ')}` }[st.state];
     const mark = { ok: tag('c-High', T('Roster is right', 'Roster benar')), wait: tag('c-Low', T('Change waiting', 'Menunggu diterapkan')) }[st.state] || tag('c-Low', T('To confirm', 'Perlu dikonfirmasi'));
+    // An empty roster has nothing to confirm, only a list to enter; a team that has just opened has that button in its first steps.
+    if (!squad.length && st.state !== 'wait') return isExtra(title) ? '' : `<div class="rc" data-no-tr><div class="toolbar">${write ? btn('edit', T('Enter the roster', 'Isi roster'), ' primary') : ''}${msg}</div></div>`;
     const actions = st.state === 'wait' ? (canApply() ? btn('apply', T('Apply the change', 'Terapkan perubahan')) : '') + (write ? btn('edit', T('Correct it', 'Perbaiki')) : '')
       : write ? (st.state === 'ok' ? '' : btn('ok', T('Roster is right', 'Roster sudah benar'))) + btn('edit', T('Something changed', 'Ada yang berubah')) : '';
     return `<div class="rc" data-no-tr><div class="rc-t">${mark}<span>${text}</span></div><div class="toolbar">${actions}${msg}</div></div>`;

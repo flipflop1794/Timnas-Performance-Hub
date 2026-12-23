@@ -2,6 +2,7 @@
 // Matches are entered by staff as the organiser announces them. Runbook times are relative to match start (T-minutes).
 // V1.63: a match belongs to an event on the season calendar (season.js); WEC 2026 when none is named, as before.
 import { eventById } from './season.js';
+import { EXTRA } from './titles.js';
 
 const WEC = eventById('wec-2026');
 export const EVENT = { start: WEC.start, end: WEC.end, venue: WEC.place.en };
@@ -45,6 +46,7 @@ const BY_TITLE = {
   eFootball: [{ t: -90, item: 'Opponent formation notes and in-game tactics presets saved', owner: 'eFootball coach' }],
   CS2: [{ t: -90, item: 'Map veto plan and side preferences', owner: 'CS2 coach' }],
   'CS2 Women': [{ t: -90, item: 'Map veto plan and side preferences', owner: 'CS2 Women coach' }],
+  ...Object.fromEntries(EXTRA.map((t) => [t.id, [t.prep]])),
 };
 export function defaultRunbook(title) {
   return [...COMMON, ...(BY_TITLE[title] || [])].sort((a, b) => a.t - b.t).map((x, i) => ({ id: `R${i + 1}`, ...x }));

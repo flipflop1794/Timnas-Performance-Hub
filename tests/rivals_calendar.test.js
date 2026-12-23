@@ -1,4 +1,5 @@
 // V1.64 who we can meet follows the season calendar: the SEA Games nations can be scouted, old lists stay for old notes.
+import { EVERY_TITLE } from '../src/core/titles.js';
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { applySeason, eventById, SEA_NATIONS } from '../src/core/season.js';
@@ -82,7 +83,7 @@ test('a roster by hand: game names only, a source, then checked like the others'
 });
 
 test('podiums: known titles, a date and a source on every line; nothing marked certain without one', () => {
-  for (const e of EVENTS) { assert.ok(TITLE_ORDER.includes(e.title), e.title); assert.match(e.date, /^\d{4}(-\d\d(-\d\d)?)?$/); assert.ok(e.source, e.event); if (/one source/.test(e.source)) assert.equal(e.check, true, `${e.event}: one source = to confirm`); }
+  for (const e of EVENTS) { assert.ok(EVERY_TITLE.includes(e.title), e.title); assert.match(e.date, /^\d{4}(-\d\d(-\d\d)?)?$/); assert.ok(e.source, e.event); if (/one source/.test(e.source)) assert.equal(e.check, true, `${e.event}: one source = to confirm`); }
   assert.equal(new Set(EVENTS.map((e) => `${e.title}|${e.event}`)).size, EVENTS.length, 'each event once');
   assert.ok(TITLE_ORDER.every((t) => EVENTS.some((e) => e.title === t && e.event === 'IESF WEC 2026')), 'WEC 2026 on record for every title');
 });

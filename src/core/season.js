@@ -5,17 +5,28 @@
 // not a confirmed entry. Dates read 22 Dec 2026.
 // V1.64: the Head Coach and admins change the calendar on Tournament → Season calendar (season_edit.js, season_ui.js).
 // Their changes lie over this list (applySeason below), so every function here always reads the calendar of today.
+import { SEVEN as ALL, EXTRA } from './titles.js';
 
 const L = (en, id) => ({ en, id });
-const ALL = ['Dota 2', 'PUBG Mobile', 'MLBB', 'MLBB Women', 'eFootball', 'CS2', 'CS2 Women'];
-
-export const SEASON_TITLES = ALL;
+export { ALL as SEVEN_TITLES };
 
 // Who we can meet at an event (V1.64): the scouting pages, the match form and the opponent card follow this list
 // (competitors.js). SEA Games: the other ten members of the SEA Games Federation, because entries per event are not
 // published. FIFAe Finals: the eleven other nations of the console event, where Indonesia qualified.
 export const SEA_NATIONS = ['Brunei Darussalam', 'Cambodia', 'Laos', 'Malaysia', 'Myanmar', 'Philippines', 'Singapore', 'Thailand', 'Timor-Leste', 'Vietnam'];
 const FIFAE_CONSOLE = ['Brazil', 'Italy', 'Japan', 'Jordan', 'Madagascar', 'Mexico', 'Morocco', 'Peru', 'Poland', 'Saudi Arabia', 'Türkiye'];
+
+export const SEA_ID = 'sea-games-2027';
+// The 13 esports events of SEA Games 2027 (SEAGF programme) and the team that plays each one. The ids are kept in the
+// database with the decision whether Indonesia enters (Tournament → Season calendar): never change one.
+export const SEA_EVENTS = [
+  { id: 'mlbb-men', name: L('MLBB men', 'MLBB putra'), title: 'MLBB' }, { id: 'mlbb-women', name: L('MLBB women', 'MLBB putri'), title: 'MLBB Women' },
+  { id: 'efootball-mobile', name: L('eFootball mobile 2v2', 'eFootball mobile 2v2'), title: 'eFootball' }, { id: 'efootball-mixed', name: L('eFootball mobile and console 2v2', 'eFootball mobile dan konsol 2v2'), title: 'eFootball' },
+  { id: 'pubg-mobile', name: L('PUBG Mobile team', 'PUBG Mobile tim'), title: 'PUBG Mobile' },
+  { id: 'hok-men', name: L('Honor of Kings men', 'Honor of Kings putra'), title: 'Honor of Kings' }, { id: 'hok-women', name: L('Honor of Kings women', 'Honor of Kings putri'), title: 'Honor of Kings Women' }, { id: 'pubg-pc', name: L('PUBG PC team', 'PUBG PC tim'), title: 'PUBG PC' },
+  { id: 'gran-turismo', name: L('Gran Turismo 7', 'Gran Turismo 7'), title: 'Gran Turismo 7' }, { id: 'e-racing-solo', name: L('E-Racing Track solo', 'E-Racing Track solo'), title: 'E-Racing' }, { id: 'e-racing-duo', name: L('E-Racing Track duo', 'E-Racing Track duo'), title: 'E-Racing' },
+  { id: 'identity-v', name: L('Identity V', 'Identity V'), title: 'Identity V' }, { id: 'arena-of-valor', name: L('Arena of Valor', 'Arena of Valor'), title: 'Arena of Valor' },
+];
 
 export const SEASON = [
   { id: 'wec-2026', name: 'IESF WEC 2026', short: 'WEC', start: '2026-12-15', end: '2026-12-20', place: L('ICE BSD City, Banten', 'ICE BSD City, Banten'), titles: ALL,
@@ -34,7 +45,7 @@ export const SEASON = [
     note: L('Reported by one source; the titles and the format are not confirmed.', 'Dilaporkan satu sumber; title dan formatnya belum dikonfirmasi.'),
     source: 'https://escharts.com/news/esports-nations-cup' },
   { id: 'sea-games-2027', name: 'SEA Games 2027', short: 'SEA Games', start: '2027-09-18', end: '2027-09-29', place: L('Malaysia, esports in the Sarawak cluster', 'Malaysia, esports di klaster Sarawak'), titles: ['MLBB', 'MLBB Women', 'eFootball', 'PUBG Mobile'],
-    note: L('13 esports events. The hub covers five of them today.', '13 nomor esports. Hub saat ini mencakup lima di antaranya.'),
+    note: L('13 esports events. The table under this calendar says which ones Indonesia enters.', '13 nomor esports. Tabel di bawah kalender ini mencatat nomor yang diikuti Indonesia.'),
     source: 'https://www.nst.com.my/amp/sports/others/2025/12/1330688/sarawak-penang-johor-kl-host-2027-sea-games', nations: SEA_NATIONS, nationsFrom: L('members of the SEA Games Federation; the entries per event are not published', 'anggota Federasi SEA Games; peserta per nomor belum diumumkan') },
   { id: 'enc-2027', name: 'Esports Nations Cup finals', short: 'ENC finals', start: '2027-11-01', end: '2027-11-30', month: true, place: L('Riyadh, Saudi Arabia', 'Riyadh, Arab Saudi'), titles: ['MLBB', 'PUBG Mobile', 'CS2'],
     note: L('Moved from 2026. The days in November are not published.', 'Dipindah dari 2026. Tanggal pastinya di bulan November belum diumumkan.'),
@@ -57,12 +68,37 @@ const lastDay = (e) => e.end || e.start;
 // An event of theirs replaces the one above with the same id, or is added; a cancelled one leaves every countdown but
 // keeps its matches and reviews. How an event ended (results, paths) stays from the list above until they write it.
 let LIST = SEASON, CANCELLED = [], ENTRIES = {};
+
+// The teams of the hub: the seven, and every SEA Games title the calendar says Indonesia enters (or that is assigned to
+// the signed-in person). A list of titles anywhere in the hub says follow(list): it is then changed in place, so it holds
+// the teams of today whenever somebody reads it. make: what stands in the list for a title; at: where the new ones go.
+const FOLLOWERS = []; let OPEN = [], ASSIGNED = [];
+export const openTitles = () => OPEN;
+const place = (f) => { for (const x of f.added) { const i = f.list.indexOf(x); if (i >= 0) f.list.splice(i, 1); } f.added = OPEN.map(f.make); f.list.splice(f.at(f.list), 0, ...f.added); };
+export function follow(list, make = (title) => title, at = (xs) => xs.length) { const f = { list, make, at, added: [] }; FOLLOWERS.push(f); place(f); return list; }
+export function assignedTitles(titles) { ASSIGNED = titles; applySeason(DOC); }
+// One title can stand for two events (E-Racing solo and duo): it is out only when both are.
+const stateOf = (title, state) => SEA_EVENTS.filter((e) => e.title === title).map((e) => ENTRIES[e.id]?.state === state);
+export const enters = (title) => stateOf(title, 'enter').some(Boolean);
+const staysHome = (title) => { const xs = stateOf(title, 'skip'); return xs.length > 0 && xs.every(Boolean); };
+// Who is in charge of a title at the SEA Games, as written in the calendar.
+export const inCharge = (title) => [...new Set(SEA_EVENTS.filter((e) => e.title === title).map((e) => ENTRIES[e.id]?.owner).filter(Boolean))].join(', ');
+let DOC = null;
+export const SEASON_TITLES = follow([...ALL]);
+// The teams that prepare for the SEA Games, as the calendar has them.
+export const seaTitles = () => eventById(SEA_ID)?.titles || [];
+
 export function applySeason(doc) {
+  DOC = doc;
   const mine = new Map((Array.isArray(doc?.events) ? doc.events : []).filter((e) => e?.id && e.name && isDay(e.start) && e.place && Array.isArray(e.titles)).map((e) => [e.id, { note: L('', ''), short: e.name, source: '', end: '', ...e, edited: true }]));
   const kept = (b) => Object.fromEntries(['results', 'paths', 'overall', 'nations', 'nationsFrom'].filter((k) => b[k]).map((k) => [k, b[k]]));
-  const all = [...SEASON.map((b) => (mine.has(b.id) ? { ...kept(b), ...mine.get(b.id) } : b)), ...[...mine.values()].filter((e) => !SEASON.some((b) => b.id === e.id))].sort((a, b) => a.start.localeCompare(b.start));
-  LIST = all.filter((e) => !e.cancelled); CANCELLED = all.filter((e) => e.cancelled);
+  let all = [...SEASON.map((b) => (mine.has(b.id) ? { ...kept(b), ...mine.get(b.id) } : b)), ...[...mine.values()].filter((e) => !SEASON.some((b) => b.id === e.id))].sort((a, b) => a.start.localeCompare(b.start));
   ENTRIES = doc?.entries && typeof doc.entries === 'object' ? doc.entries : {};
+  OPEN = EXTRA.map((t) => t.id).filter((t) => enters(t) || ASSIGNED.includes(t)); FOLLOWERS.forEach(place);
+  const ours = (t) => ALL.includes(t) || OPEN.includes(t); all = all.map((e) => (e.titles.every(ours) ? e : { ...e, titles: e.titles.filter(ours) }));
+  // The decision per event is the last word on who goes to the SEA Games.
+  const sea = all.findIndex((e) => e.id === SEA_ID); if (sea >= 0) all[sea] = { ...all[sea], titles: [...new Set([...all[sea].titles, ...OPEN])].filter((t) => !staysHome(t)) };
+  LIST = all.filter((e) => !e.cancelled); CANCELLED = all.filter((e) => e.cancelled);
 }
 export const seasonList = () => LIST;
 export const cancelledEvents = () => CANCELLED;

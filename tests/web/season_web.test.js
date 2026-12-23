@@ -59,7 +59,7 @@ test('an event is moved, then cancelled with two taps, then put back; a built-in
 });
 
 test('SEA Games entries: 13 events, the decision and the person in charge are kept; a coach reads them and changes nothing', async () => {
-  const B = world(); const p = await open(B, head, { lang: 'id' }); assert.equal(p.d.querySelectorAll('#snSea tbody tr').length, SEA_EVENTS.length); assert.match(p.text(), /0 dari 13 sudah diputuskan, 5 punya halaman/);
+  const B = world(); const p = await open(B, head, { lang: 'id' }); assert.equal(p.d.querySelectorAll('#snSea tbody tr').length, SEA_EVENTS.length); assert.match(p.text(), /0 dari 13 sudah diputuskan\./);
   p.set('snE-hok-men', 'enter'); p.set('snO-hok-men', 'Staf A'); p.set('snE-gran-turismo', 'skip'); await p.click('[data-sn-entries]'); assert.match(p.msg('snEMsg'), /Tersimpan/);
   assert.deepEqual(setting(B).entries, { 'hok-men': { state: 'enter', owner: 'Staf A' }, 'gran-turismo': { state: 'skip', owner: '' } }); assert.match(p.text(), /2 dari 13 sudah diputuskan/);
   const c = await open(B, coach, { lang: 'id' }); assert.match(c.text(), /Kalender musim/); assert.match(c.text(), /Staf A/); assert.match(c.text(), /Tidak ikut/); assert.equal(c.d.querySelectorAll('[data-sn-edit],[data-sn-entries],#snSea select').length, 0);

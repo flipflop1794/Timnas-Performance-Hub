@@ -5,7 +5,8 @@
 // `node tools/milestones_doc.mjs` (docs/MILESTONES.md is made from this file).
 // This file is part of the public website bundle: no usage numbers, no names of athletes, nothing about their health.
 import { practiceQuality } from './practice_quality.js';
-import { nextEvent, daysUntil, playedEvents, seaEntries } from './season.js';
+import { nextEvent, daysUntil, playedEvents, seaEntries, openTitles, follow, seaTitles, SEA_EVENTS } from './season.js';
+import { SEVEN, isExtra } from './titles.js';
 import { reviewBoard, REVIEW_DAYS } from './event_review.js';
 import { rosterState, ROSTER_DAYS } from './roster_check.js';
 import { loadBetween } from './load.js';
@@ -20,18 +21,8 @@ export const WEEKS = 4;
 export const LOAD_SHARE = 0.9;        // share of the sessions whose report has minutes and effort (check 12)
 export const CARD_DAYS = 7;           // an opponent card is on time when it is approved this many days before the match
 
-// The 13 esports events of SEA Games 2027 (SEAGF programme), and the hub title that covers each one. The ids are kept in
-// the database with the decision whether Indonesia enters (Tournament → Season calendar): never change one.
-export const SEA_EVENTS = [
-  { id: 'mlbb-men', name: L('MLBB men', 'MLBB putra'), title: 'MLBB' }, { id: 'mlbb-women', name: L('MLBB women', 'MLBB putri'), title: 'MLBB Women' },
-  { id: 'efootball-mobile', name: L('eFootball mobile 2v2', 'eFootball mobile 2v2'), title: 'eFootball' }, { id: 'efootball-mixed', name: L('eFootball mobile and console 2v2', 'eFootball mobile dan konsol 2v2'), title: 'eFootball' },
-  { id: 'pubg-mobile', name: L('PUBG Mobile team', 'PUBG Mobile tim'), title: 'PUBG Mobile' },
-  { id: 'hok-men', name: L('Honor of Kings men', 'Honor of Kings putra') }, { id: 'hok-women', name: L('Honor of Kings women', 'Honor of Kings putri') }, { id: 'pubg-pc', name: L('PUBG PC team', 'PUBG PC tim') },
-  { id: 'gran-turismo', name: L('Gran Turismo 7', 'Gran Turismo 7') }, { id: 'e-racing-solo', name: L('E-Racing Track solo', 'E-Racing Track solo') }, { id: 'e-racing-duo', name: L('E-Racing Track duo', 'E-Racing Track duo') },
-  { id: 'identity-v', name: L('Identity V', 'Identity V') }, { id: 'arena-of-valor', name: L('Arena of Valor', 'Arena of Valor') },
-];
-export const HUB_TITLES = ['Dota 2', 'PUBG Mobile', 'MLBB', 'MLBB Women', 'eFootball', 'CS2', 'CS2 Women'];
-export const SEA_TITLES = [...new Set(SEA_EVENTS.map((e) => e.title).filter(Boolean))];
+export { SEA_EVENTS, seaTitles };
+export const HUB_TITLES = follow([...SEVEN]);
 
 export const GROUPS = [
   { id: 'base', name: L('Foundation', 'Fondasi'), ask: L('Can the staff rely on it?', 'Bisakah staf mengandalkannya?') },
@@ -62,17 +53,18 @@ const LIVE = {
       : L('No night has been proven yet.', 'Belum ada malam yang terbukti.') };
   },
   5: () => {
-    // An event Indonesia does not enter needs no page; until somebody writes that down, every event counts.
-    const E = seaEntries(); const out = SEA_EVENTS.filter((e) => !e.title && E[e.id]?.state === 'skip'); const need = SEA_EVENTS.filter((e) => !out.includes(e)); const on = need.filter((e) => e.title), off = need.filter((e) => !e.title);
-    return { status: off.length ? (on.length ? 'part' : 'none') : 'done', now: both((l) => `${l === 'id' ? `${on.length} dari ${need.length}.` : `${on.length} of ${need.length}.`}${off.length ? ` ${l === 'id' ? 'Belum ada' : 'Missing'}: ${names(off.map((e) => e.name), l)}.` : ''}${out.length ? ` ${l === 'id' ? 'Tidak diikuti' : 'Not entered'}: ${names(out.map((e) => e.name), l)}.` : ''}`) };
+    // Every title has its pages ready; seven of them open when the calendar says that Indonesia enters. An event it does
+    // not enter needs none. So what is left here is the decision.
+    const E = seaEntries(); const out = SEA_EVENTS.filter((e) => isExtra(e.title) && E[e.id]?.state === 'skip'); const wait = SEA_EVENTS.filter((e) => isExtra(e.title) && !out.includes(e) && !openTitles().includes(e.title)); const need = SEA_EVENTS.length - out.length;
+    return { status: wait.length ? 'part' : 'done', now: both((l) => `${l === 'id' ? `${need - wait.length} dari ${need}.` : `${need - wait.length} of ${need}.`}${wait.length ? ` ${l === 'id' ? 'Halamannya siap, menunggu keputusan ikut atau tidak' : 'Pages ready, waiting for the decision to enter'}: ${names(wait.map((e) => e.name), l)}.` : ''}${out.length ? ` ${l === 'id' ? 'Tidak diikuti' : 'Not entered'}: ${names(out.map((e) => e.name), l)}.` : ''}`) };
   },
   6: (s, asOf) => {
     const ok = HUB_TITLES.filter((t) => rosterState(s.rosterChecks.find((c) => c.title === t), s.rosters[t], asOf).state === 'ok'); const off = HUB_TITLES.filter((t) => !ok.includes(t));
     return { status: off.length ? 'part' : 'done', now: L(`${ok.length} of ${HUB_TITLES.length} confirmed in the last ${ROSTER_DAYS} days.${off.length && ok.length ? ` Missing: ${off.join(', ')}.` : ''}`, `${ok.length} dari ${HUB_TITLES.length} dikonfirmasi dalam ${ROSTER_DAYS} hari terakhir.${off.length && ok.length ? ` Belum: ${off.join(', ')}.` : ''}`) };
   },
   7: (s, asOf) => {
-    const W = weeksBack(asOf); const rows = SEA_TITLES.map((title) => ({ title, weeks: W.filter((w) => s.reports.filter((r) => r.title === title && r.date >= w.from && r.date <= w.to).length >= REPORTS_A_WEEK).length }));
-    return { status: rows.every((r) => r.weeks === WEEKS) ? 'done' : 'part', now: L(`Weeks reached, of the last ${WEEKS}: ${perTitle(rows)}.`, `Minggu yang tercapai, dari ${WEEKS} minggu terakhir: ${perTitle(rows)}.`) };
+    const W = weeksBack(asOf); const rows = seaTitles().map((title) => ({ title, weeks: W.filter((w) => s.reports.filter((r) => r.title === title && r.date >= w.from && r.date <= w.to).length >= REPORTS_A_WEEK).length }));
+    return { status: rows.length && rows.every((r) => r.weeks === WEEKS) ? 'done' : 'part', now: L(`Weeks reached, of the last ${WEEKS}: ${perTitle(rows)}.`, `Minggu yang tercapai, dari ${WEEKS} minggu terakhir: ${perTitle(rows)}.`) };
   },
   12: (s, asOf) => {
     const W = weeksBack(asOf).map((w) => { const xs = HUB_TITLES.map((t) => loadBetween(t, s, w.from, w.to)); const n = xs.reduce((a, x) => a + x.sessions, 0); return { n, rated: xs.reduce((a, x) => a + x.rated, 0) }; });
@@ -80,9 +72,9 @@ const LIVE = {
     return { status: ok === WEEKS ? 'done' : 'part', now: L(`Weeks reached, of the last ${WEEKS}: ${ok}. ${now.n ? `Last 7 days: ${pc}% of the sessions.` : 'No session in the last 7 days.'}`, `Minggu yang tercapai, dari ${WEEKS} minggu terakhir: ${ok}. ${now.n ? `7 hari terakhir: ${pc}% dari semua sesi.` : 'Belum ada sesi dalam 7 hari terakhir.'}`) };
   },
   13: (s, asOf) => {
-    const W = weeksBack(asOf).map((w) => practiceQuality(SEA_TITLES, s, w.to, 7));
-    const rows = SEA_TITLES.map((title, i) => ({ title, weeks: W.filter((w) => w[i].score != null && !w[i].lowSample && w[i].score >= PQ_TARGET).length }));
-    return { status: rows.every((r) => r.weeks === WEEKS) ? 'done' : 'part', now: L(`Weeks at ${PQ_TARGET} or more, of the last ${WEEKS}: ${perTitle(rows)}.`, `Minggu dengan nilai ${PQ_TARGET} atau lebih, dari ${WEEKS} minggu terakhir: ${perTitle(rows)}.`) };
+    const W = weeksBack(asOf).map((w) => practiceQuality(seaTitles(), s, w.to, 7));
+    const rows = seaTitles().map((title, i) => ({ title, weeks: W.filter((w) => w[i].score != null && !w[i].lowSample && w[i].score >= PQ_TARGET).length }));
+    return { status: rows.length && rows.every((r) => r.weeks === WEEKS) ? 'done' : 'part', now: L(`Weeks at ${PQ_TARGET} or more, of the last ${WEEKS}: ${perTitle(rows)}.`, `Minggu dengan nilai ${PQ_TARGET} atau lebih, dari ${WEEKS} minggu terakhir: ${perTitle(rows)}.`) };
   },
   15: (s, asOf) => {
     const e = nextEvent(asOf); if (!e) return { status: 'part', now: L('No event with confirmed days is on the calendar.', 'Belum ada event dengan tanggal pasti di kalender.') };
@@ -181,7 +173,7 @@ export const FEATURES = [
   { when: 'first', size: 'S', checks: [14], name: L('Screenshot test', 'Uji screenshot'), what: L('An analyst marks 50 real screenshots once. The score decides what coaches still have to check by hand.', 'Analis memeriksa 50 screenshot asli sekali. Nilainya menentukan apa yang masih harus dicek pelatih.') },
   { when: 'then', size: 'M', checks: [9], from: 'Kitman Labs, Teamworks', name: L('Squad availability board', 'Papan ketersediaan skuad'), what: L('Available, limited or out for everyone, set by the support staff each morning. Coaches see the status, never the reason.', 'Bisa, terbatas, atau absen untuk semua orang, diisi tim pendukung tiap pagi. Pelatih melihat statusnya, bukan alasannya.') },
   { when: 'then', size: 'M', checks: [8], from: 'Kitman Labs, Hudl Statsbomb', name: L('Athlete page', 'Halaman atlet'), what: L('Role, last sessions, goals and availability in one place, and a fair comparison with players in the same role.', 'Peran, sesi terakhir, target, dan ketersediaan di satu tempat, plus perbandingan yang adil dengan pemain di peran yang sama.') },
-  { when: 'then', size: 'L', checks: [5], name: L('Six more SEA Games titles', 'Enam title SEA Games lagi'), what: L('Honor of Kings, PUBG PC, Gran Turismo 7, E-Racing Track, Identity V and Arena of Valor, once PB ESI says which ones it enters.', 'Honor of Kings, PUBG PC, Gran Turismo 7, E-Racing Track, Identity V, dan Arena of Valor, setelah PB ESI menentukan mana yang diikuti.') },
+  { when: 'then', size: 'L', checks: [5], built: 'V1.64', name: L('Seven more SEA Games teams', 'Tujuh tim SEA Games lagi'), what: L('Honor of Kings men and women, PUBG PC, Gran Turismo 7, E-Racing, Identity V and Arena of Valor. A team gets its pages the moment the calendar says that Indonesia enters.', 'Honor of Kings putra dan putri, PUBG PC, Gran Turismo 7, E-Racing, Identity V, dan Arena of Valor. Halaman timnya terbuka begitu kalender mencatat bahwa Indonesia ikut.') },
   { when: 'then', size: 'S', checks: [1, 5], built: 'V1.64', name: L('Season calendar editor', 'Editor kalender musim'), what: L('Admins and the Head Coach add, move or cancel an event, and write down which SEA Games events Indonesia enters. Every countdown follows.', 'Admin dan Pelatih Kepala menambah, memindahkan, atau membatalkan event, dan mencatat nomor SEA Games mana yang diikuti Indonesia. Semua hitung mundur mengikuti.') },
   { when: 'then', size: 'M', checks: [3], name: L('Invites from the hub', 'Undangan dari hub'), what: L('Invite, choose the role and resend from Users & access, through our own email sender.', 'Mengundang, memilih peran, dan mengirim ulang dari Pengguna & akses, lewat pengirim email sendiri.') },
   { when: 'then', size: 'S', checks: [18], built: 'V1.64', name: L('Lighter first visit', 'Kunjungan pertama lebih ringan'), what: L('The sign-in page comes first, the hub follows while someone signs in, Coach Donny\'s screens and the scanner only when they are opened.', 'Halaman masuk datang dulu, hub menyusul selagi orang masuk, layar Coach Donny dan pemindai hanya saat dibuka.') },

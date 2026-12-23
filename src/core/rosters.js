@@ -1,10 +1,11 @@
 // Rival rosters and player tracker. Seeded from the wec.iesf.org team pages (read 3 Nov 2026);
 // staff add roles, clubs and game accounts, and record a weekly check against the site.
+import { extraBy } from './titles.js';
 
 const need = (c, m) => { if (!c) throw new Error(m); };
 export const CHECK_EVERY_DAYS = 7;
-export const ACCOUNT_KIND = { 'Dota 2': 'OpenDota account ID', MLBB: 'MLBB game ID', 'MLBB Women': 'MLBB game ID', 'PUBG Mobile': 'PUBG Mobile character ID', CS2: 'Steam / HLTV / FACEIT profile', 'CS2 Women': 'Steam / HLTV / FACEIT profile', eFootball: 'eFootball ID' };
-export const ROLE_HINT = { 'Dota 2': 'pos 1–5', MLBB: 'EXP, Jungle, Mid, Gold, Roam', 'MLBB Women': 'EXP, Jungle, Mid, Gold, Roam', 'PUBG Mobile': 'IGL, fragger, support, scout', CS2: 'IGL, AWP, entry, support, lurk', 'CS2 Women': 'IGL, AWP, entry, support, lurk', eFootball: '' };
+export const ACCOUNT_KIND = { 'Dota 2': 'OpenDota account ID', MLBB: 'MLBB game ID', 'MLBB Women': 'MLBB game ID', 'PUBG Mobile': 'PUBG Mobile character ID', CS2: 'Steam / HLTV / FACEIT profile', 'CS2 Women': 'Steam / HLTV / FACEIT profile', eFootball: 'eFootball ID', ...extraBy('account') };
+export const ROLE_HINT = { 'Dota 2': 'pos 1–5', MLBB: 'e.g. Jungle', 'MLBB Women': 'e.g. Jungle', 'PUBG Mobile': 'e.g. IGL', CS2: 'e.g. AWP', 'CS2 Women': 'e.g. AWP', eFootball: '', ...extraBy('role') };
 export const rosterKey = (title, nation) => `${title}|${nation}`;
 
 export function seedRosters(data) {

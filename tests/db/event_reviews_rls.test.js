@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { EVERY_TITLE } from '../../src/core/titles.js';
 
 const URL0 = process.env.DATABASE_URL || 'postgres://postgres:localtest@localhost:5432/postgres';
 const root = new URL('../../', import.meta.url);
@@ -13,7 +14,7 @@ const sql = (p) => readFileSync(new URL(p, root), 'utf8');
 const dbName = `hub_rev_${Date.now()}`;
 let admin0, db, available = true;
 
-const U = Object.fromEntries(['aufa', 'fayad', 'donny', 'indra', 'christie', 'nobody'].map((k) => [k, randomUUID()]));
+const U = Object.fromEntries(['aufa', 'fayad', 'donny', 'indra', 'christie', 'balap', 'nobody'].map((k) => [k, randomUUID()]));
 
 before(async () => {
   admin0 = new pg.Client({ connectionString: URL0 });
@@ -31,6 +32,7 @@ before(async () => {
   await role('donny', 'assistant_coach'); await role('donny', 'readiness_owner');
   await role('indra', 'title_coach'); await title('indra', 'MLBB');
   await role('christie', 'title_coach'); await title('christie', 'PUBG Mobile');
+  await role('balap', 'title_coach'); await title('balap', 'Gran Turismo 7');
 });
 after(async () => {
   if (!available) return;
@@ -94,4 +96,16 @@ t('season calendar: kept by the Head Coach and admins, read by all staff; no oth
   assert.equal((await as('indra', (x) => x(`update public.app_config set data = '{"events":[1]}' where key = 'season'`))).rowCount, 0);
   assert.equal((await as('donny', (x) => x(`update public.app_config set data = '{"events":[1]}' where key = 'season'`))).rowCount, 0, 'assistant coaches keep runbooks only');
   await assert.rejects(as('aufa', (x) => x(`insert into public.app_config (key, data) values ('backup', '{}')`)), /check constraint/);
+});
+
+t('the seven SEA Games titles: known to the database, each with its own staff, like the seven teams', async () => {
+  const { rows: ds } = await db.query('select id from public.disciplines order by sort_order'); assert.deepEqual(ds.map((r) => r.id).sort(), [...EVERY_TITLE].sort(), 'the list of the database is the list of the hub');
+  assert.equal((await db.query('select count(distinct sort_order) as n from public.disciplines')).rows[0].n, '14');
+  const report = (title) => ({ title, date: '2026-12-22', origin: 'operational', by: 'Coach' });
+  await ins('balap', 'scrim_reports', 'gt-1', report('Gran Turismo 7')); await ins('fayad', 'scrim_reports', 'hok-1', report('Honor of Kings'));
+  await assert.rejects(ins('balap', 'scrim_reports', 'gt-2', report('Honor of Kings')), /row-level security/, 'another new title is as closed as any other');
+  await assert.rejects(ins('fayad', 'scrim_reports', 'x-1', report('Chess')), /foreign key|violates/, 'a title nobody knows is refused');
+  assert.deepEqual((await rows('balap', 'select id from public.scrim_reports order by id')).map((r) => r.id), ['gt-1']); assert.equal((await rows('indra', 'select id from public.scrim_reports')).length, 0);
+  // Running the update twice changes nothing (the owner may paste it again).
+  await db.query(sql('supabase/migrations/20261223120000_event_reviews.sql').match(/insert into public\.disciplines[\s\S]*?do nothing;/)[0]); assert.equal((await db.query('select count(*) as n from public.disciplines')).rows[0].n, '14');
 });

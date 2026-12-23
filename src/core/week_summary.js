@@ -26,11 +26,11 @@ export function weekFigures(state, weekEnding, today = localDay()) {
   return s.titles.map((title) => {
     const sm = reportSummary(s.reports, title, weekEnding); const q = pq.find((r) => r.title === title); const mode = GAME_SPEC[title].mode;
     const next = s.matches.filter((m) => m.title === title && m.date > weekEnding && !m.result).sort((a, b) => a.date.localeCompare(b.date))[0];
-    return { title, mode, sessions: sm.sessions, won: sm.won, lost: sm.lost, drawn: sm.drawn, points: sm.points, matches: sm.matches, q: q?.score ?? null, change: q?.change ?? null,
+    return { title, mode, sessions: sm.sessions, won: sm.won, lost: sm.lost, drawn: sm.drawn, points: sm.points, matches: sm.matches, ...(GAME_SPEC[title].unit === 'races' ? { races: true } : {}), q: q?.score ?? null, change: q?.change ?? null,
       last: lastResults(s.reports.filter((r) => r.date <= weekEnding), title).map((x) => (x.k === 'p' ? x.points : x.k)), next: next ? { date: next.date, opponent: next.opponent } : null };
   });
 }
-export const resultText = (f, lang = 'id') => (!f.sessions ? '' : f.mode === 'points' ? (lang === 'id' ? `${f.points} poin, ${f.matches} match` : `${f.points} pts, ${f.matches} matches`) : `${f.won}-${f.lost}${f.drawn ? `-${f.drawn}` : ''}`);
+export const resultText = (f, lang = 'id') => (!f.sessions ? '' : f.mode === 'points' ? (lang === 'id' ? `${f.points} poin, ${f.matches} ${f.races ? 'balapan' : 'match'}` : `${f.points} pts, ${f.matches} ${f.races ? 'races' : 'matches'}`) : `${f.won}-${f.lost}${f.drawn ? `-${f.drawn}` : ''}`);
 
 // ---------- ready sentences, one tap each ----------
 const L = (en, id) => ({ en, id });

@@ -12,6 +12,8 @@
 // His Stage 1 runs entirely in the browser (no HTTP API, no stored data yet), so the data source is
 // pluggable: httpSource() below is the API we propose to him; tests use a fixture source.
 
+import { EXTRA } from '../core/titles.js';
+
 export const DONNY_REPO = 'https://github.com/donnyakusuma/esportsindonesiamonitoring';
 export const DONNY_APP = 'https://donnyakusuma.github.io/esportsindonesiamonitoring/';
 
@@ -19,6 +21,8 @@ export const DONNY_APP = 'https://donnyakusuma.github.io/esportsindonesiamonitor
 export const NOMOR_TO_TITLE = {
   'Mobile Legends: Bang Bang': 'MLBB', 'Mobile Legends: Bang Bang Women': 'MLBB Women', 'Dota 2': 'Dota 2', 'PUBG Mobile': 'PUBG Mobile',
   'Counter Strike 2': 'CS2', 'Counter Strike 2 Women': 'CS2 Women', eFootball: 'eFootball',
+  // V1.64: the SEA Games titles by the hub's own names, until his list has them.
+  ...Object.fromEntries(EXTRA.map((t) => [t.id, t.id])),
 };
 export const TITLE_TO_NOMOR = Object.fromEntries(Object.entries(NOMOR_TO_TITLE).map(([k, v]) => [v, k]));
 const STATUS = { hijau: 'green', kuning: 'amber', merah: 'red', abu_abu: 'none' };
