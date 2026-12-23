@@ -76,7 +76,7 @@ export function pelatnasUi(ctx) {
       <p class="note">Owner: ${esc(s.owner || '—')}${s.status === 'done' ? ' · logged' : ''}${rec ? ` · attendance saved by ${esc(rec.by)} at ${esc(P.clockAt(rec.at))}` : ''}</p>
       ${players.length ? `<div class="tw"><table class="att"><thead><tr><th>Player</th><th>Attendance</th></tr></thead><tbody>${players.map(row).join('')}</tbody></table></div>
         <div class="toolbar"><button class="btn" type="button" data-pl-allpresent="${esc(s.id)}">Everyone present</button>
-          <input class="pl-note" id="plNote-${esc(sid(s.id))}" placeholder="Note (optional, no health details)" value="${esc(rec?.note || '')}" aria-label="Note">
+          <input class="pl-note" id="plNote-${esc(sid(s.id))}" placeholder="Note (optional)" value="${esc(rec?.note || '')}" aria-label="Note">
           <button class="btn primary" type="button" data-pl-saveatt="${esc(s.id)}">Save attendance</button><span class="msg" id="msg-pl-${esc(sid(s.id))}" role="status"></span></div>`
         : `<p class="empty">No players on the ${esc(s.title)} roster yet (Team tab).</p>`}</div>`;
   }

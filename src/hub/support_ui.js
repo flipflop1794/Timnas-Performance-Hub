@@ -97,7 +97,7 @@ export function supportUi(ctx) {
           <label class="field" for="sR-${i}-va">VAS after (0–10)<input type="number" min="0" max="10" inputmode="numeric" id="sR-${i}-va" value="${esc(r.vasAfter ?? '')}"></label>${painPick(r, i)}` : ''}
         ${phys || disc === 'medic' ? `<label class="field" for="sR-${i}-response">Athlete response<select id="sR-${i}-response"><option value=""></option>${RESPONSES.map((x) => `<option value="${x}" ${r.response === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>` : ''}
         <label class="field"><span><input type="checkbox" id="sR-${i}-nt" ${r.notify ? 'checked' : ''}> Tell the coach (no diagnosis)</span></label>
-        <label class="field wide" for="sR-${i}-ntx">Line for the coach, if ticked<input type="text" id="sR-${i}-ntx" maxlength="200" value="${esc(r.notifyText)}" placeholder="e.g. Check with the physio before scrim"></label>
+        <label class="field wide" for="sR-${i}-ntx">Line for the coach, if ticked<input type="text" id="sR-${i}-ntx" maxlength="200" value="${esc(r.notifyText)}" placeholder="e.g. Check with the physio first"></label>
       </div></div>`;
     const G = d.group || blankGroup(); const RA = athletes();
     const painPick = (r, i) => { const on = new Set((r.pain || []).map((x) => x.p)); return `<div class="pm-field"><b>Pain map</b> <span class="note">Tap the painful spots on the front or back, then give each a pain score (0–10).</span>
@@ -108,7 +108,7 @@ export function supportUi(ctx) {
       <p class="note">For a group session (stretching, recovery, a team talk): tick the athletes or a whole team, write it once, then add. Each athlete gets their own row below, which you can still change (pain score, follow-up) before saving.</p>
       <div class="sup-gp">${Object.entries(RA).filter(([, xs]) => xs.length).map(([t, xs]) => `<fieldset class="objpick"><legend class="note">${esc(t)} <button type="button" class="linkbtn" data-sup-gall="${esc(t)}">${xs.every((x) => G.picks.includes(`${t}|${x}`)) ? 'Untick team' : 'Whole team'}</button></legend>
         ${xs.map((x) => `<label><input type="checkbox" data-sup-gp value="${esc(`${t}|${x}`)}" ${G.picks.includes(`${t}|${x}`) ? 'checked' : ''}> <span data-no-tr>${esc(x)}</span></label>`).join('')}</fieldset>`).join('') || '<p class="empty">No team lists in the hub yet: type the names below.</p>'}</div>
-      <label class="field" for="supGpOther">Others not in the lists (name and team, comma-separated)<input type="text" id="supGpOther" value="${esc(G.others)}" placeholder="e.g. Jonathan (CS2), Rina (MLBB Women)"></label>
+      <label class="field" for="supGpOther">Others not in the lists (name and team, comma-separated)<input type="text" id="supGpOther" value="${esc(G.others)}" placeholder="e.g. Jonathan (CS2), Rina (MLBB)"></label>
       <div class="srow srow3">${ta('supGpDid', esc(A.did), G.did, 2)}${ta('supGpFound', esc(A.found), G.found, 2)}${ta('supGpFu', 'Follow-up for all of them', followText(G.followUp), 2)}</div>
       ${phys ? `<label class="field" for="supGpRegion">Body region<input type="text" id="supGpRegion" value="${esc(G.region)}"></label>` : ''}
       <div class="toolbar"><span class="note">Selected:</span> <b id="supGpN">${groupCount(G)}</b><button class="btn primary" type="button" data-sup-gadd="1">Add to the report</button><span class="msg" id="supGpMsg" role="status"></span></div></details>`;

@@ -233,7 +233,11 @@ ul.rows.teams>li{grid-template-columns:112px minmax(0,1fr) auto}ul.rows.days>li{
 .linkbtn.quiet{font-size:13px;font-weight:500;color:var(--muted)}
 ul.rows.teams>li{align-items:start;padding:11px 0}ul.rows.teams>li>.r-n{padding-top:2px}
 ul.rows .today>li{padding:0 0 8px;border:0}ul.rows .today>li:last-child{padding-bottom:0}
-@media (max-width:640px){.attention ul.rows>li,ul.rows.teams>li{grid-template-columns:minmax(0,1fr) auto}.attention ul.rows>li>.tag,ul.rows.teams>li>.r-n{grid-column:1/-1}ul.rows.teams>li>.r-m{grid-column:1/-1}ul.rows.teams>li>.btn{justify-self:start;margin-top:4px}ul.rows.teams.short>li>:is(.r-n,.r-m){grid-column:1}ul.rows.teams.short>li>.btn{grid-column:2;grid-row:1/span 2;align-self:center;margin:0}ul.rows.wide-tag>li{grid-template-columns:104px minmax(0,1fr) auto}ul.rows.days>li{grid-template-columns:minmax(104px,max-content) minmax(0,1fr) auto}}
+@media (max-width:640px){.attention ul.rows>li,ul.rows.teams>li{grid-template-columns:minmax(0,1fr) auto}.attention ul.rows>li>.tag,ul.rows.teams>li>.r-n{grid-column:1/-1}ul.rows.teams>li>.r-m{grid-column:1/-1}ul.rows.teams>li>.btn{justify-self:start;margin-top:4px}ul.rows.teams.short>li>:is(.r-n,.r-m){grid-column:1}ul.rows.teams.short>li>.btn{grid-column:2;grid-row:1/span 2;align-self:center;margin:0}ul.rows.wide-tag>li{grid-template-columns:104px minmax(0,1fr) auto}}
+/* Dates and what happens: side by side with room, the date above the text in a narrow panel or on a phone. */
+ul.rows.days{container-type:inline-size}
+@container (max-width:430px){ul.rows.days>li{grid-template-columns:minmax(0,1fr) auto}ul.rows.days>li>:is(.r-n,.r-m){grid-column:1}ul.rows.days>li>:is(.btn,.tag,a){grid-column:2;grid-row:1/span 2;align-self:center}}
+ul.rows.teams.short>li{align-items:center}ul.rows.teams.short>li>.r-n{padding-top:0}
 
 .findings{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .findings li{display:grid;grid-template-columns:4px minmax(0,1fr);gap:0 12px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -300,18 +304,21 @@ button.chip{cursor:pointer}button.chip:hover{background:var(--raised);border-col
 .subnav a[aria-current="page"],.subnav button[aria-pressed="true"],.drseg button:is([aria-selected="true"],[aria-pressed="true"]){background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line-2)}
 .field{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--muted)}
 .field.wide{grid-column:span 2}
+.form.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
 .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:12px;align-items:end}
 input:not([type]),input[type="search"],input[type="text"],input[type="number"],input[type="date"],input[type="time"],input[type="url"],input[type="email"],input[type="password"],select,textarea{width:100%;min-width:0;min-height:40px;padding:8px 11px;border:1px solid var(--line-2);border-radius:8px;background:var(--sunk);color:var(--ink);font:inherit;font-size:14px;font-weight:400}
 input::placeholder,textarea::placeholder{color:var(--faint)}
 input[readonly]{background:var(--raised);color:var(--ink-2)}
 input[type="checkbox"],input[type="radio"]{accent-color:var(--gold);width:17px;height:17px}
 textarea{min-height:96px;resize:vertical;line-height:1.5}
+/* Boxes for sentences grow with what is typed, so the whole text stays in view (browsers without this keep a scrolling box). */
+@supports (field-sizing:content){textarea:not([readonly]){field-sizing:content;max-height:70vh}textarea[rows="4"]{min-height:calc(4lh + 18px)}textarea[rows="5"]{min-height:calc(5lh + 18px)}textarea[rows="6"]{min-height:calc(6lh + 18px)}textarea[rows="9"]{min-height:calc(9lh + 18px)}}
 textarea[readonly]{background:var(--raised);color:var(--ink-2)}
 textarea#exportBox{font-family:var(--f-mono);font-size:12.5px}
 .toolbar :is(input,select){width:auto}.toolbar .field.wide{flex:1 1 220px}.toolbar .field.wide :is(input,select){width:100%}
 input[type="file"]{max-width:100%;font:inherit;font-size:13.5px;color:var(--ink-2)}
 ::file-selector-button{min-height:36px;margin-right:10px;padding:6px 13px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
-.grid2 textarea,.panel>.field textarea{min-height:68px}
+.grid2 textarea,.panel>.field textarea,.field textarea[rows="2"]{min-height:66px}
 [aria-invalid="true"]{border-color:var(--bad)!important;box-shadow:0 0 0 2px var(--bad-soft)}
 label.check{display:flex;gap:9px;align-items:flex-start;margin:4px 0;font-size:14px}
 fieldset.objpick{display:flex;flex-direction:column;gap:7px;padding:10px 14px;border:1px solid var(--line-2);border-radius:8px;font-size:14px;color:var(--ink-2)}
@@ -575,7 +582,7 @@ h2.rv-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}h2.rv-h .tag
 .daily-card,.daily-context dd{overflow-wrap:anywhere}
 #daily-new .btn,#daily-edit .btn{min-height:44px}
 #daily-new:not(:has(#daily-kind option[value="scrim"]:checked)) label[for="daily-partner"]{display:none}
-.pl-marks{display:flex;flex-wrap:wrap;gap:6px}.att td{vertical-align:middle}.att :is(th,td):last-child{width:1%}.att .chip{padding-inline:11px}@media (min-width:761px){.att .pl-marks{flex-wrap:nowrap}}.toolbar .pl-note{flex:1 1 200px;min-width:0}.pl-nav .btn{display:inline-flex;gap:6px}
+.pl-marks{display:flex;flex-wrap:wrap;gap:6px}.att td{vertical-align:middle}.att .chip{padding-inline:11px}@media (min-width:761px){.att :is(th,td):last-child{width:1%}.att .pl-marks{flex-wrap:nowrap}}.toolbar .pl-note{flex:1 1 200px;min-width:0}.pl-nav .btn{display:inline-flex;gap:6px}
 .chip.on.pl-present,.chip.on.cp-s-as-planned{border-color:var(--good);background:var(--good-soft)}.chip.on.pl-late,.chip.on.pl-excused,.chip.on.cp-s-partly{border-color:var(--warn);background:var(--warn-soft)}.chip.on.pl-absent,.chip.on.cp-s-not-run{border-color:var(--bad);background:var(--bad-soft)}
 
 /* ---------- support staff, streaks, Whoop ---------- */
@@ -753,7 +760,9 @@ html.demo main{padding-top:14px;border-top:3px solid var(--medal)}
   /* The name stays in sight while the numbers scroll. */
   .tw>table:not(.capgrid,.capdraft,.cp-cal,.squad) :is(th,td):first-child{position:sticky;left:0;z-index:1;min-width:84px;max-width:44vw;background:var(--on);overflow-wrap:break-word}
   .tag{white-space:normal}
-  .btn.small,button.chip,button.linkbtn{min-height:40px}button.linkbtn{padding-block:6px}
+  .btn.small,button.chip,button.linkbtn,button.linkish,.subnav a,.subnav button,.drseg button{min-height:40px}button.linkbtn{min-width:36px;padding-block:6px}
+  ul.check li{grid-template-columns:36px 68px minmax(0,1fr)}button.tick{position:relative;width:36px;height:36px;border-radius:8px;font-size:17px}button.tick::after{content:"";position:absolute;inset:-5px}ul.check li>:is(.ck-t,span:last-child){padding-top:7px}
+  .chips button.chip{height:auto;overflow:visible;text-align:left;white-space:normal;line-height:1.35;padding-block:7px}
   /* A table of sentences reads as one block per row, each value beside its column name (labelCells in app.js). */
   .tw>table.text,.tw>table.text>tbody{display:block}.tw>table.text>thead{display:none}
   .tw>table.text>tbody>tr{display:block;padding:14px 0;border-bottom:1px solid var(--line)}.tw>table.text>tbody>tr:last-child{border-bottom:0}

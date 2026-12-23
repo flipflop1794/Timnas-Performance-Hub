@@ -81,7 +81,7 @@ export function campPlanUi(ctx) {
     const edit = !plan.example && canEdit(title);
     return `<div class="panel"><h2>${esc(wk)} ${esc(d)} · Week ${wi + 1}, ${esc(C.PHASE[plan.weeks[wi].phase].label)}</h2>
       ${edit ? `<div class="grid3"><label class="field">Day level<select id="cpLevel">${C.LEVEL_IDS.map((l) => `<option value="${l}" ${day.level === l ? 'selected' : ''}>${esc(C.LEVELS[l].label)} (±${C.LEVELS[l].hours} h)</option>`).join('')}</select></label>
-        <label class="field wide">Note (optional)<input id="cpNote" maxlength="${C.LIMITS.note}" value="${esc(day.note || '')}" placeholder="e.g. scrim block 2 swapped for VOD (yellow status)"></label></div>
+        <label class="field wide">Note (optional)<input id="cpNote" maxlength="${C.LIMITS.note}" value="${esc(day.note || '')}" placeholder="e.g. scrim 2 became VOD (yellow)"></label></div>
         <div class="h3">Was it run?</div>
         <div class="pl-marks">${C.STATUS.map((s) => `<button type="button" class="chip ${day.status === s ? 'on' : ''} cp-s-${s}" aria-pressed="${day.status === s}" data-cp-status="${s}" ${d > today ? 'disabled' : ''}>${C.STATUS_LABEL[s]}</button>`).join('')}</div>
         <div class="toolbar"><button class="btn primary" type="button" data-cp-saveday="${esc(d)}">Save day</button><span class="msg" id="msg-cp-day" role="status"></span></div>

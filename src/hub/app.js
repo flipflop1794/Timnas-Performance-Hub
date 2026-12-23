@@ -723,15 +723,15 @@ function resultsEditor(title) {
     <p class="note">For published national-team results only (tournaments, qualifiers, rankings), with a source. Same event and date as an existing line = a correction that replaces it.</p>
     <div class="form">
       <label class="field" for="rrN-${fid}">Nation<select id="rrN-${fid}">${(FIELDS[title] || []).map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
-      <label class="field" for="rrE-${fid}">Event<input type="text" id="rrE-${fid}" placeholder="e.g. WEC26 regional qualifier"></label>
-      <label class="field" for="rrDt-${fid}">Date<input type="text" id="rrDt-${fid}" placeholder="YYYY-MM-DD (or YYYY-MM)"></label>
+      <label class="field wide" for="rrE-${fid}">Event<input type="text" id="rrE-${fid}" placeholder="e.g. WEC26 regional qualifier"></label>
+      <label class="field" for="rrDt-${fid}">Date, or only the month<input type="text" id="rrDt-${fid}" placeholder="2026-12-16"></label>
       <label class="field" for="rrB-${fid}">By<input type="text" id="rrB-${fid}" value="${esc(meName())}"></label></div>
-    <label class="field" for="rrR-${fid}">Result<input type="text" id="rrR-${fid}" placeholder="e.g. Gold: 3–1 over Malaysia in the final"></label>
+    <label class="field" for="rrR-${fid}">Result<input type="text" id="rrR-${fid}" placeholder="e.g. Gold: 3–1 over Malaysia"></label>
     <label class="field" for="rrS-${fid}">Source<input type="text" id="rrS-${fid}" placeholder="Link or publisher, read date"></label>
     <div class="form"><label class="field" for="rrC-${fid}"><input type="checkbox" id="rrC-${fid}"> Club result (players may differ)</label><label class="field" for="rrK-${fid}"><input type="checkbox" id="rrK-${fid}"> To confirm (read from a summary)</label></div>
     <div class="toolbar"><button class="btn primary" type="button" data-result-save="${esc(title)}">Save result</button></div>
     <div class="form"><label class="field" for="rrX-${fid}">Retire a result<select id="rrX-${fid}"><option value="">—</option>${all.map((f) => `<option value="${esc(formKey({ ...f, title }))}">${esc(`${f.nation} · ${f.event} (${f.date})`)}</option>`).join('')}</select></label>
-      <label class="field" for="rrW-${fid}">Why (required)<input type="text" id="rrW-${fid}" placeholder="Wrong, duplicate or superseded"></label></div>
+      <label class="field wide" for="rrW-${fid}">Why (required)<input type="text" id="rrW-${fid}" placeholder="Wrong, duplicate or superseded"></label></div>
     <div class="toolbar"><button class="btn" type="button" data-result-retire="${esc(title)}">Retire selected result</button><span class="msg" id="rrMsg-${fid}" role="status"></span></div></details>`;
 }
 // ---------- V1.24 analyst and coach helpers (computed from the hub's own records; nothing predicted) ----------
@@ -763,7 +763,7 @@ function ownVodPanel(title) {
       ${x.recurring ? `<button class="btn small" type="button" data-ov-theme="${esc(JSON.stringify({ title, player: x.player, tag: x.tag, n: x.n, games: x.games }))}">Turn into a proposal</button>` : ''}</li>`).join('')}</ul>` : '<p class="note">No marks in the last 28 days yet.</p>'}
     <details><summary class="btn">Add a VOD of our game</summary><div class="form">
       <label class="field" for="ovU-${fid}">Video link<input type="text" id="ovU-${fid}" placeholder="https://…"></label>
-      <label class="field" for="ovE-${fid}">Which game<input type="text" id="ovE-${fid}" placeholder="Scrim vs Team X, game 2"></label>
+      <label class="field wide" for="ovE-${fid}">Which game<input type="text" id="ovE-${fid}" placeholder="Scrim vs Team X, game 2"></label>
       <label class="field" for="ovD-${fid}">Date<input type="date" id="ovD-${fid}" value="${esc(t0)}" max="${esc(t0)}"></label></div>
       <div class="toolbar"><button class="btn primary" type="button" data-ov-add="${esc(title)}">Add VOD</button></div></details>
     ${vods.length ? `<div class="form">
@@ -820,11 +820,11 @@ function competitorsPanel(title) {
     ${S.mode === 'demo' ? '' : `<details id="rvD-${fid}"${np ? ' open' : ''}><summary class="btn">Add a note or set a tier</summary><div class="form">
       <label class="field" for="rvN-${fid}">Nation<select id="rvN-${fid}">${(FIELDS[title] || []).map((n) => `<option ${np?.nation === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <label class="field" for="rvK-${fid}">Kind<select id="rvK-${fid}"><option value="observed">Observed</option><option value="hypothesis" ${np ? 'selected' : ''}>Hypothesis</option></select></label>
-      <label class="field" for="rvS-${fid}">Source<input type="text" id="rvS-${fid}" placeholder="VOD link, tournament, Liquipedia page, scrim" value="${esc(np?.source || '')}"></label>
+      <label class="field wide" for="rvS-${fid}">Source<input type="text" id="rvS-${fid}" placeholder="VOD link, Liquipedia page, scrim" value="${esc(np?.source || '')}"></label>
       <label class="field" for="rvB-${fid}">By<input type="text" id="rvB-${fid}" value="${esc(STAFF.find((x) => x.id === S.me)?.name || '')}"></label></div>
-      <label class="field" for="rvT-${fid}">Note<input type="text" id="rvT-${fid}" placeholder="Roster, style, draft habits, recent results" value="${esc(np?.note || '')}"></label>
+      <label class="field" for="rvT-${fid}">Note<textarea rows="2" id="rvT-${fid}" placeholder="Roster, style, draft habits, recent results">${esc(np?.note || '')}</textarea></label>
       <div class="toolbar"><button class="btn primary" type="button" data-rival-note="${esc(title)}">Save note</button></div>
-      <div class="form"><label class="field" for="tiT-${fid}">Tier<select id="tiT-${fid}">${TIERS.map((t) => `<option>${t}</option>`).join('')}</select></label><label class="field" for="tiW-${fid}">Why (required)<input type="text" id="tiW-${fid}"></label></div>
+      <div class="form"><label class="field" for="tiT-${fid}">Tier<select id="tiT-${fid}">${TIERS.map((t) => `<option>${t}</option>`).join('')}</select></label><label class="field wide" for="tiW-${fid}">Why (required)<input type="text" id="tiW-${fid}"></label></div>
       <div class="toolbar"><button class="btn" type="button" data-rival-tier="${esc(title)}">Set tier for selected nation</button><span class="msg" id="rvMsg-${fid}"></span></div></details>`}${resultsEditor(title)}</div>${vodPanel(title)}`;
 }
 function scrimsPanel(title) {
@@ -922,12 +922,12 @@ const OBS_TITLES = ['MLBB', 'MLBB Women', 'eFootball', 'CS2', 'CS2 Women', 'Dota
 function observationForm(defTitle) {
   return `<div class="form"><label class="field" for="obT">Title<select id="obT">${OBS_TITLES.map((t) => `<option ${t === defTitle ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
     <label class="field" for="obBy">Observed by<input type="text" id="obBy" list="staffNames" value="${esc(STAFF.find((x) => x.id === S.me)?.name || '')}"></label>
-    <label class="field" for="obSrc">Source<input type="text" id="obSrc" placeholder="Scrim ID, VOD link, match"></label>
+    <label class="field wide" for="obSrc">Source<input type="text" id="obSrc" placeholder="Scrim ID, VOD link, match"></label>
     <label class="field" for="obN">Games it is based on<input type="number" id="obN" min="1" placeholder="e.g. 4"></label>
-    <label class="field" for="obK">Kind<select id="obK"><option value="observed">Observed (seen in the games)</option><option value="hypothesis">Hypothesis (needs checking)</option></select></label>
+    <label class="field" for="obK">Kind<select id="obK"><option value="observed">Observed (from the games)</option><option value="hypothesis">Hypothesis (needs checking)</option></select></label>
     <label class="field" for="obC">Roster context<select id="obC"><option value="national">National team</option><option value="mixed">Partial roster</option><option value="club">Club games</option></select></label></div>
-    <label class="field" for="obO">Observation (the problem)<input type="text" id="obO" placeholder="e.g. Red-side drafts lose the lane-priority heroes in phase 1"></label>
-    <div class="form"><label class="field" for="obD">Proposed drill<input type="text" id="obD"></label><label class="field" for="obS">Success criterion (measurable)<input type="text" id="obS"></label></div>
+    <label class="field" for="obO">Observation (the problem)<textarea rows="2" id="obO" placeholder="e.g. Red-side drafts lose the lane-priority heroes in phase 1"></textarea></label>
+    <div class="form two"><label class="field" for="obD">Proposed drill<textarea rows="2" id="obD"></textarea></label><label class="field" for="obS">Success criterion (measurable)<textarea rows="2" id="obS"></textarea></label></div>
     <datalist id="staffNames">${STAFF.map((x) => `<option value="${esc(x.name)}"></option>`).join('')}${WEC_TITLES.filter((t) => !/TBD|see WEC/.test(t.coach)).map((t) => `<option value="${esc(t.coach)}"></option>`).join('')}</datalist>
     <div class="toolbar"><button class="btn primary" type="button" id="obSave">Send to review</button><span class="msg" id="obMsg"></span></div>`;
 }
@@ -978,7 +978,7 @@ function reportCard(r) {
     <p class="rpnext"><b>Next session:</b> ${esc(r.adjust)}</p>${capUi().reportGames(r)}${safeUrl(r.vod) ? `<p class="note">VOD: <a href="${esc(safeUrl(r.vod))}" target="_blank" rel="noopener">${esc(r.vod)}</a></p>` : r.vod ? `<p class="note">VOD: ${esc(r.vod)}</p>` : ''}
     ${FEAT.coachAi ? coUi().afterNote(r) : ''}${scrimEditBar(r)}
     ${(r.notes || []).map((n) => `<p class="note">Correction ${esc(Number.isNaN(Date.parse(n.at)) ? String(n.at || '').slice(0, 10) : localDay(new Date(n.at)))} — ${esc(n.by)}: ${esc(n.text)}</p>`).join('')}
-    ${S.mode === 'demo' ? '' : `<details><summary class="note">Add a correction</summary><div class="form"><label class="field" for="rpN-${r.id}">Correction or follow-up<input type="text" id="rpN-${r.id}" placeholder="e.g. Score was 2-0, not 2-1"></label></div>
+    ${S.mode === 'demo' ? '' : `<details><summary class="note">Add a correction</summary><label class="field" for="rpN-${r.id}">Correction or follow-up<textarea rows="2" id="rpN-${r.id}" placeholder="e.g. Score was 2-0, not 2-1"></textarea></label>
       <div class="toolbar"><button class="btn" type="button" data-report-note="${esc(r.id)}">Add note</button><span class="msg" id="rpNMsg-${r.id}"></span></div></details>`}</div>`;
 }
 
@@ -1462,9 +1462,9 @@ function reportForm(title, { fid, spec, pts, unit, planned, t0 }) {
       <input type="hidden" id="rp-${fid}-prevadj" value="${esc(last.adjust)}">
       <div class="form">${sel('fix', 'Did we fix it?', [['', '—'], ...FIX_CHECK.map((x) => [x, x])])}</div>
       <div class="chips">${chip(fid, { focus: last.adjust }, "Make it today's focus")}</div></div>` : ''}
-    ${txt('focus', 'What was this session meant to practise? (optional)', 'e.g. Early rotations; fallback drop; set-piece defending')}
+    ${txt('focus', 'What was this session meant to practise? (optional)', 'e.g. Early rotations; fallback drop; set-piece defending', true)}
     ${focuses.filter((f) => f !== last?.adjust).length ? `<div class="chips"><span class="note">Recent and active objectives:</span>${focuses.filter((f) => f !== last?.adjust).map((f) => chip(fid, { focus: f }, f.length > 48 ? `${f.slice(0, 46)}…` : f)).join('')}</div>` : ''}
-    <div class="form">${txt('worked', 'What worked (optional)', '', true)}${txt('failed', 'What failed (optional)', '', true)}</div>
+    <div class="form two">${txt('worked', 'What worked (optional)', '', true)}${txt('failed', 'What failed (optional)', '', true)}</div>
     ${tagsOf(title).length ? `<div class="chips"><span class="note">Add to what failed:</span>${tagsOf(title).map((w) => `<button type="button" class="chip" data-rp-add="${esc(JSON.stringify({ fid, k: 'failed', w }))}">${esc(w)}</button>`).join('')}</div>` : ''}
     ${drillsSection(title, fid, dv)}${objectivesSection(fid, dv)}
     ${step(3, 'Check and save', '')}
@@ -1479,8 +1479,8 @@ function reportForm(title, { fid, spec, pts, unit, planned, t0 }) {
       ${planned.length ? sel('scrim', 'Close a planned session', [['', ''], ...planned.map((x) => [x.id, `${x.date}${x.partner ? ` vs ${x.partner}` : ` ${x.kind}`}`])]) : ''}
       ${pts ? `${num('avg', 'Average placement (optional)', 'min="1" max="25" step="0.1"')}${num('chicken', 'Match wins (optional)', 'min="0" max="99"')}` : log ? '' : num('drawn', `${esc(cap(unit))} drawn (optional)`)}
       </div>
-      ${txt('detail', `${esc(spec.detail)} (optional)`, spec.hint)}
-      ${txt('players', 'Player notes (optional, performance only)', 'e.g. Aran: strong first lane, hesitates on second tower')}
+      ${txt('detail', `${esc(spec.detail)} (optional)`, spec.hint, true)}
+      ${txt('players', 'Player notes (optional, performance only)', 'e.g. Player A: strong first lane, hesitates at the second tower', true)}
       ${txt('vod', 'VOD link or timestamp (optional)')}</details>
     <p class="note">One report per sparring partner · a saved report can be edited (every change is kept in its history) · performance notes only.</p>
     <div class="savebar"><p class="note" id="rpLeft-${fid}" aria-live="polite">${esc(rpLeftText(rpMissing(fid, pts, { values: { ...auto, ...d, progress: prog } })))}</p>
@@ -1750,11 +1750,11 @@ function dotaScout() {
   }
   return `<div class="panel"><h2>Player-pool scouting</h2><p class="note">Built from each registered player's club tournament games on OpenDota. Loaded: Mongolia.</p><div class="form"><label class="field" for="nSel">Opponent<select id="nSel">${list}</select></label></div></div>${body}`;
 }
-// Heroes both sides play, as a small table: names can be numbers ("423"), so theirs and ours have their own column. Our
-// names as the roster spells them.
+// Heroes both sides play, as a small table: names can be numbers ("423"), so theirs and ours have their own column and
+// the games stand in brackets. Our names as the roster spells them.
 function bothPlay(list) {
-  const ours = (n) => (S.roster['Dota 2'] || []).find((p) => p.toLowerCase() === String(n).toLowerCase()) || n; const g = (n) => `<span class="note">${n} ${esc(TL('games', 'game'))}</span>`;
-  return `<div class="tw" data-no-tr><table><thead><tr><th>Hero</th><th>${esc(TL('Them', 'Mereka'))}</th><th>${esc(TL('Us', 'Kita'))}</th></tr></thead><tbody>${list.map((c) => `<tr><td><b>${esc(c.name || c.hero)}</b></td><td>${esc(c.them)} ${g(c.theirGames)}</td><td>${esc(ours(c.us))} ${g(c.ourGames)}</td></tr>`).join('')}</tbody></table></div>`;
+  const ours = (n) => (S.roster['Dota 2'] || []).find((p) => p.toLowerCase() === String(n).toLowerCase()) || n; const g = (n) => ` <span class="note">(${n})</span>`;
+  return `<div class="tw" data-no-tr><table><thead><tr><th>Hero</th><th>${esc(TL('Them (games)', 'Mereka (game)'))}</th><th>${esc(TL('Us (games)', 'Kita (game)'))}</th></tr></thead><tbody>${list.map((c) => `<tr><td><b>${esc(c.name || c.hero)}</b></td><td>${esc(c.them)}${g(c.theirGames)}</td><td>${esc(ours(c.us))}${g(c.ourGames)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 V['dota-scout'] = () => `${dotaScout()}<details class="howto"><summary>Notes, tiers and VODs</summary>${competitorsPanel('Dota 2')}</details>`;
 
@@ -1962,7 +1962,7 @@ V['staff-quality'] = () => {
     <p>How rigorously each title practises, from the records the staff already keep: sessions held as planned, objectives, reports and follow-ups. It measures the process, not results or talent. A part with no records is left out (—), not counted as zero.</p>
     <div class="form"><label class="field" for="pqDays">Window<select id="pqDays">${[7, 14, 28].map((d) => `<option value="${d}" ${d === win ? 'selected' : ''}>Last ${d} days</option>`).join('')}</select></label></div>
     ${S.scrimLoad === 'error' || S.reportLoad === 'error' ? banner('block', '<div>Sessions or reports could not be loaded: these numbers are incomplete.</div>') : ''}
-    <div class="tw"><table><thead><tr><th>Title</th><th class="n">Score</th><th class="n">Sessions (days)</th>${PQ_PARTS.map(([, l]) => `<th class="n">${esc(l)}</th>`).join('')}</tr></thead><tbody>
+    <div class="tw"><table class="text"><thead><tr><th>Title</th><th class="n">Score</th><th class="n">Sessions (days)</th>${PQ_PARTS.map(([, l]) => `<th class="n">${esc(l)}</th>`).join('')}</tr></thead><tbody>
     ${rows.map((r) => `<tr><td><b>${esc(r.title)}</b></td><td class="n">${r.score == null ? '<span class="note">no records</span>' : `<b>${r.score}</b>${chg(r)}${r.lowSample ? ` ${tag('c-Low', 'few sessions')}` : ''}`}</td>
       <td class="n">${r.sessions} (${r.days})</td>${PQ_PARTS.map(([k]) => `<td class="n">${pc(r.parts[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <p class="note">Score: the average of the parts that have records, 0–100. ▲▼: change from the ${win} days before, shown only when both periods have at least ${PQ_MIN} sessions. "Reports filed by next day" counts scrim reports and daily reports entered by the end of the day after the session (WIB). "Plan followed" is the coach's 1–5 rating on scrim reports.</p></div>`;
@@ -2160,7 +2160,7 @@ V['tour-scout'] = () => {
       <label class="field" for="scT">Title<select id="scT">${mine.map((x) => `<option ${x === title ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
       <label class="field" for="scN">Opponent<select id="scN">${field.map((x) => `<option ${x === nation ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
       <label class="field" for="scM">Match (optional)<select id="scM"><option value="">—</option>${matches.map((m) => `<option value="${esc(m.id)}" ${m.id === S.sc.matchId ? 'selected' : ''}>${esc(`${m.date} vs ${m.opponent}${m.stage ? ` · ${m.stage}` : ''}`)}</option>`).join('')}</select></label>
-      <label class="field" for="scW">Which match you are watching<input type="text" id="scW" value="${esc(S.sc.watch || '')}" placeholder="e.g. Malaysia vs Myanmar, game 2"></label></div>
+      <label class="field wide" for="scW">Which match you are watching<input type="text" id="scW" value="${esc(S.sc.watch || '')}" placeholder="e.g. Malaysia vs Myanmar, game 2"></label></div>
     <div class="drseg" role="group" aria-label="What you saw">${LIVE_TYPES.map((x) => `<button type="button" data-sc-type="${x}" aria-pressed="${x === type}">${esc(x)}</button>`).join('')}</div>
     <input type="hidden" id="scY" value="${esc(type)}">
     <div class="form">
@@ -2169,7 +2169,7 @@ V['tour-scout'] = () => {
       <label class="field" for="scQ">Phase<select id="scQ"><option value="">—</option>${LIVE_PHASES.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>
       <label class="field" for="scTm">Time<input type="text" id="scTm" placeholder="12:30" inputmode="numeric"></label></div>
     <datalist id="scHeroes">${heroes.map((n) => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="scPlayers">${oppNames.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
-    <label class="field" for="scX">What you saw (one line)<input type="text" id="scX" maxlength="200" placeholder="e.g. rotates mid at 4:00, invades our jungle"></label>
+    <label class="field" for="scX">What you saw (one line)<textarea rows="2" id="scX" maxlength="200" placeholder="e.g. rotates mid at 4:00, invades our jungle"></textarea></label>
     <div class="toolbar"><button class="btn primary" type="button" id="scSave">Save</button>${waiting ? `<span class="tag c-Low">${waiting} waiting to sync</span> <button class="btn small" type="button" id="scSync">Sync now</button>` : '<span class="note">All synced.</span>'}<span class="msg" id="scMsg" role="status"></span></div>
     ${S.liveErr && waiting ? `<p class="note">Last sync error: ${esc(S.liveErr)}</p>` : ''}</div>
   <div class="panel"><h2>Log — ${esc(nation)} <span class="note">(${today0.length} today, ${live.length} in total)</span></h2>
@@ -2230,13 +2230,13 @@ function metaPage(title) {
       <label class="field" for="mtC-${fid}">Kind<select id="mtC-${fid}">${META_CATEGORIES.map((c) => `<option value="${c}">${esc(META_LABEL[c])}</option>`).join('')}</select></label>
       <label class="field" for="mtI-${fid}">Hero / map / item / strategy<input type="text" id="mtI-${fid}" list="mtHeroes-${fid}"></label>
       <label class="field" for="mtV-${fid}">Patch / version<input type="text" id="mtV-${fid}" value="${esc(patch?.version || '')}"></label>
-      <label class="field" for="mtS-${fid}">Source<input type="text" id="mtS-${fid}" placeholder="Link, tournament stats, or own observation"></label></div>
+      <label class="field wide" for="mtS-${fid}">Source<input type="text" id="mtS-${fid}" placeholder="Link, statistics, own observation"></label></div>
       <datalist id="mtHeroes-${fid}">${(heroesFor(title)?.names || []).map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
-      <label class="field" for="mtT-${fid}">What it says<input type="text" id="mtT-${fid}" maxlength="300"></label>
+      <label class="field" for="mtT-${fid}">What it says<textarea rows="2" id="mtT-${fid}" maxlength="300"></textarea></label>
       <label class="field" for="mtK-${fid}"><input type="checkbox" id="mtK-${fid}"> I checked it (confirmed)</label>
       <div class="toolbar"><button class="btn primary" type="button" data-mt-add="${esc(title)}">Save entry</button></div></details>
     <div class="form"><label class="field" for="mtR-${fid}">Retire<select id="mtR-${fid}"><option value="">—</option>${entries.map((e) => `<option value="${esc(e.id)}">${esc(`${META_LABEL[e.category]} · ${e.item}`)}</option>`).join('')}</select></label>
-      <label class="field" for="mtW-${fid}">Why<input type="text" id="mtW-${fid}" placeholder="Outdated, wrong or duplicate"></label></div>
+      <label class="field wide" for="mtW-${fid}">Why<input type="text" id="mtW-${fid}" placeholder="Outdated, wrong or duplicate"></label></div>
     <div class="toolbar"><button class="btn" type="button" data-mt-retire-go="${esc(title)}">Retire selected</button><span class="msg" id="mtMsg-${fid}" role="status"></span></div></div>
   ${practiceAiOn() ? `<div class="panel"><h2>Add from text (AI)</h2>
     <p class="note">Paste patch notes, tournament stats, a tier list or your notes (up to 12,000 characters). The AI pulls out entries; each must quote the text, or the hub drops it. Everything comes in "to confirm"; you choose what to add.</p>
@@ -2338,13 +2338,13 @@ V['tour-runbook'] = () => {
   ${duo(`<div class="panel"><h2>Matches — ${esc(t)}</h2>${ms.map(card).join('') || '<p class="empty">No match entered for this title yet.</p>'}</div>
   ${ev ? `<div class="panel"><h2>Add a match</h2><div class="form">
     <label class="field" for="wmD">Date<input type="date" id="wmD" min="${ev.start}" max="${ev.end}" value="${ev.start}"></label><label class="field" for="wmTm">Time<input type="text" id="wmTm" placeholder="13:00 WIB"></label>
-    <label class="field" for="wmSt">Stage<input type="text" id="wmSt" placeholder="Group B, upper bracket R1…"></label>
+    <label class="field" for="wmSt">Stage<input type="text" id="wmSt" placeholder="Group B, round 1"></label>
     <label class="field" for="wmO">Opponent<select id="wmO"><option>TBD</option>${(FIELDS[t] || []).map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
     <label class="field" for="wmF">Format<select id="wmF"><option value=""></option>${FORMATS.map((k) => `<option>${k}</option>`).join('')}</select></label></div>
     <div class="toolbar"><button class="btn primary" type="button" id="wmAdd">Add match</button><span class="msg" id="wmAddMsg"></span></div></div>` : ''}
   ${ev?.id === 'wec-2026' ? reportedPanel(t) : ''}`, `<div class="panel"><h2>Match-day runbook — ${esc(t)}</h2>
     <p class="note">${S.runbooks[t] ? 'Edited by the staff.' : 'Starting template proposed by the hub, not yet agreed. Fayad and Donny to agree it; edit freely.'} Times are relative to match start.</p>
-    <ul class="plain rows clock">${rb.map((x) => `<li><b class="r-n">${esc(tLabel(x.t))}</b><div class="r-m">${esc(x.item)} <span class="note">${esc(x.owner)}</span></div>${x.t === 0 ? '' : `<button class="linkbtn quiet" type="button" data-rb-del="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">Remove</button>`}</li>`).join('')}</ul>
+    <ul class="plain rows clock">${rb.map((x) => `<li><b class="r-n">${esc(tLabel(x.t))}</b><div class="r-m">${esc(x.item)}${x.owner && x.owner !== '—' ? ` <span class="note">${esc(x.owner)}</span>` : ''}</div>${x.t === 0 ? '' : `<button class="linkbtn quiet" type="button" data-rb-del="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">Remove</button>`}</li>`).join('')}</ul>
     <details><summary class="btn">Add an item</summary><div class="form"><label class="field" for="rbT">Minutes before start<input type="number" id="rbT" min="0" max="2880" value="20"></label><label class="field" for="rbI">Item<input type="text" id="rbI"></label><label class="field" for="rbO">Owner<input type="text" id="rbO" value="${esc(meName())}"></label></div>
       <div class="toolbar"><button class="btn primary" type="button" id="rbAdd">Add</button><button class="btn" type="button" id="rbReset">Reset to template</button><span class="msg" id="rbMsg"></span></div></details></div>`)}`;
 };
@@ -2709,7 +2709,7 @@ V['comp-card'] = () => {
   <div class="cols"><div class="panel">${oppCardHtml(a, plan, ours, dp)}</div>
   <div class="panel noprint"><h2>${plan ? 'Edit the plan' : 'Write the plan'}</h2>
     ${[0, 1, 2].map((i) => `<label class="field" for="ocK${i}">Key point ${i + 1}${i ? ' (optional)' : ''}<input type="text" id="ocK${i}" value="${esc(plan?.keys[i] || '')}"></label>`).join('')}
-    <label class="field" for="ocTh">What they are likely to do<input type="text" id="ocTh" value="${esc(plan?.theirPlan || '')}" placeholder="${t === 'Dota 2' || t.startsWith('MLBB') ? 'first-phase bans, comfort picks, side' : t === 'PUBG Mobile' ? 'drops per map, rotation style' : t.startsWith('CS2') ? 'map picks and bans, default setups' : 'formation, tempo'}"></label>
+    <label class="field" for="ocTh">What they are likely to do<input type="text" id="ocTh" value="${esc(plan?.theirPlan || '')}" placeholder="${t === 'Dota 2' || t.startsWith('MLBB') ? 'early bans, comfort picks, side' : t === 'PUBG Mobile' ? 'drops per map, rotation style' : t.startsWith('CS2') ? 'map picks and bans, default setups' : 'formation, tempo'}"></label>
     <label class="field" for="ocA">Our answer (required)<input type="text" id="ocA" value="${esc(plan?.ourAnswer || '')}"></label>
     ${ours.length ? `<fieldset class="objpick"><legend class="note">One focus per player (optional)</legend>${ours.map((p, i) => `<label class="field" for="ocF${i}">${esc(p)}<input type="text" id="ocF${i}" data-player="${esc(p)}" value="${esc(plan?.focus[p] || '')}"></label>`).join('')}</fieldset>` : ''}
     <label class="field" for="ocBy">Written by<input type="text" id="ocBy" value="${esc(HUB_USER ? HUB_USER.name : meName())}"${HUB_USER ? ' readonly' : ''}></label>
