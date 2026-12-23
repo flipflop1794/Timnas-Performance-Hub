@@ -97,6 +97,7 @@ import { roadmapUi } from './roadmap_ui.js';
 import { reviewUi } from './review_ui.js';
 import { rosterUi } from './roster_ui.js';
 import { loadUi } from './load_ui.js';
+import { weekUi } from './week_ui.js';
 import { campPlanUi } from './camp_plan_ui.js';
 import { guidePage } from './guide.js';
 import { dailySessionsUi, dailyLink } from './daily_sessions_ui.js';
@@ -165,6 +166,10 @@ const rcUi = () => (RC ||= rosterUi({ S, esc, tag, setMsg, render, meName, today
 // V1.64 minutes and effort of a session (src/hub/load_ui.js).
 let LD = null;
 const ldUi = () => (LD ||= loadUi({ S, esc, today: () => localDay(), trendSvg: (x) => trendSvg(x), fill: (fid, v) => fillReport(fid, v) }));
+// V1.64 this week per team, with a message ready for the team's group (src/hub/week_ui.js).
+let WK = null;
+const wkUi = () => (WK ||= weekUi({ S, esc, setMsg, today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), reportTab: (t) => REPORT_TAB[t], teamTab: (t) => TEAM_TAB[t], base: PLATFORM ? `${location.origin}/` : '',
+  state: () => ({ reports: S.reports, scrims: S.scrims, reviews: S.reviews || [], rosterChecks: S.rosterChecks || [], rosters: S.roster, matches: S.wecMatches, cards: S.oppCards, on: { reviews: FEAT.reviews } }) }));
 let RV = null;
 // V1.64 the review of an event, one per team (src/hub/review_ui.js).
 const rvUi = () => (RV ||= reviewUi({ S, esc, tag, banner, setMsg, render, meName, today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), canWrite: (t) => S.mode !== 'demo' && (!HUB_USER || canWriteSession(HUB_USER, t)), stored: () => !!FEAT.reviews }));
@@ -509,6 +514,8 @@ function attentionItems(me) {
     const talk = WEC_TITLES.reduce((a, t) => a + teamDay(S.roster[t.id] || [], t0, S.well.checkins, S.well.loads).toCheck.length, 0);
     add('today', 'Players to talk to (wellbeing flags)', talk, '', '#well-day', 'Daily check');
   }
+  // V1.64 Sunday (WIB): the reminders for the teams' groups, for those who run the week.
+  if (CAN_APPROVE && new Date(`${t0}T00:00:00Z`).getUTCDay() === 0) { const x = wkUi().openTeams(mine); add('today', 'Weekly reminders to send', x.length, x.join(', '), '#reports-all', 'Copy the messages'); }
   // V1.64 the last event: a review still missing (late after 14 days), and agreed changes whose day has come.
   { const x = rvUi().todo(mine); add(x.late ? 'now' : x.soon ? 'today' : 'week', 'Event review not written yet', x.missing.length, x.event ? `${x.event.name}: ${x.missing.join(', ')}` : '', '#tour-review', 'Write the review');
     add('now', 'Changes from the event review to finish', x.open.length, [...new Set(x.open.map((c) => c.title))].join(', '), '#tour-review', 'Open the review'); }
@@ -568,13 +575,14 @@ V.today = () => {
   };
   const titles = me.id === 'donny' ? [] : me.id === 'fayad' ? ['PUBG Mobile', 'eFootball', 'MLBB Women', 'Dota 2', 'MLBB'] : me.focus;
   const ownBriefs = HUB_USER && FEAT.coachAi && !HUB_USER.seesAllTitles && HUB_USER.titles.length <= 2 ? HUB_USER.titles.filter((t) => GAME_SPEC[t]).map((t) => coUi().briefCard(t)).join('') : '';
+  const ownWeeks = TITLE_COACH ? HUB_USER.titles.filter((t) => GAME_SPEC[t]).map((t) => wkUi().mine(t)).join('') : '';
   const camp = () => { const x = plUi().todayLine(); return `<div class="panel"><h2>Pelatnas</h2><ul class="plain"><li>${esc(x.campText)}</li><li>${x.open ? `<b>${x.open}</b> player${x.open === 1 ? '' : 's'} have not answered about availability. <a href="#pel-avail">Availability</a>` : 'Every player has answered about availability.'}</li><li>${x.sessions ? `Attendance taken for ${x.taken} of ${x.sessions} session${x.sessions === 1 ? '' : 's'} today. <a href="#pel-day">Take attendance</a>` : 'No sessions planned today.'}</li></ul></div>`; };
   return `<div class="panel"><div class="lead">What do we <em>train today</em>?</div>
     <p>Accepted objectives first. Anything not yet reviewed is a proposal, not a training decision.</p></div>
-    ${duo(`${ownBriefs}${attentionPanel(me)}
+    ${duo(`${ownBriefs}${ownWeeks}${attentionPanel(me)}
       ${titles.length ? `<div class="panel"><h2>Objectives by team</h2><ul class="plain rows teams">${titles.map(objectives).join('')}</ul></div>` : ''}
-      ${comingUpPanel(me)}${TITLE_COACH ? '' : dayPanel(me)}`,
-    `${supUi().noticesPanel(me.focus || [])}${reportsTodayPanel(me)}${TITLE_COACH ? '' : queueHtml(me.id)}
+      ${TITLE_COACH ? '' : comingUpPanel(me) + dayPanel(me)}`,
+    `${supUi().noticesPanel(me.focus || [])}${TITLE_COACH ? comingUpPanel(me) : ''}${TITLE_COACH && HUB_USER.titles.length === 1 ? '' : reportsTodayPanel(me)}${TITLE_COACH ? '' : queueHtml(me.id)}
       ${FEAT.pelatnas && !TITLE_COACH ? camp() : ''}${me.id === 'donny' || me.id === 'fayad' ? wellTodayPanel() : ''}${TITLE_COACH ? '' : rivalChangesToday(me)}`)}`;
 };
 // Planned sessions of this person's titles, the ones without a result first in time.
@@ -1143,6 +1151,7 @@ V['reports-all'] = () => {
     <p class="note">Numbers in the day columns are sessions reported that day. Not every title trains every day, so an empty day is not automatically a miss.</p>
     ${coachLogins(t0)}
     ${S.reports.length ? '<div class="toolbar"><button class="btn primary" type="button" data-report-xlsx="*">Download all (Excel)</button><button class="btn" type="button" data-report-csv="*">CSV</button><span class="msg" id="rpCsvMsg-all"></span></div><p class="note">Excel: a summary sheet, then one sheet per title, newest first, with filters on every column.</p>' : ''}</div>
+  ${CAN_APPROVE && S.mode !== 'demo' ? wkUi().board() : ''}
   <div class="cols"><div class="panel"><h2>No report yet today</h2>${missing.length ? `<ul class="plain rows teams short">${missing.map((r) => `<li><b class="r-n">${esc(r.t.id)}</b><div class="r-m"><span class="note">last ${r.s.last ? esc(r.s.last.date) : 'never'}</span></div><a class="btn small" href="#${REPORT_TAB[r.t.id]}">File</a></li>`).join('')}</ul>` : '<p class="note">Every title has a report for today.</p>'}</div>
   <div class="panel"><h2>Next session starts from</h2>${rows.filter((r) => r.s.carryOver).length ? `<ul class="plain rows teams">${rows.filter((r) => r.s.carryOver).map((r) => `<li><b class="r-n">${esc(r.t.id)}</b><div class="r-m">${esc(r.s.carryOver.adjust)} <span class="note">${esc(r.s.carryOver.by)}, ${esc(r.s.carryOver.date)}</span></div></li>`).join('')}</ul>` : '<p class="empty">Nothing yet.</p>'}</div></div>`;
 };
@@ -2775,7 +2784,7 @@ function render() {
   dateDom($('#main'), S.lang, localDay());
   labelCells($('#main'));
   if (!sameRoute) centreTab();
-  if (kept) restoreForms(kept);
+  if (kept) { restoreForms(kept); restoreMsgs(); } else MSGS.clear();
   if (!sameRoute) S.focusSessionHeading = view === 'daily-sessions' || viewParams().has('record');
   const heading = S.focusSessionHeading && $('#main [data-session-heading]');
   if (heading) {
@@ -2808,7 +2817,17 @@ function centreTab() {
 }
 // Views that show engine findings or data notes, which stay in English.
 const ORIGINAL_LANG_VIEWS = /^(dota-team|dota-post|dota-scout|dota-draft|dota-review|pubgm-(team|log|rivals|sim|review)|comp-nation|comp-card|comp-rosters|staff-sources|staff-rules)/;
-const setMsg = (id, text, cls = '') => { const el = document.getElementById(id); if (el) { el.textContent = id === 'dailyMsg' ? dailyText(text, S.lang) : S.lang === 'id' ? (trId(text) ?? text) : plural(text); el.className = `msg ${cls}`; } };
+const setMsg = (id, text, cls = '') => { const el = document.getElementById(id); if (el) { el.textContent = id === 'dailyMsg' ? dailyText(text, S.lang) : S.lang === 'id' ? (trId(text) ?? text) : plural(text); el.className = `msg ${cls}`; MSGS.set(id, { text: el.textContent, cls: el.className, at: Date.now() }); } };
+// V1.64: a save comes back as new data a moment later and redraws the page. What was just said ("Saved.", or what is
+// wrong with the form) stays readable then: eight seconds, a mistake one minute. A click or another page clears it.
+const MSGS = new Map();
+function restoreMsgs() {
+  for (const [id, m] of MSGS) {
+    const el = document.getElementById(id);
+    if (Date.now() - m.at > (/\berr\b/.test(m.cls) ? 60000 : 8000)) MSGS.delete(id);
+    else if (el && !el.textContent) { el.textContent = m.text; el.className = m.cls; }
+  }
+}
 const val = (id) => document.getElementById(id)?.value ?? '';
 async function doImport(text, label) {
   const r = importMatch(text, { ourAccounts: accounts(), known: Object.keys(S.matches).map(Number) });
@@ -2843,6 +2862,7 @@ async function onClick(e) {
   if (Object.keys(t.dataset).some((k) => /^cp[A-Z]/.test(k)) && await cpUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^rv[A-Z]/.test(k)) && await rvUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^rc[A-Z]/.test(k)) && await rcUi().onClick(t)) return;
+  if ((t.dataset.wkOne || t.dataset.wkAll) && await wkUi().onClick(t)) return;
   if (t.dataset.guideJump) { document.getElementById(`guide-${t.dataset.guideJump}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); return; }
   if (t.dataset.rdMode) { S.rd.mode = t.dataset.rdMode; S.rd.key = null; render(); return; }
   const id = t.id;

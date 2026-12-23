@@ -52,7 +52,9 @@ test('an assistant coach reads the state but cannot answer for the team; the Hea
   const B = world(); const a = await open(B, helper); assert.match(a.line(), /Nobody has confirmed/); assert.equal(a.d.querySelector('[data-rc-ok],[data-rc-edit]'), null);
   const b = await open(B, head); await b.click('[data-rc-edit]'); b.d.getElementById('rcNames').value = 'Pemain Satu\nPemain Dua'; await b.click('[data-rc-save]');
   assert.equal(B.tables.roster_players.filter((r) => r.title === 'MLBB').length, 2); assert.match(b.line(), /Confirmed by Head Coach/); assert.doesNotMatch(b.squad(), /Pemain Tiga/);
-  await b.click('[data-rc-edit]'); b.d.getElementById('rcNames').value = '  '; await b.click('[data-rc-save]'); assert.match(b.line(), /at least one player/); await b.click('[data-rc-close]'); assert.equal(b.d.getElementById('rcNames'), null);
+  await b.click('[data-rc-edit]'); b.d.getElementById('rcNames').value = '  '; await b.click('[data-rc-save]'); assert.match(b.line(), /at least one player/);
+  // The first save comes back as new data and redraws the page: what is wrong with the form is still there.
+  await sleep(400); assert.match(b.line(), /at least one player/); assert.equal(b.d.getElementById('rcNames').value, '  '); await b.click('[data-rc-close]'); assert.equal(b.d.getElementById('rcNames'), null);
 });
 
 test('before the database update there is no line that could not be saved', async () => {

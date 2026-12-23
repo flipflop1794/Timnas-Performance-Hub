@@ -81,7 +81,7 @@ basketball platform the idea is taken from (links in [HUB_V1_63.md](HUB_V1_63.md
 | Event review page (built, V1.64) | Result, three things that worked, three that change, with an owner and a date. WEC 2026 is the first. | Small | 20 |  |
 | "Roster is right" button (built, V1.64) | The coach taps it once a month, or corrects the list. The page shows who confirmed and when. | Small | 6 |  |
 | Effort inside the scrim report (built, V1.64) | Two taps at the end of the report (minutes, effort 1 to 10) replace the separate load form. | Small | 12, 16 | Catapult, KINEXON |
-| Weekly reminder | A message on Sunday evening with what is still open per title. It names no one. | Medium | 7, 13, 19 |  |
+| Weekly reminder (built, V1.64) | A message per team with what is still open, ready to copy into its WhatsApp group on Sunday evening. It names no one. | Medium | 7, 13, 19 |  |
 | Screenshot test | An analyst marks 50 real screenshots once. The score decides what coaches still have to check by hand. | Small | 14 |  |
 
 ### Then
