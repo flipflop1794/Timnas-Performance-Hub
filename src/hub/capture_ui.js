@@ -2,11 +2,12 @@
 // Patterns tab (hub-computed facts + AI findings) and the player stat trail. The AI is reached only
 // through the website's platform hook (PLATFORM.ai), so the Claude-artifact build and the tests run
 // without it: every AI step has a by-hand path.
+import { dayAt } from '../core/dates.js';
 import { DATA } from './data.gen.js';
 import { heroIndex, gameOf, proposeGame, proposeDraft, confirmGame, blankGame, gameToProposal, mergeGames, heroesFromDraft, heroChoices, heroMemory, playerHeroes, findDuplicate, STAT_DEFS, SIDE_LABEL, MAP_SIDES, durationText, parseDuration, formatDurationInput, latestGames, gamesResult, extractionAccuracy, learnAliases } from '../core/capture.js';
 import { checkDebriefInput, checkDebriefSplit } from '../core/debrief.js';
 import { checkRecap } from '../core/recap.js';
-import { translateDom, pluralDom } from './i18n.js';
+import { tr, translateDom, translateLive, addTexts, pluralDom } from './i18n.js';
 // The boxes of the report form, as the coach reads them (a warning names the box it is about).
 const FLAG_LABEL = { focus: 'Focus', worked: 'What worked', failed: 'What failed', adjust: 'Change for next time', players: 'Player notes', notes: 'Player notes', detail: 'Detail' };
 // V1.52: what a recap looks like, per title (the placeholder of the paste box).
@@ -30,6 +31,7 @@ const HEROES = {
   mlbb: heroIndex(DATA.mlbbHeroes),
   dota: heroIndex(DATA.heroesCsv.trim().split(/\r?\n/).slice(1).map((l) => ({ name: l.split(',')[1] }))),
 };
+const inLang = (text) => (document.documentElement.lang === 'id' ? tr(text) ?? text : text);   // for text written while someone types
 export const heroesFor = (title) => HEROES[gameOf(title)] || null;
 // V1.39: on the Scrim Log game screen, a hero used twice (bans and picks of both teams) or a player on two
 // rows is marked at once; confirming still refuses it.
@@ -40,7 +42,7 @@ export function capDupInput(el) {
     for (const i of inputs) { const k = normalize(i.value); if (k) seen.set(k, (seen.get(k) || 0) + 1); }
     for (const i of inputs) {
       const k = normalize(i.value); const dup = !!k && seen.get(k) > 1;
-      i.setCustomValidity(dup ? 'This selection is already used in this game.' : '');
+      i.setCustomValidity(dup ? inLang('This selection is already used in this game.') : '');
       i.classList.toggle('dup', dup); if (dup) { i.setAttribute('aria-invalid', 'true'); n++; } else if (!i.classList.contains('flag')) i.removeAttribute('aria-invalid');
     }
     return n;
@@ -49,7 +51,7 @@ export function capDupInput(el) {
   const heroes = mark([...box.querySelectorAll('input[list^="capHeroes-"]')], (text) => normalize(HEROES.mlbb.find(text) || text));
   const players = mark([...box.querySelectorAll('input[list^="capPlayers-"]')], normalize);
   const msg = box.querySelector('[data-cap-dup]');
-  if (msg) msg.textContent = [heroes ? 'The same hero is entered twice (bans and picks of both teams).' : '', players ? 'The same player is on two rows.' : ''].filter(Boolean).join(' ');
+  if (msg) msg.textContent = [heroes ? 'The same hero is entered twice (bans and picks of both teams).' : '', players ? 'The same player is on two rows.' : ''].filter(Boolean).map(inLang).join(' ');
 }
 
 // Enter accepts a catalogue match and advances through the game in form order.
@@ -61,7 +63,7 @@ export function capEnter(event) {
   if (list && el.value.trim()) {
     const key = (s) => s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
     const query = key(el.value);
-    if (!query) { el.setCustomValidity('Choose a name from the list.'); el.reportValidity(); return true; }
+    if (!query) { el.setCustomValidity(inLang('Choose a name from the list.')); el.reportValidity(); return true; }
     const options = [...list.options].map((o) => o.value);
     const exact = options.find((name) => key(name) === query);
     const prefix = options.filter((name) => key(name).startsWith(query)).sort((a, b) => a.length - b.length || a.localeCompare(b));
@@ -78,7 +80,7 @@ export function capEnter(event) {
     const close = query.length < 3 ? [] : options.map((name) => ({ name, score: distance(query, key(name)) }))
       .filter(({ score }) => score <= (query.length > 5 ? 2 : 1)).sort((a, b) => a.score - b.score || a.name.localeCompare(b.name));
     const match = exact || (list.id.startsWith('capHeroes-') && HEROES.mlbb.find(el.value)) || prefix[0] || contains[0] || close[0]?.name;
-    if (!match) { el.setCustomValidity('Choose a name from the list.'); el.reportValidity(); return true; }
+    if (!match) { el.setCustomValidity(inLang('Choose a name from the list.')); el.reportValidity(); return true; }
     el.value = match;
   }
   el.setCustomValidity('');
@@ -135,13 +137,14 @@ export function captureUi(ctx) {
   let localScanner = null;
   function closeLocalScanner() {
     const previous = localScanner; localScanner = null;
-    if (previous?.root) queueMicrotask(() => previous.root.unmount());
+    if (previous?.root) { previous.stop?.(); queueMicrotask(() => previous.root.unmount()); }
     render();
   }
   function attachLocalScanner() {
     if (!localScanner) return;
     const slot = document.getElementById(`${localScanner.mode === 'batch' ? 'capLocalBatch' : 'capLocalPending'}-${localScanner.fid}`);
     if (slot && localScanner.node.parentNode !== slot) slot.appendChild(localScanner.node);
+    if (S.lang === 'id' && !localScanner.stop) localScanner.stop = translateLive(localScanner.node, 'id');   // it draws itself, so it is translated as it changes
   }
   async function openLocalScanner(title, mode) {
     const fid = sid(title); let part;
@@ -151,12 +154,13 @@ export function captureUi(ctx) {
     const games = mode === 'batch' ? s.ready.map((g) => scannerGame(gameToProposal(g), g.id)) : [];
     const game = mode === 'single' && s.pending ? scannerGame(s.pending.base, `pending-${fid}`) : null;
     if (mode === 'single' && !game || mode === 'batch' && !games.length) return;
-    if (localScanner?.root) localScanner.root.unmount();
+    if (localScanner?.root) { localScanner.stop?.(); localScanner.root.unmount(); }
     if (!document.getElementById('hubLocalScannerCss')) {
       const style = document.createElement('style'); style.id = 'hubLocalScannerCss'; style.textContent = scannerCss; document.head.appendChild(style);
     }
     const node = document.createElement('div'); node.className = 'hub-local-scanner';
-    localScanner = { mode, fid, node, root: createRoot(node) };
+    addTexts(part.SCANNER, part.scannerRules);
+    localScanner = { mode, fid, node, root: createRoot(node), stop: null };
     const apply = (index, payload) => {
       try {
         if (mode === 'single') {
@@ -179,8 +183,8 @@ export function captureUi(ctx) {
       } catch (error) { setMsg(`capMsg-${fid}`, error.message, 'err'); return false; }
     };
     localScanner.root.render(mode === 'batch'
-      ? createElement(BatchLocalResultScanner, { games, heroIcons, qualityScope: `timnas:${S.me}:${title}`, onApply: apply, onClose: closeLocalScanner })
-      : createElement(LocalResultScanner, { game, gameIndex: s.ready.length, heroIcons, qualityScope: `timnas:${S.me}:${title}`, onApply: (payload) => apply(0, payload), onClose: closeLocalScanner }));
+      ? createElement(BatchLocalResultScanner, { games, heroIcons, onApply: apply, onClose: closeLocalScanner })
+      : createElement(LocalResultScanner, { game, gameIndex: s.ready.length, heroIcons, onApply: (payload) => apply(0, payload), onClose: closeLocalScanner }));
     attachLocalScanner();
   }
   S.games ||= []; S.captures ||= {}; S.findings ||= []; S.aliases ||= {}; S.cap ||= {}; S.patPeriod ||= {}; S.patDropped ||= {};
@@ -515,10 +519,10 @@ export function captureUi(ctx) {
   }
   function findingsPanel(title, fid, finds, dropped, F) {
     const on = !!ai();
-    const card = (x) => `<div class="obj"><header><div><span class="note">${esc(x.period)} · ${esc(x.createdAt.slice(0, 10))} · ${esc(x.kind)}${x.lowSample ? ' · early sign' : ''} · sample ${x.sampleN} game${x.sampleN === 1 ? '' : 's'}</span><h3>${esc(x.claim)}</h3></div>${tag(x.status === 'useful' || x.status === 'promoted' ? 'c-Verified' : x.status === 'wrong' ? 'c-Blocked' : x.status === 'known' ? 'k-observed' : 'c-Low', x.status === 'new' ? 'to review' : x.status)}</header>
+    const card = (x) => `<div class="obj"><header><div><span class="note">${esc(x.period)} · ${esc(dayAt(x.createdAt))} · ${esc(x.kind)}${x.lowSample ? ' · early sign' : ''} · sample ${x.sampleN} game${x.sampleN === 1 ? '' : 's'}</span><h3>${esc(x.claim)}</h3></div>${tag(x.status === 'useful' || x.status === 'promoted' ? 'c-Verified' : x.status === 'wrong' ? 'c-Blocked' : x.status === 'known' ? 'k-observed' : 'c-Low', x.status === 'new' ? 'to review' : x.status)}</header>
       ${x.why ? `<p><b>Why it matters:</b> ${esc(x.why)}</p>` : ''}
       <details><summary class="note">The numbers behind it</summary><ul class="plain">${x.facts.map((f) => `<li>${esc(f.label)}: ${f.won != null ? `${f.won}-${f.lost} (${f.winRate}%) in ${f.n} games` : f.count != null ? `${f.count} of ${f.n} drafts (${f.share}%)` : `${f.n} games; K ${f.kills ?? '—'} / D ${f.deaths ?? '—'} / A ${f.assists ?? '—'}${f.deathsInLosses != null ? `; deaths ${f.deathsInWins ?? '—'} in wins vs ${f.deathsInLosses} in losses` : ''}`}${f.lowSample ? ' — low sample' : ''}</li>`).join('')}</ul></details>
-      ${x.status !== 'new' ? `<p class="note">Marked ${esc(x.status)} by ${esc(x.statusBy)}, ${esc((x.statusAt || '').slice(0, 10))}${x.promotedTo ? ` · proposal ${esc(x.promotedTo)}` : ''}</p>` : ''}
+      ${x.status !== 'new' ? `<p class="note">Marked ${esc(x.status)} by ${esc(x.statusBy)}, ${esc(dayAt(x.statusAt))}${x.promotedTo ? ` · proposal ${esc(x.promotedTo)}` : ''}</p>` : ''}
       ${x.status === 'promoted' ? '' : `<div class="toolbar">${['useful', 'known', 'wrong'].filter((s) => s !== x.status).map((s) => `<button class="btn small" type="button" data-pat-mark="${esc(`${x.id}|${s}`)}">${s === 'useful' ? 'Useful' : s === 'known' ? 'Already known' : 'Wrong'}</button>`).join('')}<span class="msg" id="patMsg-${x.id}"></span></div>
       <details><summary class="note">Turn into a coaching proposal</summary><div class="form"><label class="field" for="patD-${x.id}">Drill<input type="text" id="patD-${x.id}" value="${esc(x.why)}"></label><label class="field" for="patS-${x.id}">Success criterion (measurable)<input type="text" id="patS-${x.id}" placeholder="e.g. Win 3 of the next 5 games over 20 min"></label></div>
         <div class="toolbar"><button class="btn small" type="button" data-pat-promote="${esc(x.id)}">Send for review</button></div></details>`}</div>`;
@@ -542,7 +546,7 @@ export function captureUi(ctx) {
   }
   const goalStatNote = (title, player, g) => { if (!g.stat || !gameOf(title)) return ''; const p = statGoalProgress(g, statTrail(gamesOf(title), player, { reports: S.reports })); return p ? `<p class="note">${p.met == null ? '' : p.met ? tag('c-Verified', 'on target') : tag('c-Low', 'not yet')} ${esc(p.text)}${p.lowSample ? ' — early sign' : ''}</p>` : ''; };
   const goalStatFields = (title) => (gameOf(title) ? `<div class="form"><label class="field" for="gaSK">Tie to a scrim stat (optional)<select id="gaSK"><option value=""></option>${STAT_DEFS[gameOf(title)].filter((d) => d.trail).map((d) => `<option value="${d.key}">${esc(d.label)} per game</option>`).join('')}</select></label>
-      <label class="field" for="gaSO">Target<select id="gaSO"><option value="<=">at most</option><option value=">=">at least</option></select></label><label class="field" for="gaST">Value<input type="number" step="0.1" min="0" id="gaST"></label></div>` : '');
+      <label class="field" for="gaSO">At most or at least<select id="gaSO"><option value="<=">at most</option><option value=">=">at least</option></select></label><label class="field" for="gaST">Value<input type="number" step="0.1" min="0" id="gaST"></label></div>` : '');
 
   // Opponent card: our record against partners standing in for this rival.
   function standInLine(title, nation) {
@@ -618,7 +622,7 @@ export function captureUi(ctx) {
     // One screenshot, read as a draft, a second screen of the game, or a new game.
     async function readOne(file, kind, n) {
       const s = st(fid);
-      setMsg(`capMsg-${fid}`, `${n ? `Screenshot ${n}: ` : ''}${kind === 'draft' ? 'reading the draft' : 'reading the screenshot'}… (10–20 s)`);
+      setMsg(`capMsg-${fid}`, `${n ? `Screenshot ${n}: r` : 'R'}eading the ${kind === 'draft' ? 'draft' : 'screenshot'}… (10–20 s)`);
       const image = await prepImage(file);
       const out = await ai().call({ action: kind === 'draft' ? 'draft' : 'scoreboard', title, day: day(), image });
       if (kind !== 'draft' && n > 1 && out.raw?.screen_kind === 'draft_or_loading') return readOne(file, 'draft', n);   // a draft picked together with the result screen
@@ -658,7 +662,9 @@ export function captureUi(ctx) {
         if (r === 'blocked') break;
       }
       const drafts = done.filter((x) => x === 'draft').length; const extra = done.filter((x) => x === 'more').length;
-      if (done.at(-1) !== 'blocked' && (drafts || extra)) setMsg(`capMsg-${fid}`, `${extra ? `${extra} more screen${extra > 1 ? 's' : ''} merged (empty values filled, disagreements highlighted)` : ''}${extra && drafts ? '; ' : ''}${drafts ? 'draft read: heroes filled from it' : ''}.`, 'ok');
+      if (done.at(-1) !== 'blocked' && (drafts || extra)) {
+        setMsg(`capMsg-${fid}`, !extra ? 'Draft read: heroes filled from it.' : `${extra} more screen${extra > 1 ? 's' : ''} merged (empty values filled, disagreements highlighted).${drafts ? ' Draft read: heroes filled from it.' : ''}`, 'ok');
+      }
     } catch (err) { keep(fid); render(); setMsg(`capMsg-${fid}`, err.message, 'err'); }
     finally { if (t) t.value = ''; }
     return true;

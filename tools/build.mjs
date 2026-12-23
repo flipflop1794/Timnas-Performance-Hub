@@ -1,6 +1,6 @@
 // Bundles the hub page: engines + shipped data + UI into one self-contained HTML file.
 import { fileURLToPath } from 'node:url';
-import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, rmSync, cpSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync, renameSync, mkdirSync, rmSync, cpSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { build } from 'esbuild';
@@ -54,7 +54,9 @@ if (!process.argv.includes('--web-test')) {
   const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const html = tpl().replace('/*__APP__*/', () => js);
   mkdirSync(new URL('../dist/', import.meta.url), { recursive: true });
-  writeFileSync(new URL('../dist/hub.html', import.meta.url), html);
+  // Put in place in one step: tests that open this file may be running while the website build writes it again.
+  const page = new URL('../dist/hub.html', import.meta.url), tmp = new URL(`../dist/hub.html.${process.pid}`, import.meta.url);
+  writeFileSync(tmp, html); renameSync(tmp, page);
   console.log(`dist/hub.html ${(html.length / 1024).toFixed(0)} KB`);
 }
 

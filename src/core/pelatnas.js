@@ -1,5 +1,6 @@
 import { hasContactNumber } from './pii.js';
 import { localDay, niceRange } from './dates.js';
+export { clockAt, dayAt } from './dates.js';
 import { nextEvent } from './season.js';
 // V1.16 Pelatnas board: the training camp's dates (as PB ESI decides them), each player's availability,
 // the day's schedule (taken from the scrim & practice planner, so nothing is planned twice) and attendance.

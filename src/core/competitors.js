@@ -1,4 +1,4 @@
-import { localDay } from './dates.js';
+import { localDay, dayAt } from './dates.js';
 // Competitor fields and verified notes per title. Fields as published on wec.iesf.org (read 3 Nov 2026).
 // Notes come from the project decision log with their dates; staff add more in the hub. Threat tiers are
 // staff judgements, never computed.
@@ -209,7 +209,7 @@ export function nationProfile(nation, { rivals = [], tiers = {}, vods = [], part
     const wm = matches.filter((m) => m.title === title && m.opponent === nation);
     return { title, tier: t?.tier || 'not assessed', tierBy: t?.by || null, tierWhy: t?.why || null, notes, vods: v, vodsReviewed: v.filter((x) => x.reviewed).length,
       standIns, scrimsDone: done.length, scrimsPlanned: sc.filter((s) => s.status === 'planned').length, lastScrim: done.map((s) => s.date).sort().at(-1) || null, wecMatches: wm,
-      updated: [...notes.map((n) => n.date), ...v.map((x) => x.added), ...(t?.at ? [t.at.slice(0, 10)] : [])].filter(Boolean).sort().at(-1) || null };
+      updated: [...notes.map((n) => n.date), ...v.map((x) => x.added), ...(t?.at ? [dayAt(t.at)] : [])].filter(Boolean).sort().at(-1) || null };
   });
   return { nation, titles, per };
 }

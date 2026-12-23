@@ -529,21 +529,22 @@ assert.match(scannerSource, /resolveLocalMvpCandidate/, "Scanner must resolve MV
 assert.match(scannerSource, /opponentBadgeResolution/, "Scanner must compare MVP badge evidence from both teams");
 assert.match(scannerSource, /badgeCandidateConfidence: scoreboardResult\.mvpResolution\?\.visualConfidence/, "Match outcome must use badge-only confidence instead of being suppressed by conflicting IR OCR");
 assert.doesNotMatch(scannerSource, /outcomeHeader|recognizeOutcomeHeader|classifyLocalOutcomeLabel/, "The always-visible Victory header must not influence Win or Loss");
-assert.match(scannerUiSource, /Drop, paste, or choose screenshot/, "Scanner inputs must support paste and drag/drop guidance");
+assert.match(scannerUiSource, /Paste, drop, or choose them below/, "Scanner inputs must support paste and drag/drop guidance");
 assert.match(scannerUiSource, /onDrop=/, "Scanner inputs must accept drag-and-drop screenshots");
 assert.match(scannerUiSource, /onPaste=/, "Scanner inputs must accept pasted screenshots");
 assert.match(scannerUiSource, /export function BatchLocalResultScanner/, "Scanner must expose a session batch workflow");
-assert.match(scannerUiSource, /Auto-match screenshots by hero draft/, "Batch upload must explain that files are matched from their five heroes");
+assert.match(scannerUiSource, /the five heroes, and puts each one with its game/, "Batch upload must explain that files are matched from their five heroes");
 assert.doesNotMatch(scannerUiSource, /fillFilesInOrder|Files are assigned in order/, "Batch upload must never depend on file-picker order");
-assert.match(scannerUiSource, /Focused re-scan/, "Review must expose focused per-field re-scanning");
-assert.match(scannerUiSource, /not a claimed 99% measured accuracy/, "The UI must explain the difference between a confidence gate and measured accuracy");
-assert.match(scannerUiSource, /review score = raw OCR confidence × 1\.7/i, "Review must disclose the 1.7 multiplier");
+assert.match(scannerUiSource, /Read this value again/, "Review must expose focused per-field re-scanning");
+assert.match(scannerUiSource, /It is not a measured accuracy/, "The UI must explain the difference between a confidence gate and measured accuracy");
+assert.match(scannerUiSource, /the reader's own certainty × 1\.7, at most 98/, "Review must disclose the 1.7 multiplier");
 assert.match(scannerUiSource, /allFieldConfidences\.filter\(\(confidence\) => confidence >= TRUSTED_CONFIDENCE\)/, "Trusted values must keep using raw OCR confidence");
 assert.match(scannerUiSource, /confidence >= TRUSTED_CONFIDENCE \? "good" : "low"/, "Review styling must keep using the original trusted gate");
-assert.match(scannerUiSource, /OCR raw: \{displayOcrRaw\(result\.durationRaw\)\}/, "Duration review must expose its selected OCR raw text");
-assert.match(scannerUiSource, /OCR raw: \{displayOcrRaw\(result\.teamKillsRaw\)\}/, "Team-kill review must expose its selected OCR raw text");
+assert.match(scannerUiSource, /readAs\(result\.durationRaw, result\.durationConfidence/, "Duration review must expose its selected OCR raw text");
+assert.match(scannerUiSource, /readAs\(result\.teamKillsRaw, result\.teamKillsConfidence/, "Team-kill review must expose its selected OCR raw text");
 assert.match(scannerUiSource, /Uploaded screenshots/, "Review must expose the uploaded source screenshots for visual cross-checking");
 assert.match(scannerUiSource, /Full uploaded \$\{activeSource\.label\} screenshot/, "Uploaded screenshots must open in a full-size viewer");
+assert.doesNotMatch(scannerUiSource, /sl-mobile-choice|ResponsiveSelect/, "Result and MVP must be plain selects: the earlier phone version of them was never visible");
 assert.match(scannerUiSource, /event\.key === "Escape"/, "The full-size screenshot viewer must close with Escape");
 
 const localRuntimeAssets = [

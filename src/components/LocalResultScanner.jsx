@@ -1,7 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { CircleCheck, ImagePlus, LoaderCircle, ScanLine, ShieldCheck, TriangleAlert, X } from "lucide-react";
-import ResponsiveSelect from "./ResponsiveSelect";
-import { appendOcrQualitySamples, buildOcrQualitySamples } from "../lib/ocrQualityLab";
+import { CircleCheck, ImagePlus, LoaderCircle, ScanLine, TriangleAlert, X } from "lucide-react";
 import {
   assignLocalBatchResultScreens,
   calculateLocalTeamfightParticipation,
@@ -29,7 +27,7 @@ const FIELD_LABELS = {
 };
 
 function displayOcrRaw(value) {
-  return String(value || "").replace(/\s+/g, " ").trim() || "not read";
+  return String(value || "").replace(/\s+/g, " ").trim() || "?";
 }
 
 function useObjectUrl(file) {
@@ -84,7 +82,6 @@ function ScreenshotInput({ id, label, description, file, onChange, multiple = fa
       <div className="local-scan-file-copy">
         <strong>{label}</strong>
         <small>{description}</small>
-        <small className="local-scan-file-hint">Drop, paste, or choose screenshot{multiple ? "s" : ""}</small>
       </div>
       {file && (
         <div className="local-scan-file-preview">
@@ -93,7 +90,7 @@ function ScreenshotInput({ id, label, description, file, onChange, multiple = fa
         </div>
       )}
       <label
-        className="local-scan-file-action"
+        className="btn small local-scan-file-action"
         htmlFor={disabled ? undefined : id}
         tabIndex={disabled ? -1 : 0}
         aria-disabled={disabled}
@@ -127,7 +124,7 @@ function UploadedScreenshotCard({ kind, file, onOpen }) {
     <button type="button" className="local-scan-source-card" onClick={(event) => onOpen({ kind, file, label, trigger: event.currentTarget })}>
       <img src={previewUrl} alt="" />
       <span><strong>{label}</strong><small>{file.name || "Uploaded screenshot"}</small></span>
-      <span className="local-scan-source-action">View screenshot</span>
+      <span className="local-scan-source-action">Open</span>
     </button>
   );
 }
@@ -157,7 +154,7 @@ function SourceScreenshotViewer({ sourceFiles = {} }) {
       <section className="local-scan-sources" aria-labelledby={sectionTitleId}>
         <div className="local-scan-sources-header">
           <strong id={sectionTitleId}>Uploaded screenshots</strong>
-          <small>Open the original local files to cross-check OCR before applying.</small>
+          <small>Open them to compare the values.</small>
         </div>
         <div className="local-scan-source-grid">
           {entries.map(([kind, file]) => <UploadedScreenshotCard key={kind} kind={kind} file={file} onOpen={setActiveSource} />)}
@@ -180,8 +177,8 @@ function SourceScreenshotViewer({ sourceFiles = {} }) {
         >
           <div className="local-scan-source-dialog" role="dialog" aria-modal="true" aria-labelledby={dialogTitleId}>
             <div className="local-scan-source-dialog-header">
-              <div><strong id={dialogTitleId}>{activeSource.label} screenshot</strong><small>{activeSource.file.name || "Uploaded screenshot"} · stays on this device</small></div>
-              <button ref={closeButtonRef} type="button" onClick={closeSource} aria-label="Close screenshot viewer"><X size={19} /></button>
+              <div><strong id={dialogTitleId}>{`${activeSource.label} screenshot`}</strong><small>{activeSource.file.name || "Uploaded screenshot"} · stays on this device</small></div>
+              <button ref={closeButtonRef} type="button" className="btn local-scan-close" onClick={closeSource} aria-label="Close screenshot viewer"><X size={19} /></button>
             </div>
             <div className="local-scan-source-full"><img src={fullPreviewUrl} alt={`Full uploaded ${activeSource.label} screenshot`} /></div>
           </div>
@@ -243,8 +240,8 @@ function EvidenceCrop({ file, evidence, label, confidence, raw, rescanning, stat
   if (!evidence) {
     return (
       <div className="local-scan-evidence empty">
-        <strong>Focused evidence</strong>
-        <span>Select a scanned value to inspect its exact screenshot crop.</span>
+        <strong>Where a value comes from</strong>
+        <span>Select a value to see its piece of the screenshot.</span>
       </div>
     );
   }
@@ -254,20 +251,20 @@ function EvidenceCrop({ file, evidence, label, confidence, raw, rescanning, stat
       <div className="local-scan-evidence-header">
         <div>
           <strong>{label}</strong>
-          <small>Review score {scaleLocalOcrReviewScore(confidence)} · raw OCR confidence {confidence}% · OCR raw: {raw || "not read"}</small>
+          <small>{`Read as: ${raw || "nothing"} · certainty ${confidence}%`}</small>
         </div>
-        <button type="button" onClick={onRescan} disabled={!file || rescanning}>
+        <button type="button" className="btn small" onClick={onRescan} disabled={!file || rescanning}>
           {rescanning ? <LoaderCircle className="local-scan-spinner" size={14} /> : <ScanLine size={14} />}
-          {rescanning ? "Re-scanning…" : "Focused re-scan"}
+          {rescanning ? "Reading again…" : "Read this value again"}
         </button>
       </div>
-      {file ? <canvas ref={canvasRef} role="img" aria-label={`Screenshot crop for ${label}`} /> : <span>The local source screenshot is no longer available.</span>}
+      {file ? <canvas ref={canvasRef} role="img" aria-label={`Screenshot crop for ${label}`} /> : <span>The screenshot is no longer available.</span>}
       {status && <small className="local-scan-evidence-status" aria-live="polite">{status}</small>}
     </div>
   );
 }
 
-function LocalScanResultReview({ result, game, heroIcons, onApply, onApplied, qualityScope, applied = false, applyLabel = "Apply scanned game results" }) {
+function LocalScanResultReview({ result, game, heroIcons, onApply, onApplied, applied = false, applyLabel = "Use these values" }) {
   const [reviewRows, setReviewRows] = useState([]);
   const [duration, setDuration] = useState("");
   const [teamKills, setTeamKills] = useState("");
@@ -303,9 +300,11 @@ function LocalScanResultReview({ result, game, heroIcons, onApply, onApplied, qu
 
   useEffect(() => () => rescanAbortRef.current?.abort(), []);
 
+  // Any change by hand means the person has to look again before applying.
+  const touched = () => { setVerified(false); setLabVerified(false); };
+  const readAs = (raw, confidence, found) => found ? `Read as: ${displayOcrRaw(raw)} · certainty ${Math.round(confidence)}%` : "Could not be read";
   const updateReviewValue = (pickIndex, field, value) => {
-    setVerified(false);
-    setLabVerified(false);
+    touched();
     if (field === "ir") {
       const normalized = String(value || "").replace(",", ".").replace(/[^0-9.]/g, "");
       const firstDot = normalized.indexOf(".");
@@ -354,9 +353,9 @@ function LocalScanResultReview({ result, game, heroIcons, onApply, onApplied, qu
     : findLocalScanAnomalies({ rows: reviewedRowsForValidation });
   const initialWarnings = result.warnings || [];
   const newDynamicWarnings = dynamicAnomalies.filter((warning) => !initialWarnings.some((initialWarning) => initialWarning.endsWith(warning)));
-  const reviewWarnings = [...new Set([...initialWarnings, ...newDynamicWarnings.map((warning) => `Reviewed data anomaly: ${warning}`)])];
+  const reviewWarnings = [...new Set([...initialWarnings, ...newDynamicWarnings.map((warning) => `Look at this: ${warning}`)])];
   if (killCheckMismatch && !reviewWarnings.some((warning) => warning.includes("Player kills add up"))) {
-    reviewWarnings.push(`Player kills add up to ${reviewedTeamKills}, but the reviewed team score is ${reviewedHeaderTeamKills}.`);
+    reviewWarnings.push(`Player kills add up to ${reviewedTeamKills}, but the team score is ${reviewedHeaderTeamKills}.`);
   }
   const allFieldConfidences = reviewRows.flatMap((row) => [
     ...requiredFields.map((field) => row.fieldConfidence[field] || 0),
@@ -369,8 +368,8 @@ function LocalScanResultReview({ result, game, heroIcons, onApply, onApplied, qu
       || (reviewedOpponentTeamKills !== null && result.opponentTeamKillsConfidence < TRUSTED_CONFIDENCE)
       || result.resultConfidence < TRUSTED_CONFIDENCE));
   const mvpChanged = hasScoreboard && String(mvpPickIndex) !== String(result.mvpPickIndex ?? "");
-  if (mvpChanged) reviewWarnings.push("MVP selection was changed manually. Check it against the screenshot before applying.");
-  else if (hasScoreboard && mvpPickIndex && !result.mvpTrusted) reviewWarnings.push("MVP badge needs manual verification against the screenshot.");
+  if (mvpChanged) reviewWarnings.push("You changed the MVP. Compare it with the screenshot.");
+  else if (hasScoreboard && mvpPickIndex && !result.mvpTrusted) reviewWarnings.push("The MVP badge is not certain. Compare it with the screenshot.");
   const needsVerification = Boolean(reviewWarnings.length || belowTrustedGate);
   const canApply = reviewComplete && (!needsVerification || verified) && !rescanning && !applied;
 
@@ -379,7 +378,7 @@ function LocalScanResultReview({ result, game, heroIcons, onApply, onApplied, qu
   const selectedConfidence = selectedCell?.field === "ir" ? selectedRow?.irConfidence || 0 : selectedRow?.fieldConfidence?.[selectedCell?.field] || 0;
   const selectedRaw = selectedCell?.field === "ir" ? selectedRow?.irRaw || "" : selectedRow?.raw?.[selectedCell?.field] || "";
   const selectedFile = selectedEvidence ? result.sourceFiles?.[selectedEvidence.sourceKind] : null;
-  const selectedLabel = selectedRow && selectedCell ? `${selectedRow.player} · ${selectedRow.hero} · ${FIELD_LABELS[selectedCell.field] || selectedCell.field}` : "Focused evidence";
+  const selectedLabel = selectedRow && selectedCell ? `${selectedRow.player} · ${selectedRow.hero} · ${FIELD_LABELS[selectedCell.field] || selectedCell.field}` : "";
 
   const runFocusedRescan = async () => {
     if (!selectedRow || !selectedEvidence || !selectedFile || !selectedCell) return;
@@ -387,7 +386,7 @@ function LocalScanResultReview({ result, game, heroIcons, onApply, onApplied, qu
     const controller = new AbortController();
     rescanAbortRef.current = controller;
     setRescanning(true);
-    setRescanStatus("Preparing focused OCR…");
+    setRescanStatus("Reading this value again…");
     try {
       const rescanned = await rescanLocalResultField({
         file: selectedFile,
@@ -398,7 +397,7 @@ function LocalScanResultReview({ result, game, heroIcons, onApply, onApplied, qu
         signal: controller.signal,
         onProgress: setRescanStatus,
       });
-      if (rescanned.value === null || rescanned.value === "") throw new Error("The focused pass still could not read this value. Enter it manually from the crop.");
+      if (rescanned.value === null || rescanned.value === "") throw new Error("This value still cannot be read. Type it from the picture.");
       setReviewRows((rows) => rows.map((row) => {
         if (row.pickIndex !== selectedCell.pickIndex) return row;
         if (selectedCell.field === "ir") {
@@ -414,9 +413,9 @@ function LocalScanResultReview({ result, game, heroIcons, onApply, onApplied, qu
       }));
       setVerified(false);
       setLabVerified(false);
-      setRescanStatus(`Focused re-scan complete · review score ${scaleLocalOcrReviewScore(rescanned.confidence)} · raw OCR confidence ${Math.round(rescanned.confidence)}%.`);
+      setRescanStatus(`Read again: ${rescanned.value}, certainty ${Math.round(rescanned.confidence)}%.`);
     } catch (error) {
-      if (!controller.signal.aborted) setRescanStatus(error instanceof Error ? error.message : "Focused re-scan failed.");
+      if (!controller.signal.aborted) setRescanStatus(error instanceof Error ? error.message : "Reading it again did not work.");
     } finally {
       if (rescanAbortRef.current === controller) rescanAbortRef.current = null;
       setRescanning(false);
@@ -444,34 +443,28 @@ function LocalScanResultReview({ result, game, heroIcons, onApply, onApplied, qu
       scanReview: { checkedAgainstScreenshot: labVerified, reviewedAt: new Date().toISOString() },
     };
     if (onApply(payload) === false) return;
-    if (labVerified) {
-      try { appendOcrQualitySamples(qualityScope, buildOcrQualitySamples(result, payload)); }
-      catch { window.alert("Quality Lab could not save on this device. The reviewed values were still applied to the form."); }
-    }
     onApplied?.();
   };
 
   return (
     <div className="local-scan-review">
       <div className="local-scan-review-header">
-        <div><strong>Review before applying</strong><small>Trusted means three OCR passes agree, or the value has an independent cross-check. Lower values stay highlighted.</small></div>
+        <div><strong>Check the values</strong><small>Highlighted values need a look. The score is the reader's own certainty × 1.7, at most 98; 99 means that three readings agree or another number confirms the value. It is not a measured accuracy.</small></div>
         <div className="local-scan-diagnostics">
           {(result.diagnostics || []).map((diagnostic) => (
             <span key={diagnostic.kind} className={diagnostic.trusted ? "trusted" : "warning"} title={`${diagnostic.fileName} · ${diagnostic.detectionSource}`}>
-              {diagnostic.kind === "scoreboard" ? "K/D/A + Gold" : "Damage"}: {diagnostic.side} · heroes {diagnostic.heroConfidence}%
+              {`${diagnostic.kind === "scoreboard" ? "K/D/A + Gold" : "Damage"}: ${diagnostic.side}, heroes ${diagnostic.heroConfidence}%`}
             </span>
           ))}
-          <span className={trustedValues === allFieldConfidences.length ? "trusted" : "warning"}>Trusted values: {trustedValues}/{allFieldConfidences.length}</span>
+          <span className={trustedValues === allFieldConfidences.length ? "trusted" : "warning"}>{`${trustedValues} of ${allFieldConfidences.length} values sure`}</span>
         </div>
       </div>
-
-      <div className="local-scan-confidence-note"><ShieldCheck size={15} /><span><strong>Review score = raw OCR confidence × 1.7, capped at 98 until trusted.</strong> The original OCR confidence still controls warnings and the 99% trusted-confidence gate. This score is not measured accuracy; the gate is not a claimed 99% measured accuracy until validated against a labelled screenshot set.</span></div>
 
       <SourceScreenshotViewer sourceFiles={result.sourceFiles} />
 
       <div className="local-scan-review-table-wrap">
         <table className="local-scan-review-table">
-          <thead><tr><th>Player · hero</th>{requiredFields.map((field) => <th key={field}>{FIELD_LABELS[field]}</th>)}{hasScoreboard && <th>IR</th>}{showTeamfightParticipation && <th title="Calculated from (Kills + Assists) / team kills">TFP</th>}<th title="Review score is 1.7 times the lowest raw OCR confidence, capped at 98 until trusted">Review score</th></tr></thead>
+          <thead><tr><th>Player · hero</th>{requiredFields.map((field) => <th key={field}>{FIELD_LABELS[field]}</th>)}{hasScoreboard && <th>IR</th>}{showTeamfightParticipation && <th title="Calculated from (Kills + Assists) / team kills">TFP</th>}<th>Score</th></tr></thead>
           <tbody>
             {reviewRows.map((row) => {
               const confidence = minimumConfidence(row, requiredFields, hasScoreboard);
@@ -482,11 +475,11 @@ function LocalScanResultReview({ result, game, heroIcons, onApply, onApplied, qu
                   <td data-label="Player"><span className="local-scan-player">{iconUrl && <img src={iconUrl} alt="" width="30" height="30" />}<span><strong>{row.player}</strong><small>{row.hero}</small></span></span></td>
                   {requiredFields.map((field) => {
                     const lowConfidence = (row.fieldConfidence[field] || 0) < TRUSTED_CONFIDENCE || row.values[field] === "";
-                    return <td key={field} data-label={FIELD_LABELS[field]}><input type="text" inputMode="numeric" value={row.values[field] ?? ""} onFocus={() => { setSelectedCell({ pickIndex: row.pickIndex, field }); setRescanStatus(""); }} onChange={(event) => updateReviewValue(row.pickIndex, field, event.target.value)} className={lowConfidence ? "needs-review" : ""} aria-label={`${FIELD_LABELS[field]} for ${row.player} using ${row.hero}`} title={`Review score ${scaleLocalOcrReviewScore(row.fieldConfidence[field])} · raw OCR confidence ${row.fieldConfidence[field] || 0}%`} /></td>;
+                    return <td key={field} data-label={FIELD_LABELS[field]}><input type="text" inputMode="numeric" value={row.values[field] ?? ""} onFocus={() => { setSelectedCell({ pickIndex: row.pickIndex, field }); setRescanStatus(""); }} onChange={(event) => updateReviewValue(row.pickIndex, field, event.target.value)} className={lowConfidence ? "needs-review" : ""} aria-label={`${FIELD_LABELS[field]} for ${row.player} using ${row.hero}`} title={`Certainty ${Math.round(row.fieldConfidence[field] || 0)}%`} /></td>;
                   })}
-                  {hasScoreboard && <td data-label="IR"><input type="text" inputMode="decimal" value={row.ir ?? ""} onFocus={() => { setSelectedCell({ pickIndex: row.pickIndex, field: "ir" }); setRescanStatus(""); }} onChange={(event) => updateReviewValue(row.pickIndex, "ir", event.target.value)} className={!row.ir || Number(row.ir) < 3 || Number(row.ir) > 20 || (row.irConfidence || 0) < TRUSTED_CONFIDENCE ? "needs-review" : ""} aria-label={`IR grade for ${row.player} using ${row.hero}`} title={`Review score ${scaleLocalOcrReviewScore(row.irConfidence)} · raw OCR confidence ${row.irConfidence || 0}%`} /></td>}
-                  {showTeamfightParticipation && <td data-label="TFP"><span className="local-scan-derived" title="Calculated from Kills + Assists divided by team kills">{teamfightParticipation === null ? "—" : `${teamfightParticipation}%`}</span></td>}
-                  <td data-label="Review score"><span className={`local-scan-confidence ${confidence >= TRUSTED_CONFIDENCE ? "good" : "low"}`} title={`Raw OCR confidence ${confidence}%`}>{scaleLocalOcrReviewScore(confidence)}</span></td>
+                  {hasScoreboard && <td data-label="IR"><input type="text" inputMode="decimal" value={row.ir ?? ""} onFocus={() => { setSelectedCell({ pickIndex: row.pickIndex, field: "ir" }); setRescanStatus(""); }} onChange={(event) => updateReviewValue(row.pickIndex, "ir", event.target.value)} className={!row.ir || Number(row.ir) < 3 || Number(row.ir) > 20 || (row.irConfidence || 0) < TRUSTED_CONFIDENCE ? "needs-review" : ""} aria-label={`IR grade for ${row.player} using ${row.hero}`} title={`Certainty ${Math.round(row.irConfidence || 0)}%`} /></td>}
+                  {showTeamfightParticipation && <td data-label="TFP"><span className="local-scan-derived" title="Calculated from (Kills + Assists) / team kills">{teamfightParticipation === null ? "—" : `${teamfightParticipation}%`}</span></td>}
+                  <td data-label="Score"><span className={`local-scan-confidence ${confidence >= TRUSTED_CONFIDENCE ? "good" : "low"}`}>{scaleLocalOcrReviewScore(confidence)}</span></td>
                 </tr>
               );
             })}
@@ -498,30 +491,25 @@ function LocalScanResultReview({ result, game, heroIcons, onApply, onApplied, qu
 
       {hasScoreboard && (
         <div className="local-scan-game-summary">
-          <div className="sl-scan-choice-field"><span>Result</span><ResponsiveSelect label="Result" value={matchResult} onChange={(event) => { setMatchResult(event.target.value); setVerified(false); setLabVerified(false); }} className={!resultComplete || !result.result || result.resultConfidence < TRUSTED_CONFIDENCE ? "needs-review" : ""}><option value="">Review required</option><option value="Win">Win</option><option value="Loss">Lose</option></ResponsiveSelect><small>{result.result ? `${result.resultConfidence}% · ${result.resultSource}` : "Not confirmed from the MVP badges"}</small></div>
-          <div className="sl-scan-choice-field"><span>MVP</span><ResponsiveSelect label="MVP" value={mvpPickIndex} onChange={(event) => { setMvpPickIndex(event.target.value); setVerified(false); setLabVerified(false); }} className={mvpChanged || (mvpPickIndex && !result.mvpTrusted) ? "needs-review" : ""}><option value="">Optional — not detected</option>{reviewRows.map((row) => <option key={row.pickIndex} value={row.pickIndex}>{row.player} · {row.hero}</option>)}</ResponsiveSelect><small>{result.mvp ? `${result.mvpConfidence}% · ${result.mvpSource || "MVP badge"}${result.mvpTrusted ? "" : " · verify"}` : "Leave blank if the MVP badge is unclear"}</small></div>
+          <label className="local-scan-field"><span>Result</span><select aria-label="Result" value={matchResult} onChange={(event) => { setMatchResult(event.target.value); touched(); }} className={!resultComplete || !result.result || result.resultConfidence < TRUSTED_CONFIDENCE ? "needs-review" : ""}><option value="">Choose…</option><option value="Win">Win</option><option value="Loss">Loss</option></select><small>{result.result ? `Certainty ${Math.round(result.resultConfidence)}%` : "Not clear from the MVP badges"}</small></label>
+          <label className="local-scan-field"><span>Duration (mm:ss)</span><input aria-label="Duration (mm:ss)" type="text" inputMode="numeric" value={duration} onChange={(event) => { setDuration(formatLocalDurationEntry(event.target.value)); touched(); }} placeholder="1842" className={!durationComplete || !result.duration || result.durationConfidence < TRUSTED_CONFIDENCE ? "needs-review" : ""} /><small>{readAs(result.durationRaw, result.durationConfidence, Boolean(result.duration))}</small></label>
+          <label className="local-scan-field"><span>Our kills</span><input aria-label="Our kills" type="text" inputMode="numeric" value={teamKills} onChange={(event) => { setTeamKills(event.target.value.replace(/\D/g, "").slice(0, 2)); touched(); }} className={!teamKillsComplete || result.teamKills === null || result.teamKillsConfidence < TRUSTED_CONFIDENCE || killCheckMismatch ? "needs-review" : ""} /><small>{readAs(result.teamKillsRaw, result.teamKillsConfidence, result.teamKills !== null)}</small></label>
+          <label className="local-scan-field"><span>Opponent kills (optional)</span><input aria-label="Opponent kills (optional)" type="text" inputMode="numeric" value={opponentTeamKills} onChange={(event) => { setOpponentTeamKills(event.target.value.replace(/\D/g, "").slice(0, 2)); touched(); }} className={!opponentTeamKillsComplete || (reviewedOpponentTeamKills !== null && result.opponentTeamKillsConfidence < TRUSTED_CONFIDENCE) ? "needs-review" : ""} /><small>{readAs(result.opponentTeamKillsRaw, result.opponentTeamKillsConfidence, result.opponentTeamKills !== null)}</small></label>
+          <label className="local-scan-field"><span>MVP (optional)</span><select aria-label="MVP (optional)" value={mvpPickIndex} onChange={(event) => { setMvpPickIndex(event.target.value); touched(); }} className={mvpChanged || (mvpPickIndex && !result.mvpTrusted) ? "needs-review" : ""}><option value="">Not read</option>{reviewRows.map((row) => <option key={row.pickIndex} value={row.pickIndex}>{`${row.player} · ${row.hero}`}</option>)}</select><small>{result.mvp ? `Certainty ${Math.round(result.mvpConfidence)}%` : "Leave empty if the badge is unclear"}</small></label>
         </div>
       )}
 
-      {showTeamfightParticipation && reviewedTeamKills !== null && <div className={`local-scan-kill-check${killCheckMismatch ? " mismatch" : ""}`}>{killCheckMismatch ? <TriangleAlert size={15} /> : <CircleCheck size={15} />}<span>Player kills total <strong>{reviewedTeamKills}</strong>{reviewedHeaderTeamKills !== null ? <> · reviewed header <strong>{reviewedHeaderTeamKills}</strong></> : ""}</span></div>}
+      {showTeamfightParticipation && reviewedTeamKills !== null && reviewedHeaderTeamKills !== null && !killCheckMismatch && <div className="local-scan-kill-check"><CircleCheck size={16} /><span>{`The kills of the five players add up to the team's ${reviewedTeamKills}.`}</span></div>}
 
-      {hasScoreboard && (
-        <div className="local-scan-header-metrics">
-          <label className="local-scan-duration"><span>Opponent kills</span><input type="text" inputMode="numeric" value={opponentTeamKills} onChange={(event) => { setOpponentTeamKills(event.target.value.replace(/\D/g, "").slice(0, 2)); setVerified(false); setLabVerified(false); }} placeholder="Optional" className={!opponentTeamKillsComplete || (reviewedOpponentTeamKills !== null && result.opponentTeamKillsConfidence < TRUSTED_CONFIDENCE) ? "needs-review" : ""} aria-label="Opponent team kills from the score beside Victory" /><small>{result.opponentTeamKills !== null ? `${Math.round(result.opponentTeamKillsConfidence)}% OCR confidence` : "Optional if the score is not readable"} · OCR raw: {displayOcrRaw(result.opponentTeamKillsRaw)}</small></label>
-          <label className="local-scan-duration"><span>Duration</span><input type="text" inputMode="numeric" value={duration} onChange={(event) => { setDuration(formatLocalDurationEntry(event.target.value)); setVerified(false); setLabVerified(false); }} placeholder="MMSS (e.g. 2229)" className={!durationComplete || !result.duration || result.durationConfidence < TRUSTED_CONFIDENCE ? "needs-review" : ""} /><small>Type four digits; the colon appears automatically. {result.duration ? `${Math.round(result.durationConfidence)}% OCR confidence` : "Check the duration manually"} · OCR raw: {displayOcrRaw(result.durationRaw)}</small></label>
-          <label className="local-scan-duration"><span>Team kills</span><input type="text" inputMode="numeric" value={teamKills} onChange={(event) => { setTeamKills(event.target.value.replace(/\D/g, "").slice(0, 2)); setVerified(false); setLabVerified(false); }} placeholder="0–99" className={!teamKillsComplete || result.teamKills === null || result.teamKillsConfidence < TRUSTED_CONFIDENCE || killCheckMismatch ? "needs-review" : ""} aria-label="Our team kills from the result score" /><small>{result.teamKills !== null ? `${Math.round(result.teamKillsConfidence)}% OCR confidence` : "Read the score on our team's side"} · OCR raw: {displayOcrRaw(result.teamKillsRaw)}</small></label>
-        </div>
-      )}
-
-      {needsVerification && <div className="local-scan-warning-block"><div><TriangleAlert size={16} /><strong>Some values need attention</strong></div>{reviewWarnings.length > 0 && <ul>{reviewWarnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}<label><input type="checkbox" checked={verified} onChange={(event) => setVerified(event.target.checked)} />I checked the hero mapping and every highlighted value against the screenshot crops.</label></div>}
-      <label className="local-scan-quality-optin"><input type="checkbox" checked={labVerified} onChange={(event) => setLabVerified(event.target.checked)} />I compared every value with the screenshot. Add OCR value comparisons to Sessions → Session Data & Patch History on this device; no images or player names are stored.</label>
-      {!reviewComplete && <div className="local-scan-alert error"><TriangleAlert size={16} /> <span>Complete every scanned field, IR grade, duration, team kills, and result before applying. MVP stays optional.</span></div>}
-      <button type="button" className="local-scan-apply" onClick={applyResults} disabled={!canApply}><CircleCheck size={17} /> {applyLabel}</button>
+      {needsVerification && <div className="local-scan-warning-block"><div><TriangleAlert size={16} /><strong>Some values need attention</strong></div>{reviewWarnings.length > 0 && <ul>{reviewWarnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}<label className="local-scan-check"><input type="checkbox" checked={verified} onChange={(event) => setVerified(event.target.checked)} />I checked the heroes and every highlighted value against the screenshot.</label></div>}
+      <label className="local-scan-check"><input type="checkbox" checked={labVerified} onChange={(event) => setLabVerified(event.target.checked)} />I compared every value with the screenshot (optional).</label>
+      {!reviewComplete && <div className="local-scan-alert error"><TriangleAlert size={16} /> <span>Still empty or not valid: fill in every value, the IR, the duration, our kills and the result.</span></div>}
+      <button type="button" className="btn primary local-scan-apply" onClick={applyResults} disabled={!canApply}><CircleCheck size={17} /> {applyLabel}</button>
     </div>
   );
 }
 
-export default function LocalResultScanner({ game, gameIndex, heroIcons, onApply, onClose, qualityScope }) {
+export default function LocalResultScanner({ game, gameIndex, heroIcons, onApply, onClose }) {
   const [scoreboardFile, setScoreboardFile] = useState(null);
   const [dataFile, setDataFile] = useState(null);
   const [scanning, setScanning] = useState(false);
@@ -543,7 +531,7 @@ export default function LocalResultScanner({ game, gameIndex, heroIcons, onApply
     setError("");
     setResult(null);
     setScanning(true);
-    setProgress({ message: "Preparing screenshots locally…", value: 0 });
+    setProgress({ message: "Preparing the screenshots…", value: 0 });
     try {
       const output = await scanLocalResultScreens({
         scoreboardFile,
@@ -554,9 +542,9 @@ export default function LocalResultScanner({ game, gameIndex, heroIcons, onApply
         onProgress: ({ message, progress: value }) => setProgress({ message, value: Math.max(0, Math.min(1, Number(value || 0))) }),
       });
       setResult(output);
-      setProgress({ message: "Local scan complete. Review highlighted values and their crops.", value: 1 });
+      setProgress({ message: "Done. Check the highlighted values.", value: 1 });
     } catch (scanError) {
-      setError(scanError instanceof Error ? scanError.message : "The local scan could not be completed.");
+      setError(scanError instanceof Error ? scanError.message : "The scan did not work.");
       if (scanController.signal.aborted) setProgress({ message: "", value: 0 });
     } finally {
       if (scanAbortRef.current === scanController) { scanAbortRef.current = null; setScanning(false); }
@@ -567,17 +555,17 @@ export default function LocalResultScanner({ game, gameIndex, heroIcons, onApply
 
   return (
     <section className="local-result-scanner" aria-labelledby={`local-scan-title-${game.id}`}>
-      <div className="local-scan-header"><div><span className="local-scan-eyebrow"><ShieldCheck size={13} aria-hidden="true" /> On-device beta</span><h4 id={`local-scan-title-${game.id}`}>Local Result Scanner · Game {gameIndex + 1}</h4><p>The screenshots stay in this browser. Paste, drop, or choose them below.</p></div><button type="button" className="local-scan-close" onClick={closeScanner} aria-label={`Close Local Result Scanner for Game ${gameIndex + 1}`}><X size={17} /></button></div>
-      <div className="local-scan-scope"><strong>Use the full 16:9 result frame</strong><span>Top-only YouTube notices are fine. Avoid overlays covering player rows. Screen type and our team's side are checked automatically.</span></div>
+      <div className="local-scan-header"><div><h4 id={`local-scan-title-${game.id}`}>{`Scan the result screens, game ${gameIndex + 1}`}</h4><p>The screenshots stay on this device. Paste, drop, or choose them below. This scanner is a beta: check every value before you use it.</p></div><button type="button" className="btn local-scan-close" onClick={closeScanner} aria-label={`Close the scanner of game ${gameIndex + 1}`}><X size={17} /></button></div>
+      <div className="local-scan-scope"><strong>Use the whole result screen (16:9).</strong><span>Nothing may cover the rows of the players. The kind of screen and our side are found automatically.</span></div>
       {draftError && <div className="local-scan-alert error"><TriangleAlert size={16} /> <span>{draftError}</span></div>}
       <div className="local-scan-files">
         <ScreenshotInput id={`scoreboard-screenshot-${game.id}`} label="K/D/A + Gold screen" description={'The open screen shows K/D/A and Gold; its bottom button says "Data"'} file={scoreboardFile} onChange={chooseScoreboard} disabled={scanning} />
         <ScreenshotInput id={`data-screenshot-${game.id}`} label="Damage screen" description={'The open screen shows damage bars; its bottom button says "Equipment"'} file={dataFile} onChange={chooseData} disabled={scanning} />
       </div>
-      <div className="local-scan-actions"><button type="button" className="local-scan-run" onClick={runScan} disabled={Boolean(draftError) || (!scoreboardFile && !dataFile) || scanning}>{scanning ? <LoaderCircle className="local-scan-spinner" size={17} /> : <ScanLine size={17} />}{scanning ? "Scanning on this device…" : "Scan screenshots locally"}</button>{scanning && <button type="button" className="local-scan-cancel" onClick={() => scanAbortRef.current?.abort()}><X size={16} /> Cancel scan</button>}</div>
-      {(scanning || progress.message) && <div className="local-scan-progress" aria-live="polite"><div><span>{progress.message}</span><strong>{Math.round(progress.value * 100)}%</strong></div><span className="local-scan-progress-track"><span style={{ width: `${Math.round(progress.value * 100)}%` }} /></span>{scanning && <small>The scanner runs repeated accuracy passes. A stalled stage stops automatically.</small>}</div>}
+      <div className="local-scan-actions"><button type="button" className={`btn local-scan-run${result ? "" : " primary"}`} onClick={runScan} disabled={Boolean(draftError) || (!scoreboardFile && !dataFile) || scanning}>{scanning ? <LoaderCircle className="local-scan-spinner" size={17} /> : <ScanLine size={17} />}{scanning ? "Scanning…" : "Scan"}</button>{scanning && <button type="button" className="btn" onClick={() => scanAbortRef.current?.abort()}><X size={16} /> Stop</button>}</div>
+      {(scanning || progress.message) && <div className="local-scan-progress" aria-live="polite"><div><span>{progress.message}</span><strong>{Math.round(progress.value * 100)}%</strong></div><span className="local-scan-progress-track"><span style={{ width: `${Math.round(progress.value * 100)}%` }} /></span>{scanning && <small>Every value is read several times. A step that hangs stops by itself.</small>}</div>}
       {error && <div className="local-scan-alert error"><TriangleAlert size={16} /> <span>{error}</span></div>}
-      {result && <LocalScanResultReview result={result} game={game} heroIcons={heroIcons} onApply={onApply} onApplied={onClose} qualityScope={qualityScope} />}
+      {result && <LocalScanResultReview result={result} game={game} heroIcons={heroIcons} onApply={onApply} onApplied={onClose} />}
     </section>
   );
 }
@@ -589,7 +577,7 @@ function createBatchSlots(games, existing = []) {
   }).map((slot, index) => ({ ...slot, gameIndex: index }));
 }
 
-export function BatchLocalResultScanner({ games, heroIcons, onApply, onClose, qualityScope }) {
+export function BatchLocalResultScanner({ games, heroIcons, onApply, onClose }) {
   const [slots, setSlots] = useState(() => createBatchSlots(games));
   const [matching, setMatching] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -612,7 +600,7 @@ export function BatchLocalResultScanner({ games, heroIcons, onApply, onClose, qu
       data: slots.filter((slot) => !slot.dataFile).map((slot) => slot.gameIndex),
     };
     if (!availableGameIndexesByKind.scoreboard.length && !availableGameIndexesByKind.data.length) {
-      setError("Every batch slot is already filled. Replace an individual screenshot in its game card if needed.");
+      setError("Every place is already filled. Replace a screenshot in its game if needed.");
       return;
     }
     scanAbortRef.current?.abort();
@@ -620,7 +608,7 @@ export function BatchLocalResultScanner({ games, heroIcons, onApply, onClose, qu
     scanAbortRef.current = controller;
     setMatching(true);
     setError("");
-    setProgress({ message: "Reading screenshot types and hero drafts…", value: 0 });
+    setProgress({ message: "Reading the screens and the heroes…", value: 0 });
     try {
       const matched = await assignLocalBatchResultScreens({
         files,
@@ -647,9 +635,9 @@ export function BatchLocalResultScanner({ games, heroIcons, onApply, onClose, qu
       }));
       if (matched.unmatched.length) {
         const details = matched.unmatched.map((item) => `${item.file.name || "Screenshot"}: ${item.reason}`).join(" ");
-        setError(`${matched.assignments.length}/${files.length} screenshots were auto-matched. ${details}`);
+        setError(`${matched.assignments.length}/${files.length} screenshots found their game. ${details}`);
       }
-      setProgress({ message: `Hero-draft matching complete · ${matched.assignments.length}/${files.length} screenshots placed`, value: 1 });
+      setProgress({ message: `Done: ${matched.assignments.length} of ${files.length} screenshots placed`, value: 1 });
     } catch (matchError) {
       if (!controller.signal.aborted) setError(matchError instanceof Error ? matchError.message : "The screenshots could not be matched to games.");
       else setProgress({ message: "", value: 0 });
@@ -666,7 +654,7 @@ export function BatchLocalResultScanner({ games, heroIcons, onApply, onClose, qu
 
   const runBatchScan = async () => {
     const queue = slots.filter((slot) => slot.scoreboardFile && slot.dataFile);
-    if (!queue.length) { setError("Add both result screenshots to at least one game before starting the batch scan."); return; }
+    if (!queue.length) { setError("Add both screenshots to at least one game first."); return; }
     scanAbortRef.current?.abort();
     const controller = new AbortController();
     scanAbortRef.current = controller;
@@ -700,9 +688,9 @@ export function BatchLocalResultScanner({ games, heroIcons, onApply, onClose, qu
         setSlots((current) => current.map((slot) => slot.gameId === queuedSlot.gameId ? { ...slot, state: "error", error: scanError instanceof Error ? scanError.message : "This game could not be scanned." } : slot));
       }
       completed += 1;
-      setProgress({ message: `Completed ${completed}/${queue.length} queued games`, value: completed / queue.length });
+      setProgress({ message: `${completed} of ${queue.length} games read`, value: completed / queue.length });
     }
-    if (!controller.signal.aborted) setProgress({ message: `Batch scan complete · ${succeeded}/${queue.length} games ready for review`, value: 1 });
+    if (!controller.signal.aborted) setProgress({ message: `Done: ${succeeded} of ${queue.length} games ready to check`, value: 1 });
     if (scanAbortRef.current === controller) scanAbortRef.current = null;
     setScanning(false);
   };
@@ -711,25 +699,25 @@ export function BatchLocalResultScanner({ games, heroIcons, onApply, onClose, qu
 
   return (
     <section className="local-result-scanner local-scan-batch" aria-labelledby="local-scan-batch-title">
-      <div className="local-scan-header"><div><span className="local-scan-eyebrow"><ShieldCheck size={13} /> Session workflow</span><h4 id="local-scan-batch-title">Batch scan this session</h4><p>Upload screenshots in any order. Their screen type and five heroes are read locally before they are assigned to a game.</p></div><button type="button" className="local-scan-close" onClick={closeBatch} aria-label="Close batch scanner"><X size={17} /></button></div>
-      <ScreenshotInput id="batch-result-screenshots" label="Auto-match screenshots by hero draft" description="Choose all K/D/A and Damage screenshots together. File names and picker order are ignored." multiple onFiles={autoMatchFiles} disabled={busy} />
+      <div className="local-scan-header"><div><h4 id="local-scan-batch-title">Scan all games of this session</h4><p>Choose the screenshots in any order. The scanner reads which screen it is and the five heroes, and puts each one with its game. Everything stays on this device.</p></div><button type="button" className="btn local-scan-close" onClick={closeBatch} aria-label="Close batch scanner"><X size={17} /></button></div>
+      <ScreenshotInput id="batch-result-screenshots" label="Put the screenshots with their games" description="Choose all K/D/A and Damage screenshots together; the order does not matter." multiple onFiles={autoMatchFiles} disabled={busy} />
       <div className="local-scan-batch-games">
         {slots.map((slot) => {
           const game = games[slot.gameIndex];
           const draftError = validateLocalScannerDraft(game?.ourPicks || [], heroIcons);
           return (
             <div className={`local-scan-batch-game ${slot.state}`} key={slot.gameId}>
-              <div className="local-scan-batch-game-title"><strong>Game {slot.gameIndex + 1}</strong><span>{slot.applied ? "Applied" : slot.state === "done" ? "Ready to review" : slot.state === "scanning" ? "Scanning…" : slot.state === "error" ? "Needs attention" : slot.scoreboardFile && slot.dataFile ? "Queued" : "Add 2 screenshots"}</span></div>
+              <div className="local-scan-batch-game-title"><strong>Game {slot.gameIndex + 1}</strong><span>{slot.applied ? "Used" : slot.state === "done" ? "Ready to check" : slot.state === "scanning" ? "Scanning…" : slot.state === "error" ? "Needs attention" : slot.scoreboardFile && slot.dataFile ? "Ready to scan" : "Add 2 screenshots"}</span></div>
               {draftError && <div className="local-scan-alert error"><TriangleAlert size={15} /> <span>{draftError}</span></div>}
-              <div className="local-scan-files"><ScreenshotInput id={`batch-scoreboard-${slot.gameId}`} label="K/D/A + Gold" description={slot.scoreboardMatchConfidence ? `Auto-matched from five heroes · ${slot.scoreboardMatchConfidence}%` : "K/D/A + Gold result tab"} file={slot.scoreboardFile} onChange={(file) => updateSlotFile(slot.gameId, "scoreboardFile", file)} disabled={busy} /><ScreenshotInput id={`batch-data-${slot.gameId}`} label="Damage" description={slot.dataMatchConfidence ? `Auto-matched from five heroes · ${slot.dataMatchConfidence}%` : "Damage result tab"} file={slot.dataFile} onChange={(file) => updateSlotFile(slot.gameId, "dataFile", file)} disabled={busy} /></div>
+              <div className="local-scan-files"><ScreenshotInput id={`batch-scoreboard-${slot.gameId}`} label="K/D/A + Gold" description={slot.scoreboardMatchConfidence ? `Matched by its five heroes (${slot.scoreboardMatchConfidence}%)` : "K/D/A + Gold screen"} file={slot.scoreboardFile} onChange={(file) => updateSlotFile(slot.gameId, "scoreboardFile", file)} disabled={busy} /><ScreenshotInput id={`batch-data-${slot.gameId}`} label="Damage" description={slot.dataMatchConfidence ? `Matched by its five heroes (${slot.dataMatchConfidence}%)` : "Damage screen"} file={slot.dataFile} onChange={(file) => updateSlotFile(slot.gameId, "dataFile", file)} disabled={busy} /></div>
               {slot.error && <div className="local-scan-alert error"><TriangleAlert size={15} /> <span>{slot.error}</span></div>}
-              {slot.result && <LocalScanResultReview result={slot.result} game={game} heroIcons={heroIcons} qualityScope={qualityScope} applied={slot.applied} applyLabel={slot.applied ? `Game ${slot.gameIndex + 1} applied` : `Apply Game ${slot.gameIndex + 1}`} onApply={(payload) => onApply(slot.gameIndex, payload)} onApplied={() => setSlots((current) => current.map((item) => item.gameId === slot.gameId ? { ...item, applied: true } : item))} />}
+              {slot.result && <LocalScanResultReview result={slot.result} game={game} heroIcons={heroIcons} applied={slot.applied} applyLabel={slot.applied ? `Game ${slot.gameIndex + 1} filled in` : `Use these values for game ${slot.gameIndex + 1}`} onApply={(payload) => onApply(slot.gameIndex, payload)} onApplied={() => setSlots((current) => current.map((item) => item.gameId === slot.gameId ? { ...item, applied: true } : item))} />}
             </div>
           );
         })}
       </div>
-      <div className="local-scan-actions"><button type="button" className="local-scan-run" onClick={runBatchScan} disabled={!readySlots.length || busy}>{busy ? <LoaderCircle className="local-scan-spinner" size={17} /> : <ScanLine size={17} />}{matching ? "Matching screenshots…" : scanning ? "Scanning session…" : `Scan all ready games (${readySlots.length})`}</button>{busy && <button type="button" className="local-scan-cancel" onClick={() => scanAbortRef.current?.abort()}><X size={16} /> {matching ? "Stop matching" : "Stop batch"}</button>}</div>
-      {(busy || progress.message) && <div className="local-scan-progress" aria-live="polite"><div><span>{progress.message}</span><strong>{Math.round(progress.value * 100)}%</strong></div><span className="local-scan-progress-track"><span style={{ width: `${Math.round(progress.value * 100)}%` }} /></span>{matching && <small>Nothing is uploaded. Ambiguous hero drafts stay unassigned for manual review.</small>}</div>}
+      <div className="local-scan-actions"><button type="button" className={`btn local-scan-run${slots.some((slot) => slot.result && !slot.applied) ? "" : " primary"}`} onClick={runBatchScan} disabled={!readySlots.length || busy}>{busy ? <LoaderCircle className="local-scan-spinner" size={17} /> : <ScanLine size={17} />}{matching ? "Placing the screenshots…" : scanning ? "Scanning…" : `Scan ${readySlots.length} games`}</button>{busy && <button type="button" className="btn" onClick={() => scanAbortRef.current?.abort()}><X size={16} /> Stop</button>}</div>
+      {(busy || progress.message) && <div className="local-scan-progress" aria-live="polite"><div><span>{progress.message}</span><strong>{Math.round(progress.value * 100)}%</strong></div><span className="local-scan-progress-track"><span style={{ width: `${Math.round(progress.value * 100)}%` }} /></span>{matching && <small>Nothing is uploaded. A screenshot that fits several games stays aside for you to place.</small>}</div>}
       {error && <div className="local-scan-alert error"><TriangleAlert size={16} /> <span>{error}</span></div>}
     </section>
   );

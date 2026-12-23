@@ -97,7 +97,10 @@ test('weekly brief includes a scrim report table and flags titles without a repo
   const reports = [scrimReport({ title: 'MLBB', date: '2026-11-10', by: 'Coach Indra', partner: 'X', focus: 'f', progress: 4, worked: 'w', adjust: 'Do A | B', won: 2, lost: 1 })];
   const md = weeklyBrief({ asOf, cycle: [], scrims: [], rivals: [], tiers: {}, checkins: [], roster: {}, rules: [], pending: [], reports });
   assert.match(md, /## Scrim reports, last 7 days/); assert.match(md, /\| MLBB \| 1 \| 2-1 \| 4 \|/); assert.match(md, /Do A \/ B/);
-  assert.match(md, /Dota 2: no scrim report filed this week\./); assert.doesNotMatch(md, /MLBB: no scrim report filed/);
+  assert.match(md, /- Dota 2: no accepted objective; no scrim logged this week; no scrim report filed this week\./, 'one line per title');
+  assert.doesNotMatch(md, /- MLBB: .*no scrim report filed/);
+  const id = weeklyBrief({ asOf, cycle: [], scrims: [], rivals: [], tiers: {}, checkins: [], roster: {}, rules: [], pending: [], reports, lang: 'id' });
+  assert.match(id, /## Laporan scrim, 7 hari terakhir/); assert.match(id, /- Dota 2: belum ada objektif yang diterima; belum ada scrim tercatat minggu ini; belum ada laporan scrim minggu ini\./);
   const old = weeklyBrief({ asOf, cycle: [], scrims: [], rivals: [], tiers: {}, checkins: [], roster: {}, rules: [], pending: [] });
   assert.doesNotMatch(old, /Scrim reports/, 'unchanged when no reports are passed');
 });

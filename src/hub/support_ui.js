@@ -275,7 +275,7 @@ export function supportUi(ctx) {
   function streakChips(name) {
     const t0 = today(); const r = streak(new Set(U.reports.filter((x) => x.by === name).map((x) => x.date)), t0).n;
     const id = idOf(name); const lg = id ? loginDays(id) : null;
-    return `<span class="ach-mini" data-no-tr title="${esc(T('Days reported in a row · login days in a row', 'Hari lapor beruntun · hari login beruntun'))}">🔥${r}${lg ? ` ✅${streak(lg, t0).n}` : ''}</span>`;
+    return `<span class="ach-mini" data-no-tr title="${esc(T('Days reported in a row · login days in a row', 'Hari lapor beruntun · hari login beruntun'))}">${[r ? `🔥${r}` : '', lg && streak(lg, t0).n ? `✅${streak(lg, t0).n}` : ''].filter(Boolean).join(' ')}</span>`;
   }
   // ---- Coach Donny, Head Coach, admins: 1 to check · 2 today · 3 this week
   function checkBlock() {
@@ -292,7 +292,7 @@ export function supportUi(ctx) {
     const total = t.done.length + t.missing.length;
     const chip = (x, on) => `<span class="namechip ${on ? 'in' : 'out'}"><span data-no-tr>${esc(x.name)}</span>${x.job && JOBS[x.job] ? ` <span class="note">${esc(JOBS[x.job].label)}</span>` : ''}</span>`;
     return `<div class="panel sw"><h2 data-no-tr>${esc(T(`Today: ${t.done.length} of ${total} reported`, `Hari ini: ${t.done.length} dari ${total} melapor`))}</h2>
-      ${total ? `<div class="namechips">${t.done.map((x) => chip(x, true)).join('')}${t.missing.map((x) => chip(x, false)).join('')}</div>` : `<p class="note" data-no-tr>${esc(T('No support staff accounts yet.', 'Belum ada akun tim support.'))}</p>`}
+      ${total ? `<div class="namechips">${t.done.map((x) => chip(x, true)).join('')}${t.missing.map((x) => chip(x, false)).join('')}</div>` : `<p class="note" data-no-tr>${esc(T('No support staff accounts yet.', 'Belum ada akun tim pendukung.'))}</p>`}
       ${y.missing.length ? `<p class="note" data-no-tr>${esc(T(`Yesterday no report from: ${y.missing.map((x) => x.name).join(', ')}.`, `Kemarin tidak ada laporan dari: ${y.missing.map((x) => x.name).join(', ')}.`))}</p>` : ''}
       ${t.missing.length ? `<div class="toolbar"><button class="btn" type="button" data-sup-remind="1">${esc(T('Send a WhatsApp reminder', 'Kirim pengingat WA'))}</button><span class="msg" id="supRemMsg" role="status"></span></div>` : ''}</div>`;
   }
@@ -323,7 +323,7 @@ export function supportUi(ctx) {
     const edits = U.hist.filter((h) => String(h.at).slice(0, 10) >= w.from && String(h.at).slice(0, 10) <= w.to).map((h) => ({ h, r: U.reports.find((x) => x.id === h.record_id) })).filter((x) => x.r);
     return `<div class="panel sw">${weekNav(w, off)}
       <div class="sw-kpis" data-no-tr>${kpi(T('Reports', 'Laporan'), cur.reports, prev.reports)}${kpi(T('Athletes', 'Atlet'), cur.seen, prev.seen)}${kpi(T('Follow-ups', 'Tindak lanjut'), cur.followUps, prev.followUps)}</div><p class="note sw-vs" data-no-tr>${esc(T('Small numbers: change from the week before.', 'Angka kecil: perubahan dari minggu lalu.'))}</p>
-      <div class="h3 sw-rh" data-no-tr>${esc(off === 0 ? T('Team support this week', 'Tim support minggu ini') : T('Team support that week', 'Tim support minggu itu'))}</div>
+      <div class="h3 sw-rh" data-no-tr>${esc(off === 0 ? T('Team support this week', 'Tim pendukung minggu ini') : T('Team support that week', 'Tim pendukung minggu itu'))}</div>
       ${board.length ? `<ul class="plain sw-people sw-board">${board.map(person).join('')}</ul>
         <p class="note" data-no-tr>${esc(T('Tap a name for their week day by day. This counts the reports filed in the hub, not all the work done: someone who works but does not report shows as empty.', 'Ketuk nama untuk melihat minggunya hari demi hari. Ini menghitung laporan yang masuk ke hub, bukan semua pekerjaan: yang bekerja tapi tidak melapor akan terlihat kosong.'))}</p>`
         : `<p class="empty" data-no-tr>${esc(T('No report this week.', 'Belum ada laporan minggu ini.'))}</p>`}

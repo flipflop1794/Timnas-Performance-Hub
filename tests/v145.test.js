@@ -69,7 +69,7 @@ test('support week: Monday to Sunday, athletes per day per person, WhatsApp copy
   const g = weekGrid([a, b], w);
   assert.deepEqual(g.map((x) => [x.by, x.days]), [['Dewi', [null, 2, null, null, null, null, null]], ['Raka', [null, null, 1, null, null, null, null]]]);
   const text = weekText(summarize(anonymise([a, b], w.from, w.to)), summarize(anonymise([a, b], w.prevFrom, w.prevTo)), w, 'id');
-  assert.match(text, /Rekap mingguan tim support/); assert.match(text, /Laporan: 2/); assert.match(text, /Kunjungan atlet: 3/); assert.match(text, /Fisio \/ massage: 1 laporan, 2 atlet/);
+  assert.match(text, /Rekap mingguan tim pendukung/); assert.match(text, /Laporan: 2/); assert.match(text, /Kunjungan atlet: 3/); assert.match(text, /Fisio \/ massage: 1 laporan, 2 atlet/);
   for (const secret of ['Vivian', 'Chel', 'Jhocam', 'Tight calf', 'Massage', 'Dewi', 'Raka']) assert.doesNotMatch(text, new RegExp(secret), `no ${secret} in the copy`);
 });
 

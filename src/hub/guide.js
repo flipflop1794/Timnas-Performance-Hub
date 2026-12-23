@@ -15,7 +15,7 @@ export const GUIDE = [
       'Want to practise first? Press "Demo sandbox": sample data, nothing is saved, nobody else sees it. Press again to leave.',
     ] },
     { title: 'Mulai di sini', steps: [
-      'Masuk dengan email dan kata sandi dari undangan. Lupa? Pakai "Forgot password" di halaman masuk.',
+      'Masuk dengan email dan kata sandi dari undangan. Lupa? Pakai "Lupa kata sandi?" di halaman masuk.',
       'Menu merah (kiri di laptop, atas di HP) berisi area Anda: Beranda, Hari ini, game Anda, Performa, Staf. Pelatih title hanya melihat game-nya sendiri. Layar yang belum dipakai disembunyikan: "Tampilkan semua" memunculkannya lagi.',
       'EN | ID mengganti bahasa. Nama, catatan dan angka tetap seperti ditulis.',
       'Di HP: buka hub di Chrome atau Safari, lalu "Add to Home screen". Hub terbuka seperti aplikasi.',
@@ -32,7 +32,7 @@ export const GUIDE = [
       'MLBB and MLBB Women: step 1 is the Scrim Log. Pick the time slot, then "+ Add game" for every game: side FP / SP, map, our bans and picks (rows in pick order, P1 at the top, with the player), their bans and picks, result, duration (digits only: 2040 = 20:40), VOD link and a note. The report\'s result is counted from the games; "Download games (Scrim Log format)" gives the same columns as the Scrim Log export.',
     ] },
     { title: 'Isi laporan scrim harian', steps: [
-      'Paling cepat: di Today atau game Anda → Scrim & latihan, tekan "Catat hasil" pada sesi yang direncanakan. Laporan terbuka dengan lawan, fokus dan drill sudah terisi. Atau buka game Anda → Laporan scrim.',
+      'Paling cepat: di Hari saya atau game Anda → Scrim & latihan, tekan "Catat hasil" pada sesi yang direncanakan. Laporan terbuka dengan lawan, fokus dan drill sudah terisi. Atau buka game Anda → Laporan scrim.',
       'Tiga langkah: 1 Hasil (per map, match atau game, atau screenshot), 2 Jalannya sesi (bicara atau ketik sekali; AI mengisi kotaknya), 3 Cek dan simpan. Baris di atas tombol Simpan menyebut yang masih perlu.',
       'Satu laporan per lawan sparring, di hari yang sama; "Copy setup from last report" menghemat ketikan untuk laporan berikutnya. Menyimpannya juga menutup sesi yang direncanakan dan mencatat hasil objektif.',
       'Catatan pemain hanya soal performa. Tanpa kesehatan, keluarga atau kontak (hub menolak nomor HP dan nomor ID).',
@@ -50,7 +50,7 @@ export const GUIDE = [
       'Each of you sees "My summary" (your own reports only; other support staff cannot see it). Made a mistake? "Edit": the database records who changed what, and when. Coach Donny, the Head Coach and admins see "Support team progress": per person, per team, what to watch and every edit.',
     ] },
     { title: 'Tim pendukung: laporan harian', steps: [
-      'Performance → Laporan harian. Satu baris per atlet: yang dilakukan, temuan, tindak lanjut. Psikolog juga memilih jenis sesi (konseling formal, informal, observasi) dan menulis prognosis; fisio tetap mengisi area tubuh dan VAS.',
+      'Performa → Laporan harian. Satu baris per atlet: yang dilakukan, temuan, tindak lanjut. Psikolog juga memilih jenis sesi (konseling formal, informal, observasi) dan menulis prognosis; fisio tetap mengisi area tubuh dan VAS.',
       'Minggu Anda ada di tab sendiri, "Progres mingguan": hari lapor, atlet ditangani, kunjungan, rekap untuk WhatsApp, hari demi hari. Hari tanpa laporan punya tombol "Tambahkan": membuka Laporan harian pada tanggal itu.',
       '"Pencapaian saya" di Progres mingguan: 🔥 hari lapor beruntun, ✅ hari login beruntun, hari menuju event berikutnya dan lencana Anda (laporan pertama, 7 hari beruntun, minggu penuh, kunjungan, tindak lanjut tuntas). Libur sampai 2 hari per minggu tidak memutus streak. Hanya Anda yang melihat milik Anda; tim Head Coach melihat angkanya di samping setiap nama.',
       'Paling cepat: tempel pesan yang Anda kirim ke grup WhatsApp lalu tekan "Isi formulir (AI)". Cek barisnya (atlet, temuan, tindakan, VAS), lalu "Simpan laporan". Grup tetap jalan: "Salin untuk WhatsApp" memberi teks yang sama.',
@@ -66,11 +66,11 @@ export const GUIDE = [
       'Take attendance per session: "Everyone present", then change who was late, absent or excused, and press "Save attendance". Today shows how many players have not answered and how many sessions still need attendance.',
     ] },
     { title: 'Pelatnas: tanggal, ketersediaan, kehadiran', steps: [
-      'Pelatnas → Availability: tanggal pelatnas tetap "TBD" sampai Head Coach atau admin mencatatnya, dan "usulan" sampai PB ESI mengonfirmasi.',
+      'Pelatnas → Ketersediaan: tanggal pelatnas tetap "TBD" sampai Head Coach atau admin mencatatnya, dan "usulan" sampai PB ESI mengonfirmasi.',
       'Kirim pesan siap pakai ke pemain (Bahasa Indonesia atau English, "Copy message"). Pesan hanya menanyakan tanggal dan kategori alasan.',
       'Catat setiap jawaban: status, tersedia dari–sampai, tanggal yang tidak bisa dengan kategori alasan. Tanpa info kesehatan, keluarga atau kontak.',
-      'Rencanakan setiap sesi (scrim, review, latihan individu, fisik) di tab Scrims & practice game Anda. Sesi lalu muncul di Pelatnas → Schedule & attendance.',
-      'Isi kehadiran per sesi: "Everyone present", lalu ubah yang terlambat, absen atau izin, tekan "Save attendance". Today menunjukkan berapa pemain belum menjawab dan berapa sesi belum diisi kehadirannya.',
+      'Rencanakan setiap sesi (scrim, review, latihan individu, fisik) di tab Scrim & latihan game Anda. Sesi lalu muncul di Pelatnas → Jadwal & absensi.',
+      'Isi kehadiran per sesi: "Everyone present", lalu ubah yang terlambat, absen atau izin, tekan "Save attendance". Hari saya menunjukkan berapa pemain belum menjawab dan berapa sesi belum diisi kehadirannya.',
     ] }),
   S('ai', 'ai', { en: 'All title coaches and analysts', id: 'Semua pelatih title dan analis' }, 'reports-all',
     { title: 'AI is on: use it for scrim documentation and practice', steps: [
@@ -83,12 +83,12 @@ export const GUIDE = [
       'Good habits: one screenshot per game, taken straight after it ends; never trust a hero the AI marked as unsure; if the AI is busy or a screenshot is bad, "Add game by hand" and normal typing always work. Each person can use AI up to 300 times a day.',
     ] },
     { title: 'AI sudah aktif: pakai untuk dokumentasi scrim dan latihan', steps: [
-      'AI sudah aktif di hub (sejak 12 Nov 2026). AI yang mengetik dan menghitung; Anda yang mengecek, memutuskan dan mengonfirmasi. Tidak ada yang tersimpan sebelum Anda menekan Save atau Confirm.',
-      'Screenshot jadi data game (MLBB, MLBB Women, Dota 2): di laporan scrim, bagian Games, tekan "Add game from screenshot". Anda bisa memilih layar akhir game bersama layar kedua dan layar draft atau loading: AI memilahnya, dan draft mengisi hero. Sel oranye yang perlu dicek. Tekan "Confirm game". Ini menggantikan mengetik 80–100 angka per game.',
+      'AI sudah aktif di hub (sejak 12 Nov 2026). AI yang mengetik dan menghitung; Anda yang mengecek, memutuskan dan mengonfirmasi. Tidak ada yang tersimpan sebelum Anda menekan Simpan atau Konfirmasi.',
+      'Screenshot jadi data game (MLBB, MLBB Women, Dota 2): di laporan scrim, bagian Game, tekan "Add game from screenshot". Anda bisa memilih layar akhir game bersama layar kedua dan layar draft atau loading: AI memilahnya, dan draft mengisi hero. Sel oranye yang perlu dicek. Tekan "Confirm game". Ini menggantikan mengetik 80–100 angka per game.',
       'Tempel rekap WhatsApp (7 nomor): di bagian atas laporan scrim, tempel rekap yang Anda kirim ke grup, atau diktekan, lalu tekan "Fill the report". AI mengisi lawan, skor per map, pertandingan atau game, dan kata-kata Anda sendiri ke yang berhasil, yang gagal dan perubahan untuk sesi berikutnya. Skor yang tidak ada di teks Anda tidak pernah diisi. Baca, perbaiki, simpan. Info kesehatan dan pribadi dikeluarkan.',
-      'Setelah menyimpan: laporan menampilkan sampai tiga baris "For the next session" (apa yang berulang, satu fokus, satu pertanyaan untuk pemain), ditulis hanya dari laporan Anda sendiri. Tekan "Use as next focus" atau "Ignore". Fokus yang Anda pakai muncul di "Before today\'s session" di My day, dengan salinan untuk WhatsApp.',
-      'Look for patterns (MLBB, MLBB Women, Dota 2 → Patterns): setelah ada game terkonfirmasi, AI menulis sampai 5 temuan, masing-masing mengutip angka dari hub. Di bawah 5 game, temuan hanya tanda awal. Tandai setiap temuan berguna, sudah tahu atau salah; itu mengarahkan temuan berikutnya.',
-      'Jadikan latihan: di Scrims & practice tekan "Suggest a focus". AI membaca laporan terakhir, temuan dan objektif, lalu menyarankan satu fokus, satu drill dan cara mengeceknya. "Use in the plan below" menyalinnya ke rencana. Laporan berikutnya menanyakan "Did we fix it?" untuk penyesuaian terakhir.',
+      'Setelah menyimpan: laporan menampilkan sampai tiga baris "For the next session" (apa yang berulang, satu fokus, satu pertanyaan untuk pemain), ditulis hanya dari laporan Anda sendiri. Tekan "Use as next focus" atau "Ignore". Fokus yang Anda pakai muncul di "Before today\'s session" di Hari saya, dengan salinan untuk WhatsApp.',
+      'Cari pola (MLBB, MLBB Women, Dota 2 → Pola): setelah ada game terkonfirmasi, AI menulis sampai 5 temuan, masing-masing mengutip angka dari hub. Di bawah 5 game, temuan hanya tanda awal. Tandai setiap temuan berguna, sudah tahu atau salah; itu mengarahkan temuan berikutnya.',
+      'Jadikan latihan: di Scrim & latihan tekan "Suggest a focus". AI membaca laporan terakhir, temuan dan objektif, lalu menyarankan satu fokus, satu drill dan cara mengeceknya. "Use in the plan below" menyalinnya ke rencana. Laporan berikutnya menanyakan "Did we fix it?" untuk penyesuaian terakhir.',
       'Kebiasaan baik: satu screenshot per game, diambil langsung setelah selesai; jangan percaya hero yang ditandai ragu oleh AI; kalau AI sibuk atau screenshot jelek, "Add game by hand" dan mengetik biasa selalu bisa. Setiap orang bisa memakai AI sampai 300 kali per hari.',
     ] }),
   S('capture', 'capture', { en: 'MLBB, MLBB Women, Dota 2 coaches', id: 'Pelatih MLBB, MLBB Women, Dota 2' }, 'mlbb-reports',
@@ -102,7 +102,7 @@ export const GUIDE = [
     ] },
     { title: 'Game dari screenshot akhir game', steps: [
       'MLBB dan MLBB Women: tambah game, isi lima hero serta pemain tim kita, lalu tekan "Scan results (local OCR)". Pilih screenshot hasil K/D/A + Gold dan Damage dalam urutan bebas, periksa kelima baris, lalu terapkan sebelum mengonfirmasi game. "Batch scan session (local OCR)" memindai game yang sudah ditambahkan. Gambar tetap di perangkat ini.',
-      'Di form laporan, bagian Games, tekan "Read a screenshot" dan pilih screenshot akhir game (Dota: tambah layar kedua dengan "Add another screenshot").',
+      'Di form laporan, bagian Game, tekan "Read a screenshot" dan pilih screenshot akhir game (Dota: tambah layar kedua dengan "Add another screenshot").',
       'Cek setiap nilai. Sel yang disorot berarti AI ragu atau pengecekan gagal (kill tidak cocok, hero tidak dikenal, hero ganda). Ketuk hero yang disarankan untuk mengisi.',
       'MLBB: isi sisi map (blue/red) sendiri; tidak ada di screenshot.',
       'Tekan "Confirm game". Belum ada yang tersimpan sebelum itu. Game yang dikonfirmasi mengisi W-L laporan.',
@@ -127,10 +127,10 @@ export const GUIDE = [
       '"Turn into a proposal" sends it to the usual approver (Staff → Coaching cycle).',
     ] },
     { title: 'Pola dan temuan', steps: [
-      'Game Anda → Analisis → Pola: angka yang dihitung hub dari game terkonfirmasi saja (side, durasi, first pick, hero, ban terhadap kita, level lawan, per pemain). "Under 5 games" artinya: jangan diputuskan dulu.',
+      'Game Anda → Analisis → Pola: angka yang dihitung hub dari game terkonfirmasi saja (side, durasi, first pick, hero, ban terhadap kita, level lawan, per pemain). "Di bawah 5 game" artinya: jangan diputuskan dulu.',
       '"Look for patterns (AI)" mengusulkan sampai lima temuan. Hub membuang temuan yang memakai angka yang tidak dihitung hub.',
-      'Tandai tiap temuan useful / already known / wrong. Temuan bertanda known atau wrong tidak diulang sampai ada 5 game baru.',
-      '"Turn into a proposal" mengirimnya ke penyetuju biasa (Staff → Coaching cycle).',
+      'Tandai tiap temuan: berguna, sudah tahu, atau salah. Temuan yang sudah diketahui atau salah tidak diulang sampai ada 5 game baru.',
+      '"Turn into a proposal" mengirimnya ke penyetuju biasa (Staf → Siklus coaching).',
     ] }),
   S('draft', 'draftRoom', { en: 'MLBB and MLBB Women staff', id: 'Staf MLBB dan MLBB Women' }, 'mlbb-draft',
     { title: 'Draft Room', steps: [
@@ -142,8 +142,8 @@ export const GUIDE = [
     ] },
     { title: 'Draft Room', steps: [
       'MLBB → Draft Room. Mock draft: pilih side kita dan lawan, tekan "Start the clock", ketik hero lalu Enter (atau ketuk pilihan cepat). "No ban" jika waktu ban habis. Simpan draft di akhir.',
-      'Draft book: satu per lawan (ban, protect, flex pick, rencana per side). Setiap simpan jadi versi baru; pelatih lain yang menyetujui. Book yang disetujui tampil di opponent card.',
-      'Hero pool: nilai hero tiap pemain main / can play / learning. Saran diambil dari game scrim terkonfirmasi.',
+      'Draft book: satu per lawan (ban, protect, flex pick, rencana per side). Setiap simpan jadi versi baru; pelatih lain yang menyetujui. Book yang disetujui tampil di kartu lawan.',
+      'Hero pool: nilai hero tiap pemain: utama, bisa main, atau sedang belajar. Saran diambil dari game scrim terkonfirmasi.',
       'Drill: tulis situasi draft dan pertanyaan, lalu jalankan dengan waktu untuk tiap pemain.',
       'Pro games: analis mengimpor game pro publik dalam CSV (format ada di halaman). Data ini terpisah dari angka kita.',
     ] }),
@@ -156,7 +156,7 @@ export const GUIDE = [
       '"Hub view" shows the same scores on the hub\'s board.',
     ] },
     { title: 'Kesiapan atlet (sistem Coach Donny)', steps: [
-      'Performance → Athlete readiness membuka sistem Coach Donny sendiri, masuk dengan akun hub Anda. Hanya Coach Donny dan admin yang bisa melihat.',
+      'Performa → Kesiapan atlet membuka sistem Coach Donny sendiri, masuk dengan akun hub Anda. Hanya Coach Donny dan admin yang bisa melihat.',
       'Sebelum check-in pertama: sebagai Super admin (admin: "View as" Ketua BTN / manajer tim), catat persetujuan data tiap atlet. Check-in baru dihitung setelah itu.',
       'Entri staf: "Enter for an athlete" membuka layar check-in dan RPE sesi atlet itu; isi bersama atletnya. Bar kuning menandai entri staf.',
       'Papan tim, catatan dan tindak lanjut, pengaturan skor dan log audit ada di menu kiri. Skor dan ambang milik Coach Donny; hub hanya menyimpan.',
@@ -168,21 +168,21 @@ export const GUIDE = [
       'Scouting coverage → "Scout next": unscouted threats first, then notes older than 21 days.',
       'Opponent card: pick title and nation. The hub fills tier, notes, roster, reviewed VODs, heroes both sides play (Dota) and our draft book (MLBB). You add 1–3 key points, likely plan, our answer; the focus owner approves. Print or download.',
     ] },
-    { title: 'Kompetitor dan opponent card', steps: [
-      'Competitors → All nations / Nation profile: daftar peserta resmi WEC 2026 dan catatan kita, sampai event berikutnya mengumumkan pesertanya. Tambah catatan, tier dan VOD per title di Competitors → Catatan per title (dengan sumber; observed atau hypothesis).',
-      'Scouting coverage → "Scout next": ancaman yang belum di-scout dulu, lalu catatan yang lebih dari 21 hari.',
-      'Opponent card: pilih title dan negara. Hub mengisi tier, catatan, roster, VOD, hero yang dimainkan kedua tim (Dota) dan draft book kita (MLBB). Anda menambah 1–3 poin kunci, rencana lawan, jawaban kita; focus owner menyetujui. Cetak atau unduh.',
+    { title: 'Kompetitor dan kartu lawan', steps: [
+      'Kompetitor → Semua negara / Profil negara: daftar peserta resmi WEC 2026 dan catatan kita, sampai event berikutnya mengumumkan pesertanya. Tambah catatan, tier dan VOD per title di Kompetitor → Catatan per title (dengan sumber; teramati atau hipotesis).',
+      'Cakupan scouting → "Scout next": ancaman yang belum di-scout dulu, lalu catatan yang lebih dari 21 hari.',
+      'Kartu lawan: pilih title dan negara. Hub mengisi tier, catatan, roster, VOD, hero yang dimainkan kedua tim (Dota) dan draft book kita (MLBB). Anda menambah 1–3 poin kunci, rencana lawan, jawaban kita; penanggung jawab fokus menyetujui. Cetak atau unduh.',
     ] }),
-  S('tournament', null, { en: 'Head Coach, focus owners, Coach Donny', id: 'Head Coach, focus owner, Coach Donny' }, 'tour-runbook',
+  S('tournament', null, { en: 'Head Coach, focus owners, Coach Donny', id: 'Head Coach, penanggung jawab fokus, Coach Donny' }, 'tour-runbook',
     { title: 'Tournament week', steps: [
       'Tournament → Match-day runbook: the D-1 to match-start checklist per title. It says "not yet agreed" until the staff edit it.',
       'Pick the event, add a card per match and tick items by name.',
       'Between games: per game, side, outcome, worked, failed, one required adjustment. Coaching-contact rules are still unconfirmed with IESF.',
     ] },
     { title: 'Pekan turnamen', steps: [
-      'Tournament → Match-day runbook: checklist H-1 sampai mulai pertandingan per title. Tertulis "not yet agreed" sampai staf mengubahnya.',
+      'Turnamen → Runbook hari pertandingan: checklist H-1 sampai mulai pertandingan per title. Tertulis "belum disepakati" sampai staf mengubahnya.',
       'Pilih event, tambahkan satu kartu per pertandingan dan centang item dengan nama.',
-      'Between games: per game, side, hasil, yang berhasil, yang gagal, satu penyesuaian wajib. Aturan kontak pelatih masih belum dikonfirmasi IESF.',
+      'Antar game: per game, side, hasil, yang berhasil, yang gagal, satu penyesuaian wajib. Aturan kontak pelatih masih belum dikonfirmasi IESF.',
     ] }),
   S('cycle', null, { en: 'All staff', id: 'Semua staf' }, 'staff-cycle',
     { title: 'Proposals, approvals and player plans', steps: [
@@ -192,8 +192,8 @@ export const GUIDE = [
     ] },
     { title: 'Usulan, persetujuan dan rencana pemain', steps: [
       'Ide menjadi usulan (dari temuan, observasi atau laporan). Penyetuju tertulis di tiap usulan: Head Coach, admin, atau asisten pelatih game itu.',
-      'Today → My day menampilkan yang menunggu Anda. Staf → Siklus coaching juga menampilkan saran dari data klub Dota 2. Brainstorm (tanya AI) dibuka dari game Anda → Analisis.',
-      'Performance → Player plans: target per pemain (game, fisik, mental), dengan ukuran, penanggung jawab dan tenggat. Target bisa mengikuti statistik scrim otomatis.',
+      'Hari ini → Hari saya menampilkan yang menunggu Anda. Staf → Siklus coaching juga menampilkan saran dari data klub Dota 2. Brainstorm (tanya AI) dibuka dari game Anda → Analisis.',
+      'Performa → Rencana pemain: target per pemain (game, fisik, mental), dengan ukuran, penanggung jawab dan tenggat. Target bisa mengikuti statistik scrim otomatis.',
     ] }),
   S('admin', null, { en: 'Admins', id: 'Admin' }, 'admin-users',
     { title: 'For admins', steps: [
@@ -204,11 +204,11 @@ export const GUIDE = [
       'Export: one JSON file of everything you can read. It may contain wellbeing data: store it securely.',
     ] },
     { title: 'Untuk admin', steps: [
-      'Staff → Users & access: beri setiap orang yang diundang peran dan game-nya. Berlaku setelah mereka memuat ulang.',
-      'Tim pendukung (dokter, fisio, pelatih fisik, psikolog): pilih jabatannya di "Support staff job"; itu sekaligus memberi peran tim pendukung. Mereka hanya melihat Performance → Tim pendukung dan Guide.',
+      'Staf → Pengguna & akses: beri setiap orang yang diundang peran dan game-nya. Berlaku setelah mereka memuat ulang.',
+      'Tim pendukung (dokter, fisio, pelatih fisik, psikolog): pilih jabatannya di "Support staff job"; itu sekaligus memberi peran tim pendukung. Mereka hanya melihat Performa → Tim pendukung dan Panduan.',
       '"What is switched on" menampilkan bagian baru yang belum aktif di situs ini dan apa yang perlu dijalankan.',
       '"AI use this month": jumlah panggilan, gagal dan perkiraan biaya. Atur batas bulanan sebenarnya di Claude Console.',
-      'Export: satu file JSON berisi semua yang bisa Anda baca. Bisa berisi data wellbeing: simpan dengan aman.',
+      'Ekspor: satu file JSON berisi semua yang bisa Anda baca. Bisa berisi data wellbeing: simpan dengan aman.',
     ] }),
   S('rules', null, { en: 'Everyone', id: 'Semua' }, null,
     { title: 'What the hub never does', steps: [
@@ -225,7 +225,7 @@ export const GUIDE = [
 
 // V1.23: the Indonesian guide quotes button names. Buttons are translated on screen, so a quoted English label
 // is swapped for the same translation the button shows ("Copy setup from last report" → "Salin pengaturan…").
-const quoteLabels = (s) => s.replace(/"([A-Z][A-Za-z ,'()&\-]+)"/g, (m, label) => { const t = tr(label); return t ? `"${t}"` : m; });
+const quoteLabels = (s) => s.replace(/"([A-Z][A-Za-z ,'()&?\-]+)"/g, (m, label) => { const t = tr(label); return t ? `"${t}"` : m; });
 export function guidePage({ lang = 'en', feat = {}, isAdmin = false, esc, tag }) {
   const L = lang === 'id' ? 'id' : 'en';
   const step = (s) => (L === 'id' ? quoteLabels(s) : s);

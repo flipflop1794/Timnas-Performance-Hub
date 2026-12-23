@@ -280,7 +280,7 @@ export function weekText(cur, prev, week, lang = 'id') {
   const line = (d) => { const b = cur.byDisc[d]; return b.reports ? `- ${id ? DISC_ID[d] : DISC_LABEL[d]}: ${b.reports} ${id ? 'laporan' : `report${b.reports === 1 ? '' : 's'}`}, ${b.athletes} ${id ? 'atlet' : 'athlete visits'}` : null; };
   const teams = Object.entries(cur.byTitle).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t} ${n}`).join(', ');
   return [
-    `*${id ? 'Rekap mingguan tim support' : 'Support staff weekly'}* — ${week.from} ${id ? 's/d' : 'to'} ${week.to}`, '',
+    `*${id ? 'Rekap mingguan tim pendukung' : 'Support staff weekly'}* — ${week.from} ${id ? 's/d' : 'to'} ${week.to}`, '',
     `${id ? 'Laporan' : 'Reports'}: ${cur.reports} (${id ? 'minggu lalu' : 'week before'} ${prev.reports}) · ${id ? 'Kunjungan atlet' : 'Athlete visits'}: ${cur.seen} (${prev.seen})`,
     ...DISCS.map(line).filter(Boolean),
     teams && `${id ? 'Per tim' : 'Per team'}: ${teams}`,
@@ -377,7 +377,7 @@ export function teamBoard(staff, reports, week, asOf) {
 // The board as WhatsApp text: staff names and counts only, no athlete names, no findings.
 export function boardText(board, week, lang = 'id') {
   const id = lang === 'id';
-  return [`*${id ? 'Tim support minggu ini' : 'Team support this week'}* — ${week.from} ${id ? 's/d' : 'to'} ${week.to}`, '',
+  return [`*${id ? 'Tim pendukung minggu ini' : 'Team support this week'}* — ${week.from} ${id ? 's/d' : 'to'} ${week.to}`, '',
     ...board.map((p) => { const c = p.cur; const role = roleResult(p.disc, c, lang);
       return `- ${p.name} (${id ? DISC_ID[p.disc] || '-' : DISC_LABEL[p.disc] || '-'}): ${id ? 'lapor' : 'reported'} ${c.days}/7 ${id ? 'hari' : 'days'}${c.reports ? ` · ${c.athletes} ${id ? 'atlet' : 'athletes'} · ${c.visits} ${id ? 'kunjungan' : 'visits'}` : ''}${c.followUps || c.closed || p.open ? ` · ${id ? 'tindak lanjut' : 'follow-ups'} ${c.followUps} ${id ? 'dibuat' : 'written'}, ${c.closed} ${id ? 'selesai' : 'closed'}, ${p.open} ${id ? 'terbuka' : 'open'}` : ''}${role ? ` · ${role}` : ''}`; }),
     '', id ? 'Dihitung dari laporan yang masuk ke hub, bukan dari semua pekerjaan.' : 'Counted from the reports filed in the hub, not from all the work done.'].join('\n');

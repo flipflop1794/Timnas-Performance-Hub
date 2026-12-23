@@ -4,6 +4,8 @@
 // app logic always reads the original English values.
 
 import { niceDates } from '../core/dates.js';
+import { MESSAGES, messageRules } from './i18n_messages.js';
+import { PAGES, pageRules } from './i18n_pages.js';
 
 export const LANGS = { en: 'English', id: 'Bahasa Indonesia' };
 
@@ -119,7 +121,7 @@ const EXACT = {
   Field: 'Peserta', 'With notes': 'Dengan catatan', 'Tier set': 'Tier ditetapkan', 'VOD reviewed': 'VOD direview', 'Scout next (suggestion)': 'Scout berikutnya (saran)', 'Field covered': 'Semua sudah tercakup',
   "eFootball's finals format is not published; its 96-nation list is the entry list, not the bracket.": 'Format final eFootball belum dipublikasikan; daftar 96 negara adalah daftar pendaftar, bukan bracket.',
   'Recent results': 'Hasil terakhir', 'None found': 'Tidak ditemukan', 'No public result found yet.': 'Belum ada hasil publik yang ditemukan.', club: 'klub', 'to confirm': 'perlu dikonfirmasi',
-  Gold: 'Emas', Silver: 'Perak', Bronze: 'Perunggu',
+  Silver: 'Perak', Bronze: 'Perunggu',
   'By threat tier': 'Menurut tier ancaman', 'Latest change first': 'Perubahan terbaru dulu', 'Last change': 'Perubahan terakhir', Sort: 'Urutkan',
   'roster change': 'perubahan roster', 'staff note': 'catatan staf', 'tier set': 'tier ditetapkan', 'public result': 'hasil publik', 'Use as note': 'Pakai sebagai catatan',
   'Rival roster changes (last 14 days)': 'Perubahan roster lawan (14 hari terakhir)',
@@ -990,20 +992,45 @@ RULES.unshift(
 );
 
 // Page headlines ("Word <em>word</em>") are translated as a whole.
-const LEADS = {
+export const LEADS = {
   'Scrim reports': 'Laporan <em>scrim</em>',
   ...Object.fromEntries(['MLBB', 'MLBB Women', 'Dota 2', 'PUBG Mobile', 'eFootball', 'CS2', 'CS2 Women'].map((t) => [`Ask AI — ${t}`, `Tanya AI — <em>${t}</em>`])),
+  ...Object.fromEntries(['MLBB', 'MLBB Women', 'Dota 2', 'PUBG Mobile', 'eFootball', 'CS2', 'CS2 Women'].flatMap((t) => [[`Patterns — ${t}`, `Pola — <em>${t}</em>`], [`${t}: recurring weaknesses`, `${t}: kelemahan yang <em>berulang</em>`]])),
   'What do we train today?': 'Apa yang kita <em>latih hari ini</em>?', 'Road to Juara Umum': 'Menuju <em>Juara Umum</em>', 'Weekly brief': 'Ringkasan <em>mingguan</em>',
   'Competitor analysis': 'Analisis <em>kompetitor</em>', 'Tournament week': 'Pekan <em>turnamen</em>', 'Between games': 'Antar <em>game</em>', 'Athlete readiness': 'Kesiapan <em>atlet</em>',
   'Player plans': 'Rencana <em>pemain</em>', 'Support staff': 'Tim <em>pendukung</em>', 'Coaching cycle': 'Siklus <em>coaching</em>', 'Is the hub helping?': 'Apakah hub <em>membantu</em>?',
 };
 const norm = (s) => s.replace(/\s+/g, ' ').trim();
-export function tr(text) {
-  const s = norm(text); if (!s) return null;
-  if (Object.prototype.hasOwnProperty.call(EXACT, s)) return EXACT[s];
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+let MORE = null; const EXTRA = {}; const EXTRA_RULES = [];
+function look(s) {
+  if (own(EXACT, s)) return EXACT[s];
+  if (own(MESSAGES, s)) return MESSAGES[s];
+  if (own(PAGES, s)) return PAGES[s];
+  if (own(EXTRA, s)) return EXTRA[s];
   for (const [p, t] of PREFIX) if (s.startsWith(p)) return t;
   for (const [re, rep] of RULES) if (re.test(s)) return s.replace(re, rep);
+  for (const [re, rep] of [...EXTRA_RULES, ...(MORE ||= [...pageRules(tr), ...messageRules(tr)])]) if (re.test(s)) return s.replace(re, rep);
   return null;
+}
+// The page is drawn again with every change, mostly with the same texts: each is looked up once (V1.64).
+const SEEN = new Map();
+export function tr(text) {
+  const s = norm(text); if (!s) return null;
+  if (!SEEN.has(s)) { if (SEEN.size > 4000) SEEN.clear(); let t = null; try { t = look(s); } catch { t = null; } SEEN.set(s, t); }   // a faulty rule leaves the English text, never a broken page
+  return SEEN.get(s);
+}
+
+// Texts of a part that loads when it is opened (the scanner) come with that part.
+export function addTexts(exact, rules) { if (Object.keys(EXTRA).length) return; Object.assign(EXTRA, exact); EXTRA_RULES.push(...rules(tr)); SEEN.clear(); }
+
+// A part that draws itself (the scanner is React): translate what it shows now, and whatever it changes later. Only the
+// words change, never the elements, so the part keeps working. Returns the function that stops it.
+export function translateLive(root, lang) {
+  if (lang !== 'id') return () => {};
+  const watch = new root.ownerDocument.defaultView.MutationObserver(() => { translateDom(root, lang); watch.takeRecords(); });
+  translateDom(root, lang); watch.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'aria-label', 'title', 'data-label'] });
+  return () => watch.disconnect();
 }
 
 // V1.55 plain plurals for the English page: "2 session(s)" reads "2 sessions", "1 line(s)" reads "1 line". The source
@@ -1047,7 +1074,7 @@ export function translateDom(root, lang) {
     const v = node.nodeValue; const t = tr(v); if (t == null) continue;
     const lead = v.match(/^\s*/)[0], trail = v.match(/\s*$/)[0]; node.nodeValue = lead + t + trail;
   }
-  for (const el of root.querySelectorAll('[placeholder],[aria-label],[title]')) for (const a of ['placeholder', 'aria-label', 'title']) { const v = el.getAttribute(a); if (v) { const t = tr(v); if (t != null) el.setAttribute(a, t); } }
+  for (const el of root.querySelectorAll('[placeholder],[aria-label],[title],[data-label]')) for (const a of ['placeholder', 'aria-label', 'title', 'data-label']) { const v = el.getAttribute(a); if (v) { const t = tr(v); if (t != null && t !== v) el.setAttribute(a, t); } }
 }
 
 // V1.47 category workspace: five tabs, opponent list, Ask AI, MLBB meta panel.
@@ -1171,7 +1198,7 @@ RULES.push(
   ...NEXT_ID, ...NEXT_ID.flatMap(([re, to]) => [[new RegExp(re.source.replace('^', '^— ')), `— ${to}`], [new RegExp(re.source.replace('^', '^Next: ')), `Berikutnya: ${to}`]]),
   [/^Done when: (.+)$/, 'Selesai bila: $1'], [/^Next: (.+)$/, 'Berikutnya: $1'], [/^decide after (S\d+)$/, 'putuskan setelah $1'],
   [/^Attendance taken for (\d+) of (\d+) sessions? today\.$/, 'Kehadiran dicatat untuk $1 dari $2 sesi hari ini.'], [/^(\d+) of (\d+) titles$/, '$1 dari $2 title'],
-  [/^— no accepted objective\. (\d+) waiting for (.+)\.$/, '— belum ada objektif diterima. $1 menunggu $2.'], [/^Focus owner: (.+)\.$/, 'Penanggung jawab fokus: $1.'],
+  [/^— no accepted objective\. (\d+) waiting for (.+)\.$/, '— belum ada objektif diterima. $1 menunggu $2.'], [/^Focus owner: (.+)\.$/, (m, a) => `Penanggung jawab fokus: ${a.replace('(Head Coach)', '(Pelatih Kepala)').replace(/\(Assistant Coach( \d)?\)/, '(Asisten Pelatih$1)').replace('(Title coach)', '(Pelatih title)').replace('— by oversight; no focus owner named', '(lewat pengawasan; belum ada penanggung jawab fokus)')}.`],
   [/^(\d+) days? to (.+?) \((.+)\)\. Generated from the Performance Hub; counts only, no individual health data\.$/, '$1 hari menuju $2 ($3). Dibuat dari Performance Hub; hanya angka, tanpa data kesehatan individu.'],
   [/^(\d+) pts in (\d+) matches$/, '$1 poin dalam $2 pertandingan'], [/^(\d+) pts in (\d+) matches, avg place ([\d.]+), (\d+) wins?$/, '$1 poin dalam $2 pertandingan, rata-rata peringkat $3, $4 menang'],
   [/^Logged by (.+)$/, 'Dicatat oleh $1'], [/^Older sessions \((\d+)\)$/, 'Sesi sebelumnya ($1)'], [/^· Check: (.+)$/, '· Cek: $1'], [/^(\d{4}-\d\d-\d\d.*) · owner (.+)$/, '$1 · PJ $2'], [/^accepted: (.+)$/, 'diterima: $1'],
@@ -1180,7 +1207,7 @@ RULES.push(
   [/^(.+) plays (.+) most \((\d+) of (\d+) club games\)$/, '$1 paling sering memainkan $2 ($3 dari $4 game klub)'],
   [/^(\d+) · (Our|Their) (ban|pick)$/, (m, n, who, k) => `${n} · ${k === 'ban' ? 'Ban' : 'Pick'} ${who === 'Our' ? 'kita' : 'lawan'}`], [/^(Our|Their) (ban|pick): suggestions$/, (m, who, k) => `Saran: ${k} ${who === 'Our' ? 'kita' : 'lawan'}`],
   [/^(.+)'s comfort pick (.+) \((\d+) games\) is still open\.$/, 'Comfort pick $1, $2 ($3 game), masih terbuka.'], [/^(.+): (\d+) tournament games$/, '$1: $2 game turnamen'], [/^(\d)\/5 national players in this match\.$/, '$1/5 pemain timnas di pertandingan ini.'],
-  [/^(\d+) of (\d+) marked$/, '$1 dari $2 ditandai'], [/^(\d+) sessions? recorded, (\d+) late$/, '$1 sesi tercatat, $2 terlambat'], [/^Owner: (.+) · logged$/, 'PJ: $1 · sudah dicatat'], [/^Owner: (.+)$/, 'PJ: $1'], [/^Record an answer — (.+)$/, 'Catat jawaban — $1'],
+  [/^(\d+) of (\d+) marked$/, '$1 dari $2 ditandai'], [/^(\d+) sessions? recorded, (\d+) late$/, '$1 sesi tercatat, $2 terlambat'], [/^Owner: (.+) · logged$/, 'PJ: $1 · sudah dicatat'], [/^Owner: ([^·]+)$/, 'PJ: $1'], [/^Record an answer — (.+)$/, 'Catat jawaban — $1'],
   [/^(\d+) of (\d+) days marked$/, '$1 dari $2 hari ditandai'], [/^Phase, week (\d)$/, 'Fase, minggu $1'], [/^Target load %, week (\d)$/, 'Target beban %, minggu $1'], [/^Week (\d) · (.+)$/, 'Minggu $1 · $2'], [/^Save (Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/, (m, d) => `Simpan ${DAY_ID[d]}`], [/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) units$/, (m, d) => `Unit ${DAY_ID[d]}`],
   [/^(January|February|March|April|May|June|July|August|September|October|November|December) (20\d\d)$/, (m, a, y) => `${MONTHS_ID[a]} ${y}`], [/^(High|Medium|Low|Simulation|Off)((?: · | \().*)?$/, (m, l, x) => `${LEVEL_ID[l]}${(x || '').replace(/ h\b/, ' jam')}`],
   [/^Scrim trail — (.+)$/, 'Jejak scrim — $1'], [/^\((\d) of (\d)\) →$/, '($1 dari $2) →'], [/^for (Aufa Bassam|Fayad|Donny|the .+)$/, 'untuk $1'],

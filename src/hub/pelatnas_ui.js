@@ -51,16 +51,16 @@ export function pelatnasUi(ctx) {
     const cards = sessions.map((s) => sessionCard(s, day)).join('');
     return `${campPanel()}
       <div class="panel"><h2>Schedule and attendance</h2>
-        <div class="toolbar"><button class="btn" type="button" data-pl-day="-1">‹ Previous day</button>
+        <div class="toolbar pl-nav"><button class="btn" type="button" data-pl-day="-1" aria-label="Previous day"><span aria-hidden="true">‹</span><span class="w">Previous day</span></button>
           <input type="date" id="plDay" value="${esc(day)}" data-pl-pickday="1" aria-label="Day">
-          <button class="btn" type="button" data-pl-day="1">Next day ›</button>
+          <button class="btn" type="button" data-pl-day="1" aria-label="Next day"><span class="w">Next day</span><span aria-hidden="true">›</span></button>
           ${day !== localDay() ? '<button class="btn" type="button" data-pl-day="0">Today</button>' : ''}</div>
         <div class="stats"><div class="stat"><span class="k">Sessions planned</span><span class="v">${sessions.length}</span></div>
           <div class="stat"><span class="k">Attendance this day</span><span class="v">${pct(rDay.rate)}</span><span class="note">${rDay.there} of ${rDay.marked} marked</span></div>
           <div class="stat"><span class="k">Attendance, 7 days</span><span class="v">${pct(rWeek.rate)}</span><span class="note">${rWeek.sessions} session${rWeek.sessions === 1 ? '' : 's'} recorded, ${rWeek.late} late</span></div></div>
         <p class="note">Sessions come from each title's <b>Scrims &amp; practice</b> planner: plan scrims, reviews, individual practice and physical sessions there, then take attendance here. Attendance is about turning up, not performance or health.</p>
       </div>
-      ${cards || `<div class="panel"><p class="empty">Nothing planned for ${esc(day)}. Plan sessions in a title's Scrims &amp; practice tab.</p></div>`}`;
+      ${cards ? `<div class="cols">${cards}</div>` : `<div class="panel"><p class="empty">Nothing planned for ${esc(day)}. Plan sessions in a title's Scrims &amp; practice tab.</p></div>`}`;
   }
   function sessionCard(s, day) {
     const rec = attOf(s.id);
@@ -68,15 +68,15 @@ export function pelatnasUi(ctx) {
     const players = roster(s.title);
     const row = (p) => {
       const av = P.availableOn(availOf(s.title, p), day);
-      return `<tr><td>${esc(p)}${av === false ? ` ${tag('c-Blocked', 'not available this day')}` : av === null ? ` ${tag('c-Low', 'availability not known')}` : ''}</td>
-        <td class="pl-marks">${P.MARKS.map((m) => `<button type="button" class="chip ${draft[p] === m ? 'on' : ''} pl-${m}" aria-pressed="${draft[p] === m}" data-pl-mark="${esc(`${s.id}|${p}|${m}`)}">${P.MARK_LABEL[m]}</button>`).join('')}</td></tr>`;
+      return `<tr><td>${esc(p)}${av === false ? ` ${tag('c-Blocked', 'not available this day')}` : av === null ? ` ${tag('c-Low', 'no answer yet')}` : ''}</td>
+        <td><div class="pl-marks">${P.MARKS.map((m) => `<button type="button" class="chip ${draft[p] === m ? 'on' : ''} pl-${m}" aria-pressed="${draft[p] === m}" data-pl-mark="${esc(`${s.id}|${p}|${m}`)}">${P.MARK_LABEL[m]}</button>`).join('')}</div></td></tr>`;
     };
     const head = `${esc(s.time || 'Time TBD')} · <b>${esc(s.title)}</b> · ${esc(KIND_LABEL[s.kind] || s.kind)}${s.partner ? ` vs ${esc(s.partner)}` : ''}`;
     return `<div class="panel"><h3 class="h3">${head}</h3>
-      <p class="note">Owner: ${esc(s.owner || '—')}${s.status === 'done' ? ' · logged' : ''}${rec ? ` · attendance saved by ${esc(rec.by)} at ${esc(rec.at.slice(11, 16))} UTC` : ''}</p>
+      <p class="note">Owner: ${esc(s.owner || '—')}${s.status === 'done' ? ' · logged' : ''}${rec ? ` · attendance saved by ${esc(rec.by)} at ${esc(P.clockAt(rec.at))}` : ''}</p>
       ${players.length ? `<div class="tw"><table class="att"><thead><tr><th>Player</th><th>Attendance</th></tr></thead><tbody>${players.map(row).join('')}</tbody></table></div>
         <div class="toolbar"><button class="btn" type="button" data-pl-allpresent="${esc(s.id)}">Everyone present</button>
-          <input id="plNote-${esc(sid(s.id))}" placeholder="Note (optional, no health details)" value="${esc(rec?.note || '')}" aria-label="Note">
+          <input class="pl-note" id="plNote-${esc(sid(s.id))}" placeholder="Note (optional, no health details)" value="${esc(rec?.note || '')}" aria-label="Note">
           <button class="btn primary" type="button" data-pl-saveatt="${esc(s.id)}">Save attendance</button><span class="msg" id="msg-pl-${esc(sid(s.id))}" role="status"></span></div>`
         : `<p class="empty">No players on the ${esc(s.title)} roster yet (Team tab).</p>`}</div>`;
   }
@@ -123,7 +123,7 @@ export function pelatnasUi(ctx) {
         <label class="field">Reason<select id="plCReason">${P.CONFLICT_REASONS.map((r) => `<option>${esc(r)}</option>`).join('')}</select></label></div>
       <div class="toolbar"><button class="btn" type="button" data-pl-addconf="${esc(key)}">Add these dates</button>
         <button class="btn primary" type="button" data-pl-saveavail="${esc(key)}">Save answer</button><span class="msg" id="msg-pl-avail" role="status"></span></div>
-      <p class="note">Reason categories only: no health, family or contact details.${a ? ` Last saved by ${esc(a.by)}, ${esc(a.at.slice(0, 10))}.` : ''}</p></div>`;
+      <p class="note">Reason categories only: no health, family or contact details.${a ? ` Last saved by ${esc(a.by)}, ${esc(P.dayAt(a.at))}.` : ''}</p></div>`;
   }
 
   // ---------------------------------------------------------------- events

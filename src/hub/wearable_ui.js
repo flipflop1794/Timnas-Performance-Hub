@@ -5,6 +5,7 @@
 // Numbers come from the "whoop" server function only (src/web/main.ts → PLATFORM.whoop); logic in src/core/wearable.js.
 // V1.62 "Panel atlet": Coach Donny's own athlete panel (his code, src/readiness/donny/wearables.tsx) for one connected
 // athlete, from that athlete's Whoop records (up to a year). The hub passes the mount in as ctx.panelMount.
+import { dayAt } from '../core/dates.js';
 import { wearSummary, recoveryBand, hours, inviteText } from '../core/wearable.js';
 import { playersOf, coachesOf, fullName } from '../core/people.js';
 
@@ -15,7 +16,7 @@ export function wearableUi(ctx) {
   const T = (en, id) => (S.lang === 'id' ? id : en);
   const MON = { en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], id: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'] };
   const dm = (d) => `${Number(d.slice(8, 10))} ${MON[S.lang === 'id' ? 'id' : 'en'][Number(d.slice(5, 7)) - 1]}`;
-  const ago = (at) => { const m = Math.round((Date.now() - Date.parse(at)) / 60000); if (!Number.isFinite(m)) return ''; return m < 60 ? T(`${Math.max(1, m)} min ago`, `${Math.max(1, m)} menit lalu`) : m < 1440 ? T(`${Math.round(m / 60)} h ago`, `${Math.round(m / 60)} jam lalu`) : dm(at.slice(0, 10)); };
+  const ago = (at) => { const m = Math.round((Date.now() - Date.parse(at)) / 60000); if (!Number.isFinite(m)) return ''; return m < 60 ? T(`${Math.max(1, m)} min ago`, `${Math.max(1, m)} menit lalu`) : m < 1440 ? T(`${Math.round(m / 60)} h ago`, `${Math.round(m / 60)} jam lalu`) : dm(dayAt(at)); };
   const athletesOf = (t) => [...new Set([...playersOf(t).map((p) => p.name), ...(S.roster?.[t] || []).filter(Boolean).map((x) => fullName(t, x)).filter((n) => !coachesOf(t).some((c) => c.name === n))])];
 
   // ---- data: one cached answer per view, refreshed after 5 minutes

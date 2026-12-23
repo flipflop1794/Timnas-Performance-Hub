@@ -84,10 +84,19 @@ for (const [title, route] of [['MLBB', 'mlbb-reports'], ['MLBB Women', 't-mlbbw-
     assert.ok(P.d.querySelector(`input[data-cap-replay="${title}"]`));
     await P.click(`[data-cap-local="${title}"]`);
     await sleep(100);
-    assert.match(P.d.querySelector('.local-result-scanner')?.textContent || '', /full 16:9 result frame/i);
+    assert.match(P.d.querySelector('.local-result-scanner')?.textContent || '', /Use the whole result screen \(16:9\)/);
     assert.equal(P.d.querySelectorAll('.local-scan-file input[type="file"]').length, 2);
   });
 }
+
+test('website: the scanner speaks the language of the hub, also for what it draws later', async () => {
+  const P = await open(world(), 'aufa', 'mlbb-reports'); await P.click('#langBtn'); await sleep(200);
+  await P.click('[data-cap-manual="MLBB"]'); await P.click('[data-cap-local="MLBB"]'); await sleep(200);
+  const box = P.d.querySelector('.local-result-scanner'); assert.match(box.textContent, /Pakai layar hasil yang utuh \(16:9\)/); assert.doesNotMatch(box.textContent, /Use the whole|screenshots stay/);
+  // React adds a line after the page was translated: it is translated as soon as it stands there.
+  const later = P.d.createElement('p'); later.textContent = 'Use the whole result screen (16:9).'; box.append(later); await sleep(50);
+  assert.match(later.textContent, /^Pakai layar hasil yang utuh/);
+});
 
 test('website updated before the database (V1.13–V1.15 tables missing): the hub works as before, new parts hidden, admin sees what is pending', async () => {
   const B = world(); B.missing = new Set(['scrim_games', 'scrim_captures', 'pattern_findings', 'player_aliases', 'ai_usage', 'draft_pools', 'draft_books', 'mock_drafts', 'draft_drills', 'pro_games', 'readiness_store']);

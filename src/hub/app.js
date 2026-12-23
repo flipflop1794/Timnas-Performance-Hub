@@ -59,7 +59,7 @@ import { planScrim, completeScrim, summary as scrimSummary, FORMATS, KINDS as SC
 import { defaultRunbook, tLabel, wecMatch, tick, setResult, gameNote, markApplied, REPORTED_SCHEDULE, onTracker } from '../core/matchday.js';
 import { VOD_TAGS, vod, reviewVod, LEVELS, partner as partnerRec, partnerStats, AREAS, GOAL_STATUS, goal as goalRec, updateGoal, plan as newPlan } from '../core/library.js';
 import { weeklyBrief } from '../core/brief.js';
-import { localDay, shiftDay, niceRange } from '../core/dates.js';
+import { localDay, shiftDay, niceRange, niceDates, dayAt } from '../core/dates.js';
 import { streak, coachBadges, newlyEarned } from '../core/streaks.js';
 import { countdown, eventById, nextEvent, matchEvents, FINISH } from '../core/season.js';
 import { scrimReport, addNote as reportNote, byDay as reportDays, reportSummary, reportsCsv, reportsSheets, tableCsv, scrimLogCsv, resultText, reportWhatsApp, GAME_SPEC, PROGRESS, ROSTER_PLAYED, FIX_CHECK } from '../core/reports.js';
@@ -174,7 +174,7 @@ let WS = null;
 const wsUi = () => (WS ||= summaryUi({ S, esc, tag, banner, setMsg, render, sid, meName, today: () => today(), titles: () => PQ_ORDER.filter(titleVisible),
   canWrite: () => S.mode === 'live' && FEAT.coachAi && (!HUB_USER || HUB_USER.isAdmin || HUB_USER.roles.includes('head_coach')), ai: () => (FEAT.ai && FEAT.coachAiFn ? PLATFORM?.ai : null),
   state: () => ({ titles: PQ_ORDER.filter(titleVisible), reports: S.reports, scrims: S.scrims, cycle: S.cycle, matches: S.wecMatches, cards: S.oppCards, reviews: S.reviews || [], rosterChecks: S.rosterChecks || [], rosters: S.roster, on: { reviews: FEAT.reviews } }),
-  details: LEADERSHIP_ONLY ? null : (asOf) => { S.briefDate = asOf; return `<details class="fold panel noprint"><summary>All counts of the week, for the staff</summary><div class="toolbar"><button class="btn small" type="button" id="brCopy">Copy text</button><button class="btn small" type="button" id="brDl">Download .md</button><span class="msg" id="brMsg"></span></div><div class="brief">${mdHtml(briefText())}</div></details>`; } }));
+  details: LEADERSHIP_ONLY ? null : (asOf) => { S.briefDate = asOf; return `<details class="fold panel noprint"><summary>All counts of the week, for the staff</summary><div class="toolbar"><button class="btn small" type="button" id="brCopy">Copy text</button><button class="btn small" type="button" id="brDl">Download .md</button><span class="msg" id="brMsg"></span></div><div class="brief" data-no-tr>${mdHtml(briefText())}</div></details>`; } }));
 // V1.64 is there a backup that works (src/hub/backup_ui.js): admins only, read once when the hub opens.
 let BK = null;
 const bkUi = () => (BK ||= backupUi({ S, esc, banner }));
@@ -491,7 +491,7 @@ let LAST = { recs: {} }; // recommendation records shown on the current view, fo
 function todayCard(item) {
   if (item.kind === 'reviewed') {
     const o = item.obj; const rv = o.reviews.at(-1);
-    return `<li>${tag('c-Verified', o.status === 'modified' ? 'Modified by coach' : 'Accepted by coach')} <b>${esc(o.rec.problem)}</b><br><span class="note">${esc(rv.reviewer)}, ${esc(rv.at.slice(0, 10))} · Drill: ${esc(o.objective.drill)}</span><br><span class="note">Done when: ${esc(o.objective.success)}</span><br><span class="note">Next: ${esc(nextStep(o, S.rules))}</span></li>`;
+    return `<li>${tag('c-Verified', o.status === 'modified' ? 'Modified by coach' : 'Accepted by coach')} <b>${esc(o.rec.problem)}</b><br><span class="note">${esc(rv.reviewer)}, ${esc(dayAt(rv.at))} · Drill: ${esc(o.objective.drill)}</span><br><span class="note">Done when: ${esc(o.objective.success)}</span><br><span class="note">Next: ${esc(nextStep(o, S.rules))}</span></li>`;
   }
   if (item.kind === 'awaiting-review') return `<li>${tag('c-Low', 'Proposed — awaiting coach review')} <b>${esc(item.obj.rec.problem)}</b><br><span class="note">Not a training decision until the title coach reviews it. <a href="#staff-cycle">Review</a></span></li>`;
   return `<li>${tag('c-Low', 'Engine proposal — not reviewed')} <b>${esc(item.rec.problem)}</b> ${item.rec.contexts.map(ctxTag).join('')}<br><span class="note">${esc(item.rec.uncertainty[0] || '')}</span></li>`;
@@ -684,7 +684,8 @@ V.board = () => {
 // ---------- competitors & scrims (all titles) ----------
 const sid = (x) => x.replace(/[^A-Za-z0-9_\-.]/g, '_');
 // V1.21: one public result line (event podium or nation result), with club / to-confirm flags.
-const formLine = (f) => `<div>${tag(f.result === 'Gold' ? 'c-Blocked' : f.podium ? 'c-Medium' : 'k-observed', f.podium ? f.result : f.event)} ${f.podium ? esc(f.event) : esc(f.result)}${f.club ? ` ${tag('c-Low', 'club')}` : ''}${f.check ? ` ${tag('c-Low', 'to confirm')}` : ''} <span class="note">— ${esc(f.date)} · ${esc(f.source)}${f.staff ? ` · entered by ${esc(f.by)}` : ''}</span></div>`;
+const MEDAL_ID = { Gold: 'Emas', Silver: 'Perak', Bronze: 'Perunggu' }; const medalWord = (m) => (S.lang === 'id' && MEDAL_ID[m]) || m;   // "Gold" is also the gold in a game: that one stays
+const formLine = (f) => `<div>${tag(f.result === 'Gold' ? 'c-Blocked' : f.podium ? 'c-Medium' : 'k-observed', f.podium ? medalWord(f.result) : f.event)} ${f.podium ? esc(f.event) : esc(f.result)}${f.club ? ` ${tag('c-Low', 'club')}` : ''}${f.check ? ` ${tag('c-Low', 'to confirm')}` : ''} <span class="note">— ${esc(f.date)} · ${esc(f.source)}${f.staff ? ` · entered by ${esc(f.by)}` : ''}</span></div>`;
 const noteLine = (n) => `<div>${tag(`k-${n.kind}`, n.kind)} ${esc(n.note)} <span class="note">— ${esc(n.source)}, ${esc(n.date)}${n.by ? `, ${esc(n.by)}` : ''}</span></div>`;
 // First few lines, the rest folded so a long history does not push the table off the screen.
 const firstOf = (xs, k, line) => `${xs.slice(0, k).map(line).join('')}${xs.length > k ? `<details><summary class="note">${xs.length - k} more</summary>${xs.slice(k).map(line).join('')}</details>` : ''}`;
@@ -694,7 +695,7 @@ function fieldFormPanel(title) {
   const inField = (n) => (n && (FIELDS[title] || []).includes(n) ? `<b>${esc(n)}</b>` : esc(n || '—'));
   return `<div class="panel"><h2>Recent results on record — ${esc(title)}</h2>
     <p class="note">Published national-team results (desk research, read ${esc(FORM_READ)}). Context for the staff, not scouting: it does not count towards scouting coverage. Nations in our WEC field are in bold. "To confirm": read from a summary; open the source before relying on it. "Club": a club result, the players may differ.</p>
-    ${F.events.length ? `<div class="tw"><table class="text"><thead><tr><th>Event</th><th>Gold</th><th>Silver</th><th>Bronze</th><th>Note</th></tr></thead><tbody>${F.events.map((e) => `<tr><td>${esc(e.event)} <span class="note">${esc(e.date)}</span>${e.check ? ` ${tag('c-Low', 'to confirm')}` : ''}</td><td>${inField(e.gold)}</td><td>${inField(e.silver)}</td><td>${(e.bronze || []).map(inField).join(', ') || '—'}</td><td class="note">${esc(e.extra || '')} ${esc(e.source)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${F.events.length ? `<div class="tw"><table class="text"><thead><tr><th>Event</th>${Object.keys(MEDAL_ID).map((m) => `<th data-no-tr>${medalWord(m)}</th>`).join('')}<th>Note</th></tr></thead><tbody>${F.events.map((e) => `<tr><td>${esc(e.event)} <span class="note">${esc(e.date)}</span>${e.check ? ` ${tag('c-Low', 'to confirm')}` : ''}</td><td>${inField(e.gold)}</td><td>${inField(e.silver)}</td><td>${(e.bronze || []).map(inField).join(', ') || '—'}</td><td class="note">${esc(e.extra || '')} ${esc(e.source)}</td></tr>`).join('')}</tbody></table></div>` : ''}
     <p class="note">${F.withResults.length} of ${F.withResults.length + F.without.length} nations in our field have a public result on record.${F.without.length && F.without.length <= 20 ? ` No public result found yet: ${F.without.map(esc).join(', ')}. These are the gaps to fill with VODs and scrim intel.` : ''}</p></div>`;
 }
 // V1.21 iteration 4: when did anything last change for a rival in this title? Staff notes, tier, a roster
@@ -702,16 +703,16 @@ function fieldFormPanel(title) {
 function rivalChanges(title, nation, notes = []) {
   const tm = rosterOf(title, nation); const t = S.tiers[`${title}|${nation}`];
   const roster = tm ? checkStatus(tm, today()).changed.map((c) => ({ date: c.date, what: 'roster' })) : [];
-  const all = [...notes.map((n) => ({ date: n.date, what: 'note' })), ...(t?.at ? [{ date: t.at.slice(0, 10), what: 'tier' }] : []), ...roster,
+  const all = [...notes.map((n) => ({ date: n.date, what: 'note' })), ...(t?.at ? [{ date: dayAt(t.at), what: 'tier' }] : []), ...roster,
     ...formOf(title, nation, S.rivals).map((f) => ({ date: f.date, what: 'result' }))].filter((x) => x.date).sort((a, b) => b.date.localeCompare(a.date));
   return { last: all[0] || null, rosterChanged: roster.length ? roster.sort((a, b) => b.date.localeCompare(a.date))[0].date : null };
 }
 const CHANGE_LABEL = { roster: 'roster change', note: 'staff note', tier: 'tier set', result: 'public result' };
 // A public result, offered as a pre-filled staff note: the coach checks it and saves (nothing is saved for them).
-const formNoteBtn = (title, f) => (S.mode === 'demo' ? '' : ` <button type="button" class="linkbtn small" data-form-note="${esc(JSON.stringify({ title, nation: f.nation, note: `${f.event} (${f.date}): ${f.result}`, source: f.source, kind: f.check ? 'hypothesis' : 'observed' }))}">Use as note</button>`
+const formNoteBtn = (title, f) => (S.mode === 'demo' ? '' : `<div class="rowacts"><button type="button" class="linkbtn small" data-form-note="${esc(JSON.stringify({ title, nation: f.nation, note: `${f.event} (${f.date}): ${f.result}`, source: f.source, kind: f.check ? 'hypothesis' : 'observed' }))}">Use as note</button>`
   // V1.23: correct or retire a public result in place (fills the results form below; nothing is saved until Save).
   + ` <button type="button" class="linkbtn small" data-result-edit="${esc(JSON.stringify({ title, nation: f.nation, event: f.event, date: f.date, result: f.result, source: f.source, club: !!f.club, check: !!f.check }))}">Correct</button>`
-  + ` <button type="button" class="linkbtn small" data-result-pick="${esc(JSON.stringify({ title, key: formKey({ ...f, title }) }))}">Retire</button>`);
+  + ` <button type="button" class="linkbtn small" data-result-pick="${esc(JSON.stringify({ title, key: formKey({ ...f, title }) }))}">Retire</button></div>`);
 // V1.23: the staff keep the public results current: add a result, correct one (same event and date replaces
 // the shipped line) or retire one with a reason. Stored with the scouting notes, title rules apply.
 function resultsEditor(title) {
@@ -790,7 +791,7 @@ function dayPanel(me) {
   const rows = daySummary(mine.filter((t) => GAME_SPEC[t]), today(), { reports: S.reports, scrims: S.scrims, wtags: S.wtags || [] });
   const active = rows.filter((r) => r.sessions || r.planned);
   return `<div class="panel"><h2>End of day</h2>
-    ${active.length ? `<div class="cols">${active.map((r) => `<div class="obj"><h3>${esc(r.title)}</h3><p>${r.sessions} report(s)${r.result ? ` · <b>${esc(r.result)}</b>` : ''}${r.progress != null ? ` · plan followed ${r.progress}/5` : ''}${r.notLogged ? ` · <b>${r.notLogged} not logged</b>` : ''}</p>
+    ${active.length ? `<div class="cols tight">${active.map((r) => `<div class="obj"><h3>${esc(r.title)}</h3><p>${r.sessions} report(s)${r.result ? ` · <b>${esc(r.result)}</b>` : ''}${r.progress != null ? ` · plan followed ${r.progress}/5` : ''}${r.notLogged ? ` · <b>${r.notLogged} not logged</b>` : ''}</p>
       ${Object.keys(r.fix).length ? `<p class="note">Did we fix it? ${Object.entries(r.fix).map(([k, n]) => `${esc(k)}: ${n}`).join(' · ')}</p>` : ''}
       ${r.labels.length ? `<p class="note">What failed: ${r.labels.map((x) => `${esc(x.tag)} (${x.n})`).join(', ')}</p>` : ''}
       ${r.priorities.length ? `<div class="h3">Tomorrow</div><ol>${r.priorities.map((p) => `<li>${esc(p.text)}</li>`).join('')}</ol>` : ''}</div>`).join('')}</div>
@@ -1112,8 +1113,9 @@ function coachLogins(t0) {
   if (!HUB_USER || !HUB_USER.roles.some((r) => ['admin', 'head_coach', 'readiness_owner'].includes(r)) || !Array.isArray(S.checkins)) return '';
   const coaches = (PLATFORM?.actionOwners || []).filter((p) => p.roles.some((r) => ['title_coach', 'analyst'].includes(r)) && !p.roles.some((r) => ['admin', 'head_coach', 'assistant_coach', 'readiness_owner'].includes(r)));
   if (!coaches.length) return '';
-  const line = coaches.map((p) => `${esc(p.name)}${p.titles.length === 1 ? ` <span class="note">(${esc(SHORT[p.titles[0]] || p.titles[0])})</span>` : ''} ✅${streak(loginSet(p.id), t0).n}`).join(' · ');
-  return `<p class="note" data-no-tr><b>${esc(TL("Coaches' logins, days in a row", 'Login pelatih, hari beruntun'))}:</b> ${line}</p>`;
+  const name = (p) => `${esc(p.name)}${p.titles.length === 1 ? ` (${esc(SHORT[p.titles[0]] || p.titles[0])})` : ''}`;
+  const L = coaches.map((p) => ({ p, n: streak(loginSet(p.id), t0).n })); const on = L.filter((x) => x.n).sort((a, b) => b.n - a.n); const off = L.filter((x) => !x.n);
+  return `<p class="note" data-no-tr><b>${esc(TL("Coaches' logins, days in a row", 'Login pelatih, hari beruntun'))}:</b> ${on.map((x) => `${name(x.p)} ${x.n}`).join(', ') || esc(TL('nobody right now', 'belum ada'))}.${off.length && on.length ? ` ${esc(TL('Not at the moment', 'Sedang tidak'))}: ${off.map((x) => name(x.p)).join(', ')}.` : ''}</p>`;
 }
 function achCard(title) {
   if (!HUB_USER || HUB_USER.seesAllTitles || !HUB_USER.titles.includes(title) || S.mode === 'demo') return '';
@@ -1162,9 +1164,9 @@ V['reports-all'] = () => {
   return `<div class="panel"><div class="lead">Scrim <em>reports</em></div>
     <p>What every coach filed in the last seven days, all titles. Open a title's <b>Scrim reports</b> tab to file or read the details.</p>
     ${S.reports.length ? '' : '<p class="empty">No reports filed yet. Coaches file them from each title\'s Scrim reports tab.</p>'}
-    <div class="tw"><table><thead><tr><th>Title</th><th class="opt">Title coach</th>${dayList.map((d) => `<th class="n">${esc(d)}</th>`).join('')}<th class="n">Sessions 7 d</th><th class="n">Result 7 d</th><th class="n">Plan followed</th><th class="n">Streak</th><th class="nw">Last report</th></tr></thead><tbody>
-    ${rows.map((r) => `<tr><td><b>${esc(r.t.id)}</b></td><td class="opt">${esc(r.t.coach)}</td>${r.per.map((n) => `<td class="n">${n || '<span class="note">—</span>'}</td>`).join('')}<td class="n">${r.s.sessions}</td><td class="n">${r.s.sessions ? (r.pts ? `${r.s.points} pts` : `${r.s.won}-${r.s.lost}`) : '—'}</td><td class="n">${r.s.progress ?? '—'} ${trendTag(r.s.trend)}</td><td class="n" data-no-tr>🔥 ${streak(titleDaySet(r.t.id), t0).n}</td><td class="nw">${r.s.last ? `${esc(r.s.last.date)} · ${esc(r.s.last.by)}` : '<span class="note">none</span>'}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note">Numbers in the day columns are sessions reported that day. Not every title trains every day, so an empty day is not automatically a miss.</p>
+    <div class="tw"><table class="rp-all"><thead><tr><th>Title</th><th class="opt">Title coach</th><th>Last 7 days</th><th class="n">Sessions</th><th class="n">Result</th><th class="n">Plan followed</th><th class="n opt">Streak</th><th class="nw">Last report</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td><b>${esc(r.t.id)}</b></td><td class="opt">${esc(r.t.coach)}</td><td data-no-tr>${sqUi().strip(dayList.map((day, i) => ({ day, n: r.per[i] })))}</td><td class="n">${r.s.sessions}</td><td class="n">${r.s.sessions ? (r.pts ? `${r.s.points} pts` : `${r.s.won}-${r.s.lost}`) : '—'}</td><td class="n">${r.s.progress ?? '—'} ${trendTag(r.s.trend)}</td><td class="n opt" data-no-tr>${((n) => (n ? `🔥 ${n}` : '0'))(streak(titleDaySet(r.t.id), t0).n)}</td><td class="nw">${r.s.last ? `${esc(r.s.last.date)} · ${esc(r.s.last.by)}` : '<span class="note">none</span>'}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">Last 7 days: a filled day has a report, a darker one two or more. Not every title trains every day, so an empty day is not automatically a miss.</p>
     ${coachLogins(t0)}
     ${S.reports.length ? '<div class="toolbar"><button class="btn primary" type="button" data-report-xlsx="*">Download all (Excel)</button><button class="btn" type="button" data-report-csv="*">CSV</button><span class="msg" id="rpCsvMsg-all"></span></div><p class="note">Excel: a summary sheet, then one sheet per title, newest first, with filters on every column.</p>' : ''}</div>
   ${CAN_APPROVE && S.mode !== 'demo' ? wkUi().board() : ''}
@@ -1740,13 +1742,19 @@ function dotaScout() {
       <div class="tw"><table class="text"><thead><tr><th>Player</th><th>Likely role</th><th class="n">Club games</th><th>Most played</th><th class="n">Heroes with 5+ games</th></tr></thead><tbody>
       ${r.players.map((p) => `<tr><td><b>${esc(p.player)}</b></td><td>${esc(p.posLabel)}</td><td class="n">${p.games}</td><td><div class="chips">${[...p.pool].sort((a, b) => b.games - a.games).slice(0, 5).map((e) => `<span class="chip">${esc(e.name)} <small>${e.games}</small></span>`).join('')}</div></td><td class="n">${p.depth}</td></tr>`).join('')}
       ${agg.roster.filter((x) => !x.account).map((x) => `<tr><td><b>${esc(x.ign)}</b></td><td colspan="4">${tag('v-none', 'No data')} <span class="note">${esc(x.match_status)}</span></td></tr>`).join('')}</tbody></table></div></div>
-      <div><div class="panel"><h2>Countermeasures to consider</h2><div class="h3">Ban candidates (most played)</div><ol class="plain">${r.banPlan.map((b) => `<li><b>${esc(b.name)}</b> — ${esc(b.player)}, ${b.games} games (${pct(b.share)} of his games)</li>`).join('')}</ol>
-        <div class="h3">Contested heroes</div>${r.contested.length ? `<ul class="plain">${r.contested.slice(0, 10).map((c) => `<li><b>${esc(c.name)}</b>: ${esc(c.us)} / ${esc(c.them)}</li>`).join('')}</ul>` : '<p class="empty">None.</p>'}
+      <div><div class="panel"><h2>Countermeasures to consider</h2><div class="h3">Ban candidates (most played)</div><ol class="plain">${r.banPlan.map((b) => `<li><b>${esc(b.name)}</b> — ${esc(b.player)}, ${b.games} games (${pct(b.share)} of their games)</li>`).join('')}</ol>
+        <div class="h3">Contested heroes</div>${r.contested.length ? bothPlay(r.contested.slice(0, 10)) : '<p class="empty">None.</p>'}
         <div class="h3">Not available</div><ul class="plain">${r.blocked.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>
       </div>
       <details class="howto"><summary>More detail: findings and rule-based review</summary><div class="h3">Findings</div>${findingList(r.findings.map((f) => ({ ...f, context: 'club' })))}<div class="h3">Rule-based review</div>${coachPanel(o)}</details>`;
   }
   return `<div class="panel"><h2>Player-pool scouting</h2><p class="note">Built from each registered player's club tournament games on OpenDota. Loaded: Mongolia.</p><div class="form"><label class="field" for="nSel">Opponent<select id="nSel">${list}</select></label></div></div>${body}`;
+}
+// Heroes both sides play, as a small table: names can be numbers ("423"), so theirs and ours have their own column. Our
+// names as the roster spells them.
+function bothPlay(list) {
+  const ours = (n) => (S.roster['Dota 2'] || []).find((p) => p.toLowerCase() === String(n).toLowerCase()) || n; const g = (n) => `<span class="note">${n} ${esc(TL('games', 'game'))}</span>`;
+  return `<div class="tw" data-no-tr><table><thead><tr><th>Hero</th><th>${esc(TL('Them', 'Mereka'))}</th><th>${esc(TL('Us', 'Kita'))}</th></tr></thead><tbody>${list.map((c) => `<tr><td><b>${esc(c.name || c.hero)}</b></td><td>${esc(c.them)} ${g(c.theirGames)}</td><td>${esc(ours(c.us))} ${g(c.ourGames)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 V['dota-scout'] = () => `${dotaScout()}<details class="howto"><summary>Notes, tiers and VODs</summary>${competitorsPanel('Dota 2')}</details>`;
 
@@ -1868,15 +1876,15 @@ function cycleCard(o) {
   const changed = changedSince(o.rules, S.rules);
   const t = trail(o);
   const open = !['retired'].includes(o.status);
-  return `<article class="obj" id="${esc(o.id)}"><header><div><span class="note">${esc(o.title)} · ${esc(o.id)} · proposed ${esc(o.createdAt.slice(0, 10))} by ${esc(o.proposedBy)} · <b>for ${esc(o.assignedTo || owner(o.title).name)}</b></span>
+  return `<article class="obj" id="${esc(o.id)}"><header><div><span class="note">${esc(o.title)} · ${esc(o.id)} · proposed ${esc(dayAt(o.createdAt))} by ${esc(o.proposedBy)} · <b>for ${esc(o.assignedTo || owner(o.title).name)}</b></span>
       <h3>${esc(o.rec.problem)}</h3></div>${tag(`s-${o.status}`, o.status.replace('-', ' '))}</header>
     ${changed.length ? banner('block', `<div><b>Rules changed since proposal:</b> ${changed.map((c) => `${esc(c.label || c.id)} ${esc(c.from)} → ${esc(c.to)}`).join('; ')}. Re-check the evidence before practising.</div>`) : ''}
     <dl class="kv small"><dt>Evidence</dt><dd>${o.rec.evidence.map((e) => `${esc(e.title)} <span class="note">(${esc(e.kind)}, n=${e.n ?? '—'}, ${esc(CONTEXT_LABEL[e.context] || e.context)}, ${esc(e.source)}, ${esc(e.retrieved)})</span>`).join('<br>')}</dd>
-      <dt>Uncertainty</dt><dd>${o.rec.uncertainty.length ? o.rec.uncertainty.map(esc).join('<br>') : '—'}</dd>
+      ${o.rec.uncertainty.length ? `<dt>Uncertainty</dt><dd>${o.rec.uncertainty.map(esc).join('<br>')}</dd>` : ''}
       <dt>Drill</dt><dd>${esc(o.objective.drill)}</dd><dt>Success</dt><dd>${esc(o.objective.success)}</dd><dt>Next step</dt><dd><b>${esc(nextStep(o, S.rules))}</b></dd></dl>
-    ${o.reviews.length ? `<div class="h3">Reviews</div><ul class="plain">${o.reviews.map((r) => `<li><b>${esc(r.decision)}</b> by ${esc(r.reviewer)}, ${esc(r.at.slice(0, 16).replace('T', ' '))}${r.reason ? ` — ${esc(r.reason)}` : ''}</li>`).join('')}</ul>` : ''}
+    ${o.reviews.length ? `<div class="h3">Reviews</div><ul class="plain">${o.reviews.map((r) => `<li><b>${esc(r.decision)}</b> by ${esc(r.reviewer)}, ${esc(fmtWib(r.at))}${r.reason ? ` — ${esc(r.reason)}` : ''}</li>`).join('')}</ul>` : ''}
     ${t.length ? `<div class="h3">Sessions → decisions</div><ul class="plain">${t.map(({ session: s, decision: d }) => `<li><b>${esc(s.id)}</b> ${esc(s.date)} · ${esc(s.owner)} · ${esc(s.execution)} · result <b>${esc(s.result)}</b>${s.measure ? ` (${esc(s.measure)})` : ''}${s.context?.opponent ? ` · vs ${esc(s.context.opponent)}` : ''}${d ? ` → <b>${esc(d.decision)}</b> by ${esc(d.by)}: ${esc(d.reason)}` : ' → <i>no decision yet</i>'}</li>`).join('')}</ul>` : ''}
-    ${open ? `${CAN_APPROVE ? `<details ${o.status === 'proposed' ? 'open' : ''}><summary class="btn">Review</summary><div class="form">
+    ${open ? `<div class="acts">${CAN_APPROVE ? `<details ${o.status === 'proposed' ? 'open' : ''}><summary class="btn">Review</summary><div class="form">
       <label class="field" for="rv-d-${o.id}">Decision<select id="rv-d-${o.id}">${opt(REVIEW)}</select></label>${HUB_USER ? `<label class="field" for="rv-n-${o.id}">Reviewer<input type="text" id="rv-n-${o.id}" value="${esc(HUB_USER.name)}" readonly></label>` : `<label class="field" for="rv-n-${o.id}">Reviewer<input type="text" id="rv-n-${o.id}" list="rv-l-${o.id}" value="${esc(STAFF.find((x) => x.id === S.me)?.name || '')}"></label><datalist id="rv-l-${o.id}">${reviewersFor(o.title).map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>`}
       <label class="field" for="rv-r-${o.id}">Reason (required to modify or reject)<input type="text" id="rv-r-${o.id}"></label></div>
       <div class="form"><label class="field" for="rv-dr-${o.id}">Changed drill (if modifying)<input type="text" id="rv-dr-${o.id}"></label><label class="field" for="rv-s-${o.id}">Changed success criterion<input type="text" id="rv-s-${o.id}"></label></div>
@@ -1891,7 +1899,7 @@ function cycleCard(o) {
     <details><summary class="btn">Decide next step</summary><div class="form">
       <label class="field" for="dc-d-${o.id}">Decision<select id="dc-d-${o.id}">${opt(DECISIONS)}</select></label><label class="field" for="dc-b-${o.id}">Decided by<input type="text" id="dc-b-${o.id}"${HUB_USER ? ` value="${esc(HUB_USER.name)}" readonly` : ''}></label>
       <label class="field" for="dc-r-${o.id}">Reason<input type="text" id="dc-r-${o.id}"></label></div>
-      <div class="toolbar"><button class="btn primary" type="button" data-act="decide" data-id="${esc(o.id)}">Save decision</button></div></details>` : ''}
+      <div class="toolbar"><button class="btn primary" type="button" data-act="decide" data-id="${esc(o.id)}">Save decision</button></div></details></div>` : ''}
     <div class="msg" id="msg-${esc(o.id)}" role="status"></div></article>`;
 }
 // V1.19 Main dashboard: one page for the Ketua BTN, the Dewan Pengawas and the staff. Built only from the records
@@ -1899,7 +1907,7 @@ function cycleCard(o) {
 // compensation, no win probabilities. Every number links to the page it comes from.
 const dayGap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 // V1.63: one row per national team, the same numbers for the squad board and its CSV.
-const recordText = (sm, spec, words = false) => (spec.mode === 'points' ? (words ? `${sm.points} pts in ${sm.matches} matches` : `${sm.points} pts / ${sm.matches}`) : `${sm.won}-${sm.lost}${sm.drawn ? `-${sm.drawn}` : ''}`);
+const recordText = (sm, spec, words = false) => (spec.mode === 'points' ? (words ? `${sm.points} pts in ${sm.matches} matches` : `${sm.points} ${TL('pts', 'poin')} / ${sm.matches}`) : `${sm.won}-${sm.lost}${sm.drawn ? `-${sm.drawn}` : ''}`);
 const teamOf = (title) => REPORT_TAB[title].replace(/-reports$/, '');
 function squadRows(titles, t0) {
   const pq = practiceQuality(titles, { scrims: S.scrims, reports: S.reports, cycle: S.cycle }, t0, 7); const W = trendWeeks(t0, 4);
@@ -2014,7 +2022,7 @@ V['staff-rules'] = () => {
   return `<div class="panel"><div class="lead">Rules &amp; decisions</div><p>Every analysis names the rules it depends on. Changing a profile flags the affected views and every objective proposed under the old version.</p>
     ${S.lastFlag ? banner('synth', `<div><b>Changed:</b> ${esc(S.lastFlag.label)}. Affected views: ${S.lastFlag.affected.map(screenName).join(', ')}. Objectives flagged: ${S.lastFlag.objs}.</div>`) : ''}
     <div class="tw"><table class="text"><thead><tr><th>Rule</th><th>Version</th><th>Status</th><th>Source</th><th>Affects</th></tr></thead><tbody>
-    ${S.rules.map((x) => `<tr><td><b>${esc(x.label)}</b><br><span class="note">${esc(x.title)}</span></td><td>${esc(x.version)}</td><td>${tag(x.status === 'confirmed' ? 'c-Verified' : x.status === 'blocked' ? 'c-Blocked' : 'c-Low', x.status)}</td><td class="note">${esc(x.source)}${x.history?.length ? `<br>Last change: ${esc(x.history.at(-1).by)}, ${esc(x.history.at(-1).at.slice(0, 10))} — ${esc(x.history.at(-1).reason)}` : ''}</td><td class="note">${x.affects.map((a) => `<div>${screenName(a)}</div>`).join('')}</td></tr>`).join('')}</tbody></table></div></div>
+    ${S.rules.map((x) => `<tr><td><b>${esc(x.label)}</b><br><span class="note">${esc(x.title)}</span></td><td>${esc(x.version)}</td><td>${tag(x.status === 'confirmed' ? 'c-Verified' : x.status === 'blocked' ? 'c-Blocked' : 'c-Low', x.status)}</td><td class="note">${esc(x.source)}${x.history?.length ? `<br>Last change: ${esc(x.history.at(-1).by)}, ${esc(dayAt(x.history.at(-1).at))} — ${esc(x.history.at(-1).reason)}` : ''}</td><td class="note">${x.affects.map((a) => `<div>${screenName(a)}</div>`).join('')}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="panel"><h2>Update a rule</h2><div class="form">
     <label class="field" for="ruId">Rule<select id="ruId">${S.rules.map((x) => `<option value="${esc(x.id)}">${esc(x.label)} (${esc(x.title)})</option>`).join('')}</select></label>
     <label class="field" for="ruVer">New version<input type="text" id="ruVer" placeholder="e.g. WEC26 rulebook v1"></label>
@@ -2031,7 +2039,7 @@ V['staff-rules'] = () => {
 
 V['staff-sources'] = () => `<div class="panel"><div class="lead">Sources &amp; limits</div><p>Every dataset the hub reads: when it was collected, how complete it is, and who may see it.</p><div class="tw"><table class="text"><thead><tr><th>Source</th><th>Collected</th><th>Scope</th><th>Status</th><th>Access</th></tr></thead><tbody>
   ${SOURCES.map((s) => `<tr><td><b>${esc(s.name)}</b><br><span class="note">${/^https?:/.test(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a>` : esc(s.url)}</span></td><td>${esc(s.collected)}</td><td>${esc(s.scope)}<br><span class="note">${esc(s.completeness)}</span></td><td class="note">${esc(s.status)}</td><td class="note">${esc(s.access)}</td></tr>`).join('')}</tbody></table></div>
-  <p class="note">Built ${esc(__BUILT_AT__.slice(0, 16).replace('T', ' '))} UTC${$('.edition')?.textContent ? ` · ${esc($('.edition').textContent)}` : ''}.</p></div>`;
+  <p class="note">Built ${esc(fmtWib(__BUILT_AT__))}${$('.edition')?.textContent ? ` · ${esc($('.edition').textContent)}` : ''}.</p></div>`;
 
 // Wellbeing (Donny). Editors only; screening flags, never diagnoses or scores.
 const WELL_NOTE = 'Health and mental-wellbeing data, recorded with the players\' consent (confirmed 3 Nov 2026). Visible to editors of this page only; whether access narrows to Donny alone is still open. Flags are prompts to talk to the player, not diagnoses.';
@@ -2243,7 +2251,7 @@ function metaPage(title) {
     <p class="note">Public professional matches over OpenDota's recent window: picks, bans and win rate per hero. Under ${OD_MIN} picks is a small sample. Pro play is not our scrims: use it as context.</p>
     <div class="toolbar"><button class="btn" type="button" data-mt-od="1">Load from OpenDota</button><span class="msg" id="mtODMsg" role="status"></span></div>
     ${od?.length ? `<div class="tw"><table><thead><tr><th>Hero</th><th class="n">Picks</th><th class="n">Bans</th><th class="n">Win %</th><th></th></tr></thead><tbody>${od.slice(0, 20).map((r) => `<tr><td>${esc(r.hero)}${r.lowSample ? ` ${tag('c-Low', 'small sample')}` : ''}</td><td class="n">${r.picks}</td><td class="n">${r.bans}</td><td class="n">${r.winRate ?? '—'}</td>
-      <td><button class="linkbtn small" type="button" data-mt-od-add="${esc(JSON.stringify({ hero: r.hero, text: `Pro: ${r.picks} picks, ${r.bans} bans, ${r.winRate ?? '—'}% won (OpenDota)` }))}">Add as strong</button></td></tr>`).join('')}</tbody></table></div><p class="note">Read ${esc(S.metaODAt || '')}.</p>` : ''}</div>` : ''}
+      <td><button class="linkbtn small" type="button" data-mt-od-add="${esc(JSON.stringify({ hero: r.hero, text: `Pro: ${r.picks} picks, ${r.bans} bans, ${r.winRate ?? '—'}% won (OpenDota)` }))}">Add as strong</button></td></tr>`).join('')}</tbody></table></div>${S.metaODAt ? `<p class="note">Read ${esc(S.metaODAt)}.</p>` : ''}` : ''}</div>` : ''}
   <div class="panel"><h2>Good for us / bad for us</h2>
     <p class="note">The tracker against our own records: heroes our players used in confirmed scrim games (at least ${OURS_MIN} to count as "we play it") and the coaches' hero pools. Items we cannot judge from our data are TBD.</p>
     <div class="cols"><div><div class="h3">Aligned</div>${fit.aligned.length ? `<ul class="plain">${fit.aligned.map((x) => `<li>${esc(x.text)}</li>`).join('')}</ul>` : '<p class="note">Nothing yet.</p>'}</div>
@@ -2425,7 +2433,7 @@ V.players = () => {
   const overview = roster.map((x) => { const g = S.plans[planKey(t, x)]?.goals || []; return { x, n: g.filter((y) => !['done', 'dropped'].includes(y.status)).length, risk: g.filter((y) => y.status === 'at risk').length, done: g.filter((y) => y.status === 'done').length }; });
   return `${head}<div class="panel"><h2>${esc(t)} — all players</h2><div class="tw"><table><thead><tr><th>Player</th><th class="n">Open goals</th><th class="n">At risk</th><th class="n">Done</th></tr></thead><tbody>${overview.map((r) => `<tr class="${r.x === p ? 'me' : ''}"><td><b>${esc(r.x)}</b></td><td class="n">${r.n}</td><td class="n">${r.risk}</td><td class="n">${r.done}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="cols"><div class="panel"><h2>${esc(p)}</h2>${AREAS.map((a) => { const gs = pl.goals.filter((g) => g.area === a); return `<div class="h3">${esc(a[0].toUpperCase() + a.slice(1))}</div>${gs.map((g) => `<div class="obj"><header><div><span class="note">Owner ${esc(g.owner)}${g.due ? ` · due ${esc(g.due)}` : ''}</span><h3>${esc(g.goal)}</h3></div>${tag(g.status === 'done' ? 'c-High' : g.status === 'at risk' ? 'c-Blocked' : g.status === 'on track' ? 'c-Medium' : 'c-Low', g.status)}</header>
-      <p class="note">Measured by: ${esc(g.measure)}</p>${capUi().goalStatNote(t, p, g)}${g.updates.length ? `<p class="note">Last update: ${esc(g.updates.at(-1).note || g.updates.at(-1).status)} — ${esc(g.updates.at(-1).by)}, ${esc(g.updates.at(-1).at.slice(0, 10))}</p>` : ''}
+      <p class="note">Measured by: ${esc(g.measure)}</p>${capUi().goalStatNote(t, p, g)}${g.updates.length ? `<p class="note">Last update: ${esc(g.updates.at(-1).note || g.updates.at(-1).status)} — ${esc(g.updates.at(-1).by)}, ${esc(dayAt(g.updates.at(-1).at))}</p>` : ''}
       <div class="form"><label class="field" for="guS-${g.id}">Status<select id="guS-${g.id}">${GOAL_STATUS.map((s) => `<option ${s === g.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label class="field" for="guN-${g.id}">Note<input type="text" id="guN-${g.id}"></label></div>
       <div class="toolbar"><button class="btn small" type="button" data-goal-upd="${esc(g.id)}">Update</button><span class="msg" id="guMsg-${g.id}"></span></div></div>`).join('') || '<p class="note">No goal.</p>'}`; }).join('')}</div>
   <div class="panel"><h2>Add a goal</h2><div class="form">
@@ -2441,18 +2449,18 @@ V.players = () => {
 // Decisions still open (decision log, 3 Nov). Edit here when they are settled.
 // `until`: a question about an event or a camp that is over drops off the list by itself.
 const PENDING = [
-  { until: '2026-12-20', text: 'Juara Umum (overall title) scoring rule — PB ESI intl. relations to obtain from IESF.' },
-  { until: '2026-12-20', text: 'WEC coaching-contact rules (between games, pauses) — Fayad to confirm with IESF.' },
-  { until: '2026-12-12', text: 'Player availability for the pelatnas (16 Nov – 12 Dec) — to be collected (Pelatnas → Availability).' },
-  'Wellbeing record access: editors, or Donny only — Fayad/Donny to decide.',
-  'Who logs PUBG Mobile scrims and session RPE — Fayad to assign.',
-  'CS2 and CS2 Women focus owner on the staff — Fayad to assign.',
+  { until: '2026-12-20', en: 'Juara Umum (overall title) scoring rule: PB ESI intl. relations to obtain from IESF.', id: 'Aturan poin Juara Umum: hubungan internasional PB ESI meminta ke IESF.' },
+  { until: '2026-12-20', en: 'WEC coaching-contact rules (between games, pauses): Fayad to confirm with IESF.', id: 'Aturan kontak pelatih di WEC (antar game, jeda): Fayad mengonfirmasi ke IESF.' },
+  { until: '2026-12-12', en: 'Player availability for the pelatnas (16 Nov – 12 Dec): to be collected (Pelatnas → Availability).', id: 'Ketersediaan pemain untuk pelatnas (16 Nov – 12 Des): dikumpulkan (Pelatnas → Ketersediaan).' },
+  { en: 'Wellbeing record access, editors or Donny only: Fayad and Donny to decide.', id: 'Akses catatan wellbeing, editor atau hanya Donny: Fayad dan Donny memutuskan.' },
+  { en: 'Who logs PUBG Mobile scrims and session RPE: Fayad to assign.', id: 'Siapa yang mencatat scrim PUBG Mobile dan RPE sesi: Fayad menunjuk.' },
+  { en: 'CS2 and CS2 Women focus owner on the staff: Fayad to assign.', id: 'Penanggung jawab fokus CS2 dan CS2 Women di staf: Fayad menunjuk.' },
 ];
-const briefText = () => weeklyBrief({ asOf: S.briefDate, cycle: S.cycle, scrims: S.scrims, rivals: S.rivals, tiers: S.tiers, checkins: S.well.checkins, roster: S.roster, rules: S.rules, pending: PENDING.filter((x) => !x.until || S.briefDate <= x.until).map((x) => x.text || x), plans: Object.values(S.plans), reports: S.reports });
+const briefText = () => weeklyBrief({ asOf: S.briefDate, cycle: S.cycle, scrims: S.scrims, rivals: S.rivals, tiers: S.tiers, checkins: S.well.checkins, roster: S.roster, rules: S.rules, pending: PENDING.filter((x) => !x.until || S.briefDate <= x.until).map((x) => x[S.lang] || x.en), plans: Object.values(S.plans), reports: S.reports, lang: S.lang, word: (s) => trId(s) ?? s });
 function mdHtml(md) {
   const out = []; let tbl = null, ul = false;
   // A column of short values (counts, records, dates) reads from the right, a column of words from the left.
-  const flush = () => { if (tbl) { const num = tbl[0].map((c, i) => i > 0 && tbl.slice(1).every((r) => (r[i] || '').length <= 22 && /^([\d—]|no\b|none)/.test(r[i] || '—'))); const n = (i) => (num[i] ? ' class="n"' : '');
+  const flush = () => { if (tbl) { const num = tbl[0].map((c, i) => i > 0 && tbl.slice(1).every((r) => (r[i] || '').length <= 22 && /^([\d—]|no\b|none|belum)/.test(r[i] || '—'))); const n = (i) => (num[i] ? ' class="n"' : '');
     const words = tbl.slice(1).some((r) => r.some((c) => c.length > 28));   // a column of sentences: one block per row on phones
     out.push(`<div class="tw"><table${words ? ' class="text"' : ''}><thead><tr>${tbl[0].map((c, i) => `<th${n(i)}>${esc(c)}</th>`).join('')}</tr></thead><tbody>${tbl.slice(1).map((r) => `<tr>${r.map((c, i) => `<td${n(i)}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`); tbl = null; } if (ul) { out.push('</ul>'); ul = false; } };
   for (const l of md.split('\n')) {
@@ -2627,7 +2635,7 @@ V['comp-rosters'] = () => {
     const st = checkStatus(tm, today0);
     return `<div class="obj"><header><div><span class="note">${tm.coach ? `Coach ${esc(tm.coach)} · ` : ''}last checked ${esc(st.last.date)} (${esc(st.last.by)})</span><h3>${esc(n)}</h3></div>${st.due ? tag('c-Low', 'check due') : tag('c-Verified', 'checked')}${st.changed.length ? ` ${tag('c-Blocked', 'roster changed')}` : ''}</header>
       ${tm.note ? `<p class="note">${esc(tm.note)}</p>` : ''}
-      ${st.changed.map((c) => `<p class="flag-check">${esc(c.date)} (${esc(c.by)}): ${c.added.length ? `added ${c.added.map(esc).join(', ')}` : ''}${c.added.length && c.removed.length ? '; ' : ''}${c.removed.length ? `removed ${c.removed.map(esc).join(', ')}` : ''}${c.coachTo ? `${c.added.length || c.removed.length ? '; ' : ''}coach ${esc(c.coachFrom || '—')} → ${esc(c.coachTo)}` : ''}</p>`).join('')}
+      ${st.changed.map((c) => `<p class="flag-check">${esc(c.date)} (${esc(c.by)}): ${[c.added.length ? `added ${c.added.map(esc).join(', ')}` : '', c.removed.length ? `removed ${c.removed.map(esc).join(', ')}` : '', c.coachTo ? `coach ${esc(c.coachFrom || '—')} → ${esc(c.coachTo)}` : ''].filter(Boolean).join('; ')}</p>`).join('')}
       <div class="tw"><table class="text"><thead><tr><th>Player</th><th>Role</th><th>Club</th><th>${esc(ACCOUNT_KIND[t] || 'Account')}</th>${t === 'Dota 2' ? '<th>Most played since 7.41 (club tournament games)</th>' : ''}</tr></thead><tbody>
       ${tm.players.map((p) => { const pool = t === 'Dota 2' ? dotaPool(n, p.ign, DATA) : null;
         return `<tr><td><b>${esc(p.ign)}</b>${p.captain ? ' <span class="note">(C)</span>' : ''}${p.flags.map((f) => `<div class="note">⚠ ${esc(f)}</div>`).join('')}${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}</td><td>${esc(p.role || '—')}</td><td>${esc(p.club || '—')}</td>
@@ -2672,7 +2680,7 @@ function oppCardHtml(a, plan, ours, dp = null) {
     <div class="tw"><table><thead><tr><th>Player</th><th>Role / club</th>${a.title === 'Dota 2' ? '<th>Most played (club games since 7.41)</th>' : ''}</tr></thead><tbody>${a.roster.map((p) => `<tr><td><b>${esc(p.ign)}</b>${p.captain ? ' (C)' : ''}${p.flags.length ? ' <span class="note">⚠</span>' : ''}</td><td>${esc([p.role, p.club].filter(Boolean).join(' · ') || '—')}${p.pool?.lane ? `<div class="note">${esc(p.pool.lane)}</div>` : ''}</td>${a.title === 'Dota 2' ? `<td>${p.pool?.n ? `${p.pool.top.map((h) => `${esc(h.name)} <span class="note">${h.games}</span>`).join(', ')}<div class="note">${p.pool.n} games${p.pool.probable ? ' · account probable' : ''}</div>` : '<span class="note">no data</span>'}</td>` : ''}</tr>`).join('')}</tbody></table></div>
     ${(() => { const bk = FEAT.draftRoom && ['MLBB', 'MLBB Women'].includes(a.title) ? drUi().bookFor(a.title, a.nation) : null; return bk ? `<div class="h3">Draft book (Draft Room, v${bk.version}, ${bk.status === 'approved' ? `approved by ${esc(bk.approvedBy)}` : 'draft, not approved'})</div><ul class="plain"><li>Bans: ${esc(bk.bans.join(', ') || '—')}</li><li>Protect: ${esc(bk.protect.join(', ') || '—')}</li><li>Flex: ${esc(bk.flex.join(', ') || '—')}</li>${bk.blue ? `<li>Blue: ${esc(bk.blue)}</li>` : ''}${bk.red ? `<li>Red: ${esc(bk.red)}</li>` : ''}</ul>` : ''; })()}
     ${draftPlanHtml(dp)}
-    ${a.contested.length ? `<div class="h3">Heroes both sides play (club data)</div><p class="note">A first-phase decision: ban it, or take it first. Not a verdict on who plays it better.</p><ul class="plain">${a.contested.map((c) => `<li><b>${esc(c.hero)}</b> — ${esc(c.them)} ${c.theirGames} games · our ${esc(c.us)} ${c.ourGames}</li>`).join('')}</ul>` : ''}
+    ${a.contested.length ? `<div class="h3">Heroes both sides play (club data)</div><p class="note">A first-phase decision: ban it, or take it first. Not a verdict on who plays it better.</p>${bothPlay(a.contested)}` : ''}
     ${a.banCandidates.length ? `<div class="h3">Most-played heroes — ban candidates</div><ul class="plain">${a.banCandidates.map((b) => `<li><b>${esc(b.hero)}</b> — ${esc(b.player)}, ${b.games} of ${b.of} games${b.probable ? ' <span class="note">(account probable)</span>' : ''}</li>`).join('')}</ul><p class="note">Presence in club games, not proof they will draft it for the national team.</p>` : ''}
     <div class="h3">What we know · staff tier: ${esc(a.tier)}</div>${a.tierWhy ? `<p class="note">${esc(a.tierBy)}: ${esc(a.tierWhy)}</p>` : ''}
     ${a.observed.length || a.hypotheses.length || a.vods.length ? `<ul class="plain">${a.observed.map((n) => `<li>${tag('k-observed', 'observed')} ${esc(n.note)} <span class="note">— ${esc(n.source)}, ${esc(n.date)}</span>${n.stale ? ` ${tag('c-Low', `${n.ageDays} days old · re-check`)}` : ''}</li>`).join('')}${a.hypotheses.map((n) => `<li>${tag('k-hypothesis', 'unconfirmed')} ${esc(n.note)} <span class="note">— ${esc(n.source)}</span></li>`).join('')}${a.vods.map((v) => `<li>${tag('k-observed', 'VOD')} <a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.event)}</a>: ${esc(v.takeaway)}</li>`).join('')}</ul>` : '<p class="note">No notes or reviewed VODs yet.</p>'}
@@ -2790,7 +2798,7 @@ function render() {
   document.documentElement.lang = S.lang;
   if (S.lang === 'id') {
     translateDom(document.querySelector('header.top'), 'id'); translateDom($('#main'), 'id');
-    if (ORIGINAL_LANG_VIEWS.test(view)) $('#main').insertAdjacentHTML('afterbegin', '<p class="note lang-note">Catatan: temuan analisis otomatis, catatan staf, nama dan sumber data ditampilkan dalam bahasa aslinya (Inggris).</p>');
+    if (ORIGINAL_LANG_VIEWS.test(view)) $('#main').insertAdjacentHTML('afterbegin', '<p class="note lang-note">Catatan staf dan sumber data tampil dalam bahasa aslinya.</p>');
   }
   if (S.lang !== 'id') pluralDom($('#main'));
   // V1.63: every day on screen reads "23 Nov" (last, so the translations above still match the original text).
@@ -2829,8 +2837,10 @@ function centreTab() {
   bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
 }
 // Views that show engine findings or data notes, which stay in English.
-const ORIGINAL_LANG_VIEWS = /^(dota-team|dota-post|dota-scout|dota-draft|dota-review|pubgm-(team|log|rivals|sim|review)|comp-nation|comp-card|comp-rosters|staff-sources|staff-rules)/;
-const setMsg = (id, text, cls = '') => { const el = document.getElementById(id); if (el) { el.textContent = id === 'dailyMsg' ? dailyText(text, S.lang) : S.lang === 'id' ? (trId(text) ?? text) : plural(text); el.className = `msg ${cls}`; MSGS.set(id, { text: el.textContent, cls: el.className, at: Date.now() }); } };
+const ORIGINAL_LANG_VIEWS = /^(comp-nation|comp-card|comp-rosters|staff-sources|staff-rules)/;   // researched notes and sources: English as found
+// A message in the reader's language, with its dates written like everywhere else (V1.64).
+const msgText = (id, text) => niceDates(id === 'dailyMsg' ? dailyText(text, S.lang) : S.lang === 'id' ? (trId(text) ?? text) : plural(text), S.lang, localDay());
+const setMsg = (id, text, cls = '') => { const el = document.getElementById(id); if (el) { el.textContent = msgText(id, text); el.className = `msg ${cls}`; MSGS.set(id, { text: el.textContent, cls: el.className, at: Date.now() }); } };
 // V1.64: a save comes back as new data a moment later and redraws the page. What was just said ("Saved.", or what is
 // wrong with the form) stays readable then: eight seconds, a mistake one minute. A click or another page clears it.
 const MSGS = new Map();
@@ -3081,17 +3091,17 @@ async function onClick(e) {
     } catch (err) { setMsg('poolMsg', err.message, 'err'); }
   }
   if (t.dataset.trWeeks) { S.trWeeks = Number(t.dataset.trWeeks); render(); return; }
-  if (t.dataset.copy) { const txt = t.dataset.copy === 'match' ? MATCH_TEMPLATE : FIGHT_TEMPLATE; try { await navigator.clipboard.writeText(txt); t.textContent = 'Copied'; } catch { const ta = t.dataset.copy === 'match' ? $('#lMatches') : $('#lFights'); ta.value = txt; ta.select(); } }
+  if (t.dataset.copy) { const txt = t.dataset.copy === 'match' ? MATCH_TEMPLATE : FIGHT_TEMPLATE; try { await navigator.clipboard.writeText(txt); t.textContent = msgText('', 'Copied'); } catch { const ta = t.dataset.copy === 'match' ? $('#lMatches') : $('#lFights'); ta.value = txt; ta.select(); } }
   if (id === 'lSave') {
     const { rows, fights, errs } = checkPubgmImport(val('lMatches').trim(), val('lFights').trim());
     const box = document.getElementById('lMsg');
-    if (errs.length) { box.className = 'msg err'; box.innerHTML = `<b>${errs.length} problem(s), nothing saved:</b><ul class="plain">${errs.slice(0, 8).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`; return; }
+    if (errs.length) { box.className = 'msg err'; box.innerHTML = `<b>${esc(msgText('', `${errs.length} problem(s), nothing saved:`))}</b><ul class="plain">${errs.slice(0, 8).map((x) => `<li>${esc(msgText('', x))}</li>`).join('')}</ul>`; return; }
     const mr = tagOrigin(rows, 'operational'), fr = tagOrigin(fights, 'operational');
     if (S.db) {
       try { if (mr.length) await S.db.collection('pubgm_logs').add({ kind: 'matches', origin: 'operational', rows: mr, at: new Date().toISOString() }); if (fr.length) await S.db.collection('pubgm_logs').add({ kind: 'fights', origin: 'operational', rows: fr, at: new Date().toISOString() }); }
-      catch (err) { box.className = 'msg err'; box.textContent = `Could not save to the shared log (${err.code || err.message}). Check that you have edit access.`; return; }
+      catch (err) { setMsg('lMsg', `Could not save to the shared log (${err.code || err.message}). Check that you have edit access.`, 'err'); return; }
     } else { S.pubgm.logged.matches.push(...mr); S.pubgm.logged.fights.push(...fr); }
-    render(); const b2 = document.getElementById('lMsg'); if (b2) { b2.className = 'msg ok'; b2.textContent = `Saved ${mr.length} match rows and ${fr.length} fight rows as operational data.`; }
+    render(); setMsg('lMsg', `Saved ${mr.length} match rows and ${fr.length} fight rows.`, 'ok');
   }
   if (id === 'sRun') {
     const c = S.pubgm.sim; c.matches = Math.max(1, Math.min(24, +val('sN') || 6)); c.ourPts = +val('sOur') || 0; c.rival = val('sRival'); c.rivalPts = +val('sRivalPts') || 0;

@@ -4,6 +4,7 @@
 // 2) Feedback: staff rate each AI output (useful / not useful / wrong, with a reason) and the hub keeps the
 //    before / after when a coach edits an AI draft. These records are what later team preferences and quality
 //    reports are built from. Kept with the scouting notes (kind "ai_feedback"): no database change.
+import { localDay } from './dates.js';
 import { hasContactNumber } from './pii.js';
 
 const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ');
@@ -32,7 +33,7 @@ export function aiFeedback({ title, feature, ref, rating, reason = '', by }, now
   if (hasContactNumber(r)) throw new Error('Remove phone or ID numbers.');
   if (!norm(by)) throw new Error('Who is giving feedback is required.');
   return { id: `FB-${now.toISOString().replace(/\D/g, '').slice(0, 14)}-${Math.random().toString(36).slice(2, 6)}`, kind: 'ai_feedback', title, nation: '', feature, ref: norm(ref).slice(0, 120),
-    rating, reason: r, by: norm(by), date: now.toISOString().slice(0, 10), at: now.toISOString(), origin: 'operational' };
+    rating, reason: r, by: norm(by), date: localDay(now), at: now.toISOString(), origin: 'operational' };
 }
 // A coach changed an AI draft before approving it: the change itself is the most useful signal.
 export function aiEdit({ title, feature, ref, before, after, by }, now = new Date()) {

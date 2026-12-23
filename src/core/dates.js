@@ -6,6 +6,10 @@ export function localDay(d = new Date()) {
   const parts = Object.fromEntries(jakarta.formatToParts(d).map(({ type, value }) => [type, value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
+// A saved moment ("2026-12-22T19:30:00Z") as the team's day and clock: at 02:30 in Jakarta it is already the 23rd.
+export const dayAt = (at) => { const d = new Date(at || NaN); return Number.isNaN(d.getTime()) ? String(at || '').slice(0, 10) : localDay(d); };
+const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false });
+export const clockAt = (at) => { const d = new Date(at || NaN); return Number.isNaN(d.getTime()) ? String(at || '') : `${clock.format(d)} WIB`; };
 export const shiftDay = (iso, n) => new Date(Date.parse(iso) + n * 86400000).toISOString().slice(0, 10);
 
 // V1.63 one way to write a day on screen: "23 Nov", with the year only when it is not this year. Records, downloads

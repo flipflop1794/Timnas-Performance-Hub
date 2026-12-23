@@ -89,7 +89,7 @@ test('coach: the title\'s streak, their login, the milestones on Scrim reports; 
   assert.match(row.querySelector('.ach-mini').textContent, /🔥2 ✅2/);
   await f.go('reports-all');
   await f.wait(() => /Coaches' logins/.test(f.text()));
-  assert.match(f.text(), /🔥 2/); assert.match(f.text(), /Coach Honjaw \(MLBB\) ✅1/);
+  assert.match(f.text(), /🔥 2/); assert.match(f.text(), /days in a row:[^.]*Coach Honjaw \(MLBB\) 1/);
   assert.equal(f.d.querySelector('.panel.ach'), null);
 });
 

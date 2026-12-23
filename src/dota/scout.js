@@ -60,10 +60,10 @@ export function scoutingReport(agg, heroes, ourPools = []) {
   const contested = [];
   for (const op of players) for (const e of op.pool.slice(0, 6).filter((x) => x.games >= 4)) for (const us of ourPools) {
     const m = us.pool.find((x) => x.hero === e.hero && x.games >= 4);
-    if (m) contested.push({ hero: e.hero, name: e.name, them: `${op.player} ${e.games}g`, us: `${us.player} ${m.games}g` });
+    if (m) contested.push({ hero: e.hero, name: e.name, them: op.player, theirGames: e.games, us: us.player, ourGames: m.games });
   }
   if (contested.length) F.push(finding({ title: `${contested.length} heroes sit in both our and their comfort pools`, kind: 'inferred', area: 'draft', lens: 'strategic', severity: -1, n: contested.length, sources: src, tags: ['club', 'contested'],
-    detail: contested.map((c) => `${c.name} (${c.us} / ${c.them})`).join('; '), data: contested }));
+    detail: contested.map((c) => `${c.name} (${c.us} ${c.ourGames}g / ${c.them} ${c.theirGames}g)`).join('; '), data: contested }));
   // Tempo: average game length.
   const durs = players.filter((p) => p.games >= 15).map((p) => p.avgDur);
   if (durs.length) {

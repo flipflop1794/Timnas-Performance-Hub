@@ -203,7 +203,7 @@ test('V1.17: result screen and draft picked together → the draft is recognised
   for (let i = 0; i < 55 && h.calls.length < 3; i++) await wait(50);
   await wait(50);
   assert.deepEqual(h.calls.map((c) => c.action), ['scoreboard', 'scoreboard', 'draft']);
-  assert.match(h.d.getElementById('capMsg-MLBB').textContent, /draft read: heroes filled/);
+  assert.match(h.d.getElementById('capMsg-MLBB').textContent, /Draft read: heroes filled/);
   assert.match(h.text(), /Draft/, 'the draft table is shown on the check screen');
   const sugg = h.d.getElementById('main').textContent;
   for (const hero of truth) assert.ok(sugg.includes(hero), `${hero} offered from the draft`);

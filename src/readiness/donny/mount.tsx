@@ -13,6 +13,9 @@ import { type AppCtx, AppContext, fmtTanggal, Ikon, labelOtoritas, labelPeran } 
 import donnyCss from '../../../vendor/donny-monitoring/web/src/styles.css';
 import { createDonnyStore, fromRows, toRows, type HubDb } from './store.js';
 
+// What the hub adds around Coach Donny's screens follows the hub's language; the screens themselves are Coach Donny's.
+const L = (en: string, id: string) => (document.documentElement.lang === 'id' ? id : en);
+
 // Hub staff keys whose user id in his team list differs from the first name.
 export const HUB_TO_DONNY: Record<string, string> = { aufa: 'aufa', donny: 'donny', fayad: 'muslih' };
 
@@ -106,17 +109,17 @@ function Shell({ store, person, demo, saved }: { store: Store; person: HubPerson
               );
             })}
           </nav>
-          <label className="kelompok hub-for"><span>Enter for an athlete (staff entry)</span>
+          <label className="kelompok hub-for"><span>{L('Enter for an athlete (staff entry)', 'Isi untuk atlet (oleh staf)')}</span>
             <select value={forAthlete} onChange={(e) => enterFor(e.target.value)}>
-              <option value="">— Staff screens —</option>
+              <option value="">{L('Staff screens', 'Layar staf')}</option>
               {athletes.map((a) => <option key={a.id} value={a.id}>{a.nama}{a.kelompok ? ` · ${a.kelompok}` : ''}</option>)}
             </select>
           </label>
-          <div className="side-foot">{demo ? 'Demo sandbox: Coach Donny\'s sample data, not saved.' : saved ? 'Saved in the Timnas Hub database. Staff only.' : 'Not saved: this page has no database (open the hub website to save).'}</div>
+          <div className="side-foot">{demo ? L('Demo sandbox: Coach Donny\'s sample data, not saved.', 'Mode demo: data contoh Coach Donny, tidak tersimpan.') : saved ? L('Saved in the Timnas Hub database. Staff only.', 'Tersimpan di database Timnas Hub. Khusus staf.') : L('Not saved: this page has no database (open the hub website to save).', 'Tidak tersimpan: halaman ini tanpa database (buka website hub untuk menyimpan).')}</div>
         </aside>
         <div className="main">
-          {forAthlete && athleteMember && <div className="spanduk-contoh hub-entry" role="note"><b>Staff entry for {ctx.nama(forAthlete)}.</b> You are filling in this athlete's own screens on their behalf. <button className="link" onClick={() => enterFor('')}>Back to staff screens</button></div>}
-          {demo && <div className="spanduk-contoh" role="note"><b>Data contoh.</b> Generated sample data for the demo sandbox, not real athlete data.</div>}
+          {forAthlete && athleteMember && <div className="spanduk-contoh hub-entry" role="note"><b>{L('Staff entry for', 'Diisi staf untuk')} {ctx.nama(forAthlete)}.</b> {L('You are filling in this athlete\'s own screens on their behalf.', 'Anda mengisi layar milik atlet ini atas namanya.')} <button className="link" onClick={() => enterFor('')}>{L('Back to staff screens', 'Kembali ke layar staf')}</button></div>}
+          {demo && <div className="spanduk-contoh" role="note"><b>Data contoh.</b> {L('Generated sample data for the demo sandbox, not real athlete data.', 'Data buatan untuk mode demo, bukan data atlet sungguhan.')}</div>}
           <header className="top">
             <span className="tanggal">{fmtTanggal(ctx.hariIni)}</span>
             {person.isAdmin && !forAthlete && (
@@ -144,6 +147,7 @@ function Shell({ store, person, demo, saved }: { store: Store; person: HubPerson
 export const SCOPED = String(donnyCss).replace(/:root\b/g, ':host').replace(/(^|\})\s*(html|body)\s*\{/g, '$1 .shadow-body {');
 const HUB_FIT = `.shadow-body{display:block;font-family:"Plus Jakarta Sans",system-ui,sans-serif}.hub-embedded{min-height:640px;height:auto}.hub-embedded .side{position:sticky;top:0;align-self:flex-start;max-height:100vh;overflow:auto}
 .hub-for{margin-top:12px}.hub-entry{background:#ffc940;color:#2b1d00}.hub-note{padding:18px;border:1px solid #6b3a40;background:#2a0d11;color:#fff;border-radius:6px;font:14px/1.5 system-ui,sans-serif}
+@media (max-width:1600px){.grid-2[style*="2.2fr"]{grid-template-columns:minmax(0,1fr)!important}}
 @media (max-width:760px){.hub-embedded{display:block}.hub-embedded .side{position:static;max-height:none}}`;
 
 export type Mounted = { node: HTMLElement; store: Store; root: Root; unmount(): void };

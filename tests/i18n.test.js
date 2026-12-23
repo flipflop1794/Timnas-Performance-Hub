@@ -50,7 +50,7 @@ test('page in Bahasa Indonesia: toggle, stable redraws, option values kept, logi
   const pick = d.getElementById('tourT'); pick.value = 'Dota 2'; pick.dispatchEvent(new dom.window.Event('change', { bubbles: true })); await wait();
   assert.match(main(), /Runbook hari pertandingan — Dota 2/); assert.match(main(), /Pekan turnamen/);
   d.getElementById('wmD').value = '2026-12-01'; d.getElementById('wmAdd').click(); await wait();
-  assert.equal(d.getElementById('wmAddMsg').textContent, 'Date must fall within WEC (2026-12-15 to 2026-12-20).'); // validation messages stay in English
+  assert.equal(d.getElementById('wmAddMsg').textContent.replace(/ 2026/g, ''), 'Tanggal harus dalam WEC (15–20 Des).'); // V1.64: messages are translated too
   d.getElementById('langBtn').click(); await wait();
   assert.equal(d.documentElement.lang, 'en'); assert.match(main(), /Match-day runbook — Dota 2/);
 });
@@ -61,7 +61,7 @@ test('V1.9 report pages and title hubs are translated; data and option values st
   const d = dom.window.document; const go = async (h) => { dom.window.location.hash = h; dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange')); await wait(); };
   const main = () => d.getElementById('main').textContent;
   assert.equal(d.documentElement.lang, 'id', 'Bahasa Indonesia is the default');
-  assert.match(main(), /Laporan scrim/); assert.match(main(), /Sesi 7 h/);
+  assert.match(main(), /Laporan scrim/); assert.match(main(), /7 hari terakhir\s*Sesi/);
   await go('dota-reports'); assert.match(main(), /Isi laporan scrim — Dota 2/); assert.match(main(), /Simpan laporan/); assert.match(main(), /Game menang/); assert.match(main(), /Satu perubahan konkret|Satu perubahan untuk sesi berikutnya/);
   assert.equal(d.getElementById('rp-Dota_2-roster').options[0].value, 'Full national roster', 'option values stay English');
   assert.match(d.querySelector('[data-rp-prog="Dota_2"][data-v="1"]').textContent, /1 Jauh/); assert.equal(d.querySelector('[data-rp-prog="Dota_2"][data-v="1"]').title, 'Jauh dari rencana');

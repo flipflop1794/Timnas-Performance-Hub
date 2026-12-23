@@ -2,6 +2,7 @@
 // runbook. The hub fills what the staff already hold (tier, notes, reviewed VODs, roster, Dota pools);
 // the title coach writes the plan. Draft until the title's focus owner (or title coach) approves it.
 
+import { localDay } from './dates.js';
 import { dotaPool } from './rosters.js';
 import { formOf } from './competitors.js';
 
@@ -13,7 +14,7 @@ const LANE = { 1: 'safe lane', 2: 'mid', 3: 'off lane', 4: 'jungle' };
 
 // ours (Dota): our five's pools ({ player, pool: [{ hero, name, games }] }), for heroes both sides play.
 // asOf: YYYY-MM-DD, for the age of each note.
-export function autoCard({ title, nation, per, team, data, heroes = {}, ours = [], asOf = new Date().toISOString().slice(0, 10), rivals = [] }) {
+export function autoCard({ title, nation, per, team, data, heroes = {}, ours = [], asOf = localDay(), rivals = [] }) {
   const notes = (per?.notes || []).map((n) => ({ ...n, ageDays: n.date ? age(n.date, asOf) : null, stale: !!n.date && age(n.date, asOf) > STALE_DAYS }));
   const roster = (team?.players || []).map((p) => {
     const pool = title === 'Dota 2' ? dotaPool(nation, p.ign, data) : null;

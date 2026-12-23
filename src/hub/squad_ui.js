@@ -75,8 +75,9 @@ export function squadUi({ S, esc, tag, reviewLine = () => '' }) {
         : T(`Last ${xs.length} sessions, newest last: won ${n('w')}, drawn ${n('d')}, lost ${n('l')}`, `${xs.length} sesi terakhir, terbaru di kanan: menang ${n('w')}, seri ${n('d')}, kalah ${n('l')}`);
     return `<span class="last5" role="img" aria-label="${esc(say)}">${'<i class="o"></i>'.repeat(Math.max(0, 5 - xs.length))}${xs.map((x) => `<i class="${x.k}" title="${esc(`${day(x.date)} vs ${x.partner}: ${x.result}`)}">${x.k === 'p' ? x.points ?? '–' : L[x.k]}</i>`).join('')}</span>`;
   }
-  function week(title, asOf) {
-    const W = weekOf(title, S, asOf); const on = W.filter((x) => x.n).length;
+  const week = (title, asOf) => strip(weekOf(title, S, asOf));
+  function strip(W) {
+    const on = W.filter((x) => x.n).length;
     return `<span class="wk" role="img" aria-label="${esc(T(`Practised on ${on} of the last 7 days`, `Latihan di ${on} dari 7 hari terakhir`))}">${W.map((x) => `<i class="${x.n > 1 ? 'on x2' : x.n ? 'on' : ''}" title="${esc(`${day(x.day)}: ${x.n} ${T(`session${x.n === 1 ? '' : 's'}`, 'sesi')}`)}">${weekdayOf(x.day, S.lang)[0]}</i>`).join('')}</span>`;
   }
   const meter = (v, label) => `<span class="meter" role="img" aria-label="${esc(label)}"><i style="width:${Math.max(0, Math.min(100, v))}%"></i><u style="left:${PQ_TARGET}%"></u></span>`;
@@ -105,5 +106,5 @@ export function squadUi({ S, esc, tag, reviewLine = () => '' }) {
       <div class="th-k th-w">${T('Last 7 days', '7 hari terakhir')}${week(title, asOf)}</div>
       ${c ? `<div class="th-k">${esc(c.event.short)}<b>${c.state === 'now' ? T(`Day ${c.day} of ${c.total}`, `Hari ${c.day} dari ${c.total}`) : T(`${c.days} day${c.days === 1 ? '' : 's'}`, `${c.days} hari`)}</b></div>` : ''}</section>`;
   }
-  return { season, board, teamHead, last5, week, meter, when };
+  return { season, board, teamHead, last5, week, strip, meter, when };
 }
