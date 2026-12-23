@@ -54,7 +54,7 @@ if (HUB_USER && !HUB_USER.staffKey) {
   STAFF.push({ id: 'user', name: HUB_USER.name, role: HUB_USER.roles.map((r) => ROLE_LABEL[r] || r).join(', '), focus: HUB_USER.titles.length ? HUB_USER.titles : WEC_TITLES.map((t) => t.id) });
 }
 import { staffObservation, recommendationRecord } from '../core/records.js';
-import { FIELDS, FIELD_SOURCE, TIERS, board as rivalBoard, rivalNote, crossTitle, nationProfile, coverage, formOf, fieldForm, FORM_READ, formKey, rivalResult, retireResult, isNote } from '../core/competitors.js';
+import { TIERS, board as rivalBoard, rivalNote, crossTitle, nationProfile, coverage, formOf, fieldForm, FORM_READ, formKey, rivalResult, retireResult, isNote, fieldsOf, nextField, rosterWatch, rivalEvents, mainEvent, WATCH_DAYS } from '../core/competitors.js';
 import { planScrim, completeScrim, summary as scrimSummary, FORMATS, KINDS as SCRIM_KINDS } from '../core/scrims.js';
 import { defaultRunbook, tLabel, wecMatch, tick, setResult, gameNote, markApplied, REPORTED_SCHEDULE, onTracker } from '../core/matchday.js';
 import { VOD_TAGS, vod, reviewVod, LEVELS, partner as partnerRec, partnerStats, AREAS, GOAL_STATUS, goal as goalRec, updateGoal, plan as newPlan } from '../core/library.js';
@@ -66,13 +66,14 @@ import { seasonUi } from './season_ui.js';
 import { scrimReport, addNote as reportNote, byDay as reportDays, reportSummary, reportsCsv, reportsSheets, tableCsv, scrimLogCsv, resultText, reportWhatsApp, GAME_SPEC, PROGRESS, ROSTER_PLAYED, FIX_CHECK } from '../core/reports.js';
 import { isScrimLog, TIME_SLOTS } from '../core/scrim_log.js';
 import { makeXlsx } from '../core/xlsx.js';
-import { seedRosters, effective, editPlayers, recordCheck, checkStatus, dotaPool, ACCOUNT_KIND, ROLE_HINT, rosterKey, CHECK_EVERY_DAYS } from '../core/rosters.js';
+import { seedRosters, effective, editPlayers, recordCheck, newRoster, checkStatus, fromWec, dotaPool, ACCOUNT_KIND, ROLE_HINT, rosterKey, CHECK_EVERY_DAYS } from '../core/rosters.js';
 import { loadReadiness, READINESS_SLOT } from '../readiness/contract.js';
 import { mockProvider, MOCK_TITLES } from '../readiness/mockProvider.js';
 import { donnyProvider, httpSource, DONNY_REPO } from '../readiness/donnyProvider.js';
 import { LOST, lazyPart } from './lazy.js';
 import { readinessView } from '../readiness/view.js';
 import { translateDom, dateDom, tr as trId, plural, pluralDom } from './i18n.js';
+import { NATIONS_ID } from '../core/nations.js';
 import { icon, MONO } from './icons.js';
 import { autoCard, cardPlan, approveCard, cardMarkdown, cardWhatsApp } from '../core/oppcard.js';
 import { draftPlan, lineText, draftPlanText, dataDepth, LOW as LOW_SAMPLE } from '../core/draft_plan.js';
@@ -138,7 +139,7 @@ const S = {
   roster: { 'Dota 2': ['Whitemon', 'Fbz', 'Jhocam', 'jikroy', 'Mikoto'], 'PUBG Mobile': ['AKxSatarrrGOLD', 'AKxAmetzGOLD', 'AKxVinzGOLD', 'AKxZaoo7GOLD'],
     MLBB: ['Aran', 'Kevin', 'Drichel', 'Lyoni', 'Jull.'], 'MLBB Women': ['Cinnyyy', 'Chel', 'Fumi Eko', 'Vival', 'Vivian'], eFootball: ['ELGA'], CS2: playersOf('CS2').map((x) => x.nick), 'CS2 Women': playersOf('CS2 Women').map((x) => x.nick) },
   rivals: [], tiers: {}, scrims: [], reports: [],
-  runbooks: {}, wecMatches: [], tourTitle: nextEvent(localDay())?.titles[0] || 'Dota 2', tourMatch: null, vods: [], partners: [], plans: {}, planTitle: 'Dota 2', planPlayer: null, lang: (() => { try { return localStorage.getItem('hub-lang') === 'en' ? 'en' : 'id'; } catch { return 'id'; } })(), /* V1.21: Bahasa Indonesia unless the viewer chose English */ rd: { title: 'All titles', date: localDay(), data: null, key: null }, rivalSeed: seedRosters(DATA.rivalRosters), rosterEdits: {}, oppCards: {}, crTitle: 'Dota 2', crNation: 'All', ocTitle: 'Dota 2', ocNation: 'Mongolia', compNation: 'Egypt', compAllEf: false, briefDate: localDay(),
+  runbooks: {}, wecMatches: [], tourTitle: nextEvent(localDay())?.titles[0] || 'Dota 2', tourMatch: null, vods: [], partners: [], plans: {}, planTitle: 'Dota 2', planPlayer: null, lang: (() => { try { return localStorage.getItem('hub-lang') === 'en' ? 'en' : 'id'; } catch { return 'id'; } })(), /* V1.21: Bahasa Indonesia unless the viewer chose English */ rd: { title: 'All titles', date: localDay(), data: null, key: null }, rivalSeed: seedRosters(DATA.rivalRosters), rosterEdits: {}, oppCards: {}, crTitle: '', crNation: 'All', ocTitle: '', ocNation: '', compNation: '', compEvent: '', compAllEf: false, briefDate: localDay(),
   showAll: (() => { try { return localStorage.getItem('hub-showall') === '1'; } catch { return false; } })(),
   well: { checkins: [], loads: [] }, wellTitle: 'Dota 2', wellDate: localDay(),
   selMatch: 9057681759, selNation: 'MGL', selDay: null, freshPools: {}, importReport: null, lastFlag: null,
@@ -544,13 +545,13 @@ function attentionItems(me) {
     add('now', 'Changes from the event review to finish', x.open.length, [...new Set(x.open.map((c) => c.title))].join(', '), '#tour-review', 'Open the review'); }
   // V1.64 our own rosters: a proposed change to apply, then the ones nobody confirmed in the last 30 days.
   if (FEAT.reviews) { const x = rcUi().todo(mine); add('today', 'Roster changes to apply', x.apply.length, x.apply.join(', '), `#${TEAM_TAB[x.apply[0]]}`, 'Open the roster'); add('week', 'Rosters to confirm', x.confirm.length, x.confirm.join(', '), `#${TEAM_TAB[x.confirm[0]]}`, 'Confirm the roster'); }
-  // Rivals: a changed roster in the last 14 days, and weekly roster checks that are due.
+  // Rivals of the next event: a changed roster in the last 14 days, and (from 60 days before it) weekly roster checks that are due.
   const since = shiftDay(t0, -RIVAL_CHANGE_DAYS); const rivalTitles = mine.filter((t) => t !== 'eFootball');
-  const teams = rivalTitles.flatMap((title) => (FIELDS[title] || []).map((nation) => ({ title, nation, tm: rosterOf(title, nation) }))).filter((x) => x.tm);
+  const teams = rivalTitles.flatMap((title) => (nextField(title, t0)?.nations || []).map((nation) => ({ title, nation, tm: rosterOf(title, nation) }))).filter((x) => x.tm);
   const changed = teams.filter((x) => checkStatus(x.tm, t0).changed.some((c) => c.date >= since));
   add('today', 'Rival rosters changed in the last 14 days', changed.length, changed.map((x) => `${x.nation} (${SHORT[x.title] || x.title})`).join(', '), '#comp-rosters', 'Re-check scouting');
   // Grouped per title, so a batch of seeded rosters reads as "CS2: 11" instead of one long count.
-  const due = teams.filter((x) => checkStatus(x.tm, t0).due);
+  const due = teams.filter((x) => rosterWatch(x.title, t0).includes(x.nation) && checkStatus(x.tm, t0).due);
   const dueBy = [...new Set(due.map((x) => x.title))].map((ti) => `${SHORT[ti] || ti}: ${due.filter((x) => x.title === ti).length}`).join(' · ');
   add('week', 'Rival roster checks due (weekly)', due.length, dueBy, '#comp-rosters', 'Check rosters');
   const order = { now: 0, today: 1, week: 2 };
@@ -640,7 +641,7 @@ const RIVAL_CHANGE_DAYS = 14;
 function rivalChangesToday(me) {
   const mine = me.id === 'aufa' || me.id === 'user' ? me.focus : WEC_TITLES.map((t) => t.id);
   const since = shiftDay(today(), -RIVAL_CHANGE_DAYS);
-  const rows = mine.filter((t) => t !== 'eFootball').flatMap((title) => (FIELDS[title] || []).flatMap((nation) => {
+  const rows = mine.filter((t) => t !== 'eFootball').flatMap((title) => (nextField(title, today())?.nations || []).flatMap((nation) => {
     const tm = rosterOf(title, nation); if (!tm) return [];
     return checkStatus(tm, today()).changed.filter((c) => c.date >= since).map((c) => ({ title, nation, c }));
   })).sort((a, b) => b.c.date.localeCompare(a.c.date) || a.title.localeCompare(b.title));
@@ -693,18 +694,20 @@ V.board = () => {
 const sid = (x) => x.replace(/[^A-Za-z0-9_\-.]/g, '_');
 // V1.21: one public result line (event podium or nation result), with club / to-confirm flags.
 const MEDAL_ID = { Gold: 'Emas', Silver: 'Perak', Bronze: 'Perunggu' }; const medalWord = (m) => (S.lang === 'id' && MEDAL_ID[m]) || m;   // "Gold" is also the gold in a game: that one stays
-const formLine = (f) => `<div>${tag(f.result === 'Gold' ? 'c-Blocked' : f.podium ? 'c-Medium' : 'k-observed', f.podium ? medalWord(f.result) : f.event)} ${f.podium ? esc(f.event) : esc(f.result)}${f.club ? ` ${tag('c-Low', 'club')}` : ''}${f.check ? ` ${tag('c-Low', 'to confirm')}` : ''} <span class="note">— ${esc(f.date)} · ${esc(f.source)}${f.staff ? ` · entered by ${esc(f.by)}` : ''}</span></div>`;
+const formLine = (f) => `<div>${tag(f.podium ? `medal ${f.result.toLowerCase()}` : 'k-observed', f.podium ? medalWord(f.result) : f.event)} ${f.podium ? esc(f.event) : esc(f.result)}${f.club ? ` ${tag('c-Low', 'club')}` : ''}${f.check ? ` ${tag('c-Low', 'to confirm')}` : ''} <span class="note">— ${esc(f.date)} · ${esc(f.source)}${f.staff ? ` · entered by ${esc(f.by)}` : ''}</span></div>`;
 const noteLine = (n) => `<div>${tag(`k-${n.kind}`, n.kind)} ${esc(n.note)} <span class="note">— ${esc(n.source)}, ${esc(n.date)}${n.by ? `, ${esc(n.by)}` : ''}</span></div>`;
 // First few lines, the rest folded so a long history does not push the table off the screen.
 const firstOf = (xs, k, line) => `${xs.slice(0, k).map(line).join('')}${xs.length > k ? `<details><summary class="note">${xs.length - k} more</summary>${xs.slice(k).map(line).join('')}</details>` : ''}`;
-function fieldFormPanel(title) {
-  const F = fieldForm(title, S.rivals);
+function fieldFormPanel(title, ev = fieldsOf(title)[0]) {
+  const field = ev?.nations || []; const F = fieldForm(title, S.rivals, field);
   if (!F.events.length && !F.withResults.length) return '';
-  const inField = (n) => (n && (FIELDS[title] || []).includes(n) ? `<b>${esc(n)}</b>` : esc(n || '—'));
+  const inField = (n) => (n && field.includes(n) ? `<b>${esc(n)}</b>` : esc(n || '—'));
+  const podiums = (list) => `<div class="tw"><table class="text"><thead><tr><th>Event</th>${Object.keys(MEDAL_ID).map((m) => `<th data-no-tr>${medalWord(m)}</th>`).join('')}<th>Note</th></tr></thead><tbody>${list.map((e) => `<tr><td>${esc(e.event)} <span class="note">${esc(e.date)}</span>${e.check ? ` ${tag('c-Low', 'to confirm')}` : ''}</td><td>${inField(e.gold)}</td><td>${inField(e.silver)}</td><td>${(e.bronze || []).map(inField).join(', ') || '—'}</td><td class="note">${esc(e.extra || '')} ${esc(e.source)}</td></tr>`).join('')}</tbody></table></div>`;
+  const NEW = 5; const old = F.events.slice(NEW);
   return `<div class="panel"><h2>Recent results on record — ${esc(title)}</h2>
-    <p class="note">Published national-team results (desk research, read ${esc(FORM_READ)}). Context for the staff, not scouting: it does not count towards scouting coverage. Nations in our WEC field are in bold. "To confirm": read from a summary; open the source before relying on it. "Club": a club result, the players may differ.</p>
-    ${F.events.length ? `<div class="tw"><table class="text"><thead><tr><th>Event</th>${Object.keys(MEDAL_ID).map((m) => `<th data-no-tr>${medalWord(m)}</th>`).join('')}<th>Note</th></tr></thead><tbody>${F.events.map((e) => `<tr><td>${esc(e.event)} <span class="note">${esc(e.date)}</span>${e.check ? ` ${tag('c-Low', 'to confirm')}` : ''}</td><td>${inField(e.gold)}</td><td>${inField(e.silver)}</td><td>${(e.bronze || []).map(inField).join(', ') || '—'}</td><td class="note">${esc(e.extra || '')} ${esc(e.source)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    <p class="note">${F.withResults.length} of ${F.withResults.length + F.without.length} nations in our field have a public result on record.${F.without.length && F.without.length <= 20 ? ` No public result found yet: ${F.without.map(esc).join(', ')}. These are the gaps to fill with VODs and scrim intel.` : ''}</p></div>`;
+    <p class="note">Published national-team results (desk research, read ${esc(FORM_READ)}). Context for the staff, not scouting: it does not count towards scouting coverage. "To confirm": read from a summary; open the source before relying on it. "Club": a club result, the players may differ. <span data-no-tr>${esc(L2(`In bold: nations we may meet at ${ev?.name || 'the next event'}.`, `Tebal: negara yang mungkin kita hadapi di ${ev?.name || 'event berikutnya'}.`))}</span></p>
+    ${F.events.length ? podiums(F.events.slice(0, NEW)) : ''}${old.length ? `<details><summary data-no-tr>${esc(L2(`${old.length} older event${old.length > 1 ? 's' : ''}`, `${old.length} event sebelumnya`))}</summary>${podiums(old)}</details>` : ''}
+    <p class="note" data-no-tr>${esc(L2(`${F.withResults.length} of ${field.length} nations of ${ev?.name || ''} have a public result on record.`, `${F.withResults.length} dari ${field.length} negara di ${ev?.name || ''} punya hasil publik yang tercatat.`))}${F.without.length && F.without.length <= 20 ? ` ${esc(L2(`Nothing found yet: ${F.without.join(', ')}. Fill these gaps with VODs and scrim intel.`, `Belum ditemukan: ${F.without.map(nationLabel).join(', ')}. Isi celah ini dengan VOD dan info scrim.`))}` : ''}</p></div>`;
 }
 // V1.21 iteration 4: when did anything last change for a rival in this title? Staff notes, tier, a roster
 // check that found a change, or a newer public result. Dates as stored (public results may be a month or year).
@@ -726,11 +729,11 @@ const formNoteBtn = (title, f) => (S.mode === 'demo' ? '' : `<div class="rowacts
 function resultsEditor(title) {
   if (S.mode === 'demo') return '';
   const fid = sid(title);
-  const all = (FIELDS[title] || []).flatMap((n) => formOf(title, n, S.rivals));
+  const all = fieldOf(title, S.rivals).all.flatMap((n) => formOf(title, n, S.rivals));
   return `<details id="rrD-${fid}"><summary class="btn">Add, correct or retire a public result</summary>
     <p class="note">For published national-team results only (tournaments, qualifiers, rankings), with a source. Same event and date as an existing line = a correction that replaces it.</p>
     <div class="form">
-      <label class="field" for="rrN-${fid}">Nation<select id="rrN-${fid}">${(FIELDS[title] || []).map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
+      <label class="field" for="rrN-${fid}">Nation<select id="rrN-${fid}">${nationOpts(title)}</select></label>
       <label class="field wide" for="rrE-${fid}">Event<input type="text" id="rrE-${fid}" placeholder="e.g. WEC26 regional qualifier"></label>
       <label class="field" for="rrDt-${fid}">Date, or only the month<input type="text" id="rrDt-${fid}" placeholder="2026-12-16"></label>
       <label class="field" for="rrB-${fid}">By<input type="text" id="rrB-${fid}" value="${esc(meName())}"></label></div>
@@ -808,7 +811,10 @@ function dayPanel(me) {
 function competitorsPanel(title) {
   // V1.27: a scouting note handed over from a Brainstorm session (one-shot pre-fill; the coach still saves it).
   const np = S.notePrefill?.title === title ? S.notePrefill : null; if (np) S.notePrefill = null;
-  const B = rivalBoard(title, S.rivals, S.tiers);
+  // V1.64: the opponents of one event at a time, the next event first; opponents the staff added stand with the next event.
+  const evs = fieldsOf(title); const ev = evs.find((e) => e.id === S.compEvent) || evs[0];
+  if (!ev) return `<div class="panel" data-no-tr><h2>${esc(L2(`Competitors — ${title}`, `Kompetitor — ${title}`))}</h2><p class="empty">${esc(L2('No event with a list of nations yet. Add one in the season calendar.', 'Belum ada event dengan daftar negara. Tambahkan di kalender musim.'))}</p></div>`;
+  const B = rivalBoard(title, S.rivals, S.tiers, [...ev.nations, ...(ev === evs[0] ? fieldOf(title, S.rivals).added : [])], ev.id);
   const big = B.field > 20;
   const shown0 = big ? B.rows.filter((r) => r.notes.length || r.tier !== 'not assessed' || formOf(title, r.nation, S.rivals).length) : B.rows;
   const fid = sid(title);
@@ -816,24 +822,26 @@ function competitorsPanel(title) {
   const ch = Object.fromEntries(shown0.map((r) => [r.nation, rivalChanges(title, r.nation, r.notes)]));
   // Default order is the staff's threat tier (board order); "latest change first" puts fresh news on top.
   const shown = recent ? [...shown0].sort((a, b) => (ch[b.nation].last?.date || '').localeCompare(ch[a.nation].last?.date || '') || a.nation.localeCompare(b.nation)) : shown0;
-  const formCell = (r) => { const fm = formOf(title, r.nation, S.rivals); return fm.length ? firstOf(fm, 2, (f) => formLine(f).replace(/<\/div>$/, `${formNoteBtn(title, f)}</div>`)) : '<span class="note">None found</span>'; };
-  return `${fieldFormPanel(title)}<div class="panel"><h2>Competitors — ${esc(title)}</h2>
-    <p class="note">Field: ${B.field} nations (${esc(FIELD_SOURCE)}). ${B.covered} with notes. Threat tiers are staff judgements with a reason, never computed.</p>
+  const formCell = (r) => { const fm = formOf(title, r.nation, S.rivals); return fm.length ? `<td>${firstOf(fm, 2, (f) => formLine(f).replace(/<\/div>$/, `${formNoteBtn(title, f)}</div>`))}</td>` : '<td class="nil"><span class="note">None found</span></td>'; };
+  // How many of our titles a nation enters says something only where the entry lists are published.
+  const many = new Set(shown.map((r) => r.multi)).size > 1;
+  return `<div class="panel"><h2>Competitors — ${esc(title)}</h2>${evSwitch(evs, ev.id)}
+    <p class="note" data-no-tr>${esc(evFrom(ev))} ${esc(L2(`${B.covered} with notes. Threat tiers are staff judgements with a reason, never computed.`, `${B.covered} dengan catatan. Tier ancaman adalah penilaian staf dengan alasan, tidak pernah dihitung.`))}</p>
     <div class="drseg" role="group" aria-label="Sort"><button type="button" data-comp-sort="tier" aria-pressed="${!recent}">By threat tier</button><button type="button" data-comp-sort="recent" aria-pressed="${recent}">Latest change first</button></div>
-    ${shown.length ? `<div class="tw"><table class="comp-t text"><thead><tr><th>Nation</th><th>Staff tier</th><th class="n">Titles entered</th><th>Last change</th><th>What we know</th><th>Recent results</th></tr></thead><tbody>
-      ${shown.map((r) => { const c = ch[r.nation]; return `<tr><td><b>${esc(r.nation)}</b>${c.rosterChanged ? `<br>${tag('c-Blocked', 'roster changed')}` : ''}</td><td>${tag(r.tier === 'main threat' ? 'c-Blocked' : r.tier === 'contender' ? 'c-Low' : r.tier === 'watch' ? 'c-Medium' : 'k-observed', r.tier)}${r.tierBy ? `<br><span class="note">${esc(r.tierBy)}: ${esc(r.tierWhy)}</span>` : ''}</td><td class="n">${r.multi}</td>
+    ${shown.length ? `<div class="tw"><table class="comp-t text"><thead><tr><th>Nation</th><th>Staff tier</th>${many ? '<th class="n">Titles entered</th>' : ''}<th>Last change</th><th>What we know</th><th>Recent results</th></tr></thead><tbody>
+      ${shown.map((r) => { const c = ch[r.nation]; return `<tr><td><b>${esc(r.nation)}</b>${c.rosterChanged ? `<br>${tag('c-Blocked', 'roster changed')}` : ''}${S.mode === 'demo' ? '' : `<br><button class="linkbtn small" type="button" data-card="${esc(title)}|${esc(r.nation)}">Opponent card</button>`}</td><td>${tag(r.tier === 'main threat' ? 'c-Blocked' : r.tier === 'contender' ? 'c-Low' : r.tier === 'watch' ? 'c-Medium' : 'k-observed', r.tier)}${r.tierBy ? `<br><span class="note">${esc(r.tierBy)}: ${esc(r.tierWhy)}</span>` : ''}</td>${many ? `<td class="n">${r.multi}</td>` : ''}
         <td class="note">${c.last ? `${esc(c.last.date)}<br>${esc(CHANGE_LABEL[c.last.what])}` : '—'}</td>
-        <td>${r.notes.length ? firstOf(r.notes, 3, noteLine) : '<span class="note">Nothing yet</span>'}</td><td>${formCell(r)}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">No nation assessed yet.</p>'}
-    ${big ? `<details><summary class="note">Full field (${B.field})</summary><p class="note">${B.rows.map((r) => esc(r.nation)).join(' · ')}</p></details>` : ''}
-    ${S.mode === 'demo' ? '' : `<details id="rvD-${fid}"${np ? ' open' : ''}><summary class="btn">Add a note or set a tier</summary><div class="form">
-      <label class="field" for="rvN-${fid}">Nation<select id="rvN-${fid}">${(FIELDS[title] || []).map((n) => `<option ${np?.nation === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+        ${r.notes.length ? `<td>${firstOf(r.notes, 3, noteLine)}</td>` : '<td class="nil"><span class="note">Nothing yet</span></td>'}${formCell(r)}</tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">No nation assessed yet.</p>'}
+    ${big ? `<details><summary class="note" data-no-tr>${esc(L2(`All ${B.field} nations`, `Semua ${B.field} negara`))}</summary><p class="note" data-no-tr>${B.rows.map((r) => esc(nationLabel(r.nation))).join(', ')}</p></details>` : ''}
+    ${S.mode === 'demo' ? '' : `<div class="acts"><details id="rvD-${fid}"${np ? ' open' : ''}><summary class="btn">Add a note or set a tier</summary><div class="form">
+      <label class="field" for="rvN-${fid}">Nation<select id="rvN-${fid}">${nationOpts(title, np?.nation || '')}</select></label>
       <label class="field" for="rvK-${fid}">Kind<select id="rvK-${fid}"><option value="observed">Observed</option><option value="hypothesis" ${np ? 'selected' : ''}>Hypothesis</option></select></label>
       <label class="field wide" for="rvS-${fid}">Source<input type="text" id="rvS-${fid}" placeholder="VOD link, Liquipedia page, scrim" value="${esc(np?.source || '')}"></label>
       <label class="field" for="rvB-${fid}">By<input type="text" id="rvB-${fid}" value="${esc(STAFF.find((x) => x.id === S.me)?.name || '')}"></label></div>
       <label class="field" for="rvT-${fid}">Note<textarea rows="2" id="rvT-${fid}" placeholder="Roster, style, draft habits, recent results">${esc(np?.note || '')}</textarea></label>
       <div class="toolbar"><button class="btn primary" type="button" data-rival-note="${esc(title)}">Save note</button></div>
       <div class="form"><label class="field" for="tiT-${fid}">Tier<select id="tiT-${fid}">${TIERS.map((t) => `<option>${t}</option>`).join('')}</select></label><label class="field wide" for="tiW-${fid}">Why (required)<input type="text" id="tiW-${fid}"></label></div>
-      <div class="toolbar"><button class="btn" type="button" data-rival-tier="${esc(title)}">Set tier for selected nation</button><span class="msg" id="rvMsg-${fid}"></span></div></details>`}${resultsEditor(title)}</div>${vodPanel(title)}`;
+      <div class="toolbar"><button class="btn" type="button" data-rival-tier="${esc(title)}">Set tier for selected nation</button><span class="msg" id="rvMsg-${fid}"></span></div></details>${resultsEditor(title)}</div>`}</div>${fieldFormPanel(title, ev)}${vodPanel(title)}`;
 }
 function scrimsPanel(title) {
   // V1.27: a session idea handed over from a Brainstorm session (one-shot pre-fill of the plan form).
@@ -864,7 +872,7 @@ function scrimsPanel(title) {
     <label class="field" for="spF-${fid}">Format<select id="spF-${fid}"><option value=""></option>${FORMATS.map((k) => `<option ${title === 'PUBG Mobile' && k === 'Lobby (BR)' ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
     <label class="field" for="spP-${fid}">Sparring partner<input type="text" id="spP-${fid}" placeholder="Team name" list="pbList-${fid}"></label><datalist id="pbList-${fid}">${S.partners.filter((p) => p.title === title).map((p) => `<option value="${esc(p.name)}">${esc(p.level)}${p.resembles ? ` · like ${esc(p.resembles)}` : ''}</option>`).join('')}</datalist>
     <label class="field" for="spL-${fid}">Partner level<select id="spL-${fid}"><option value=""></option><option>Tier 1 international</option><option>Tier 1 domestic</option><option>Tier 2</option><option>Academy / amateur</option></select></label>
-    <label class="field" for="spMi-${fid}">Stand-in for (rival nation)<select id="spMi-${fid}"><option value=""></option>${(FIELDS[title] || []).map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
+    <label class="field" for="spMi-${fid}">Stand-in for (rival nation)<select id="spMi-${fid}">${nationOpts(title, '', '')}</select></label>
     <label class="field" for="spO-${fid}">Owner<input type="text" id="spO-${fid}" value="${esc(STAFF.find((x) => x.id === S.me)?.name || '')}"></label>
     <label class="field wide" for="spFo-${fid}">Focus of the session (optional)<input type="text" id="spFo-${fid}" maxlength="200" placeholder="e.g. Vision before lord" value="${esc(pf?.focus || '')}"></label>
     <label class="field wide" for="spDr-${fid}">Drill (optional)<input type="text" id="spDr-${fid}" maxlength="300" value="${esc(pf?.drill || '')}"></label>
@@ -2118,10 +2126,10 @@ if (typeof window !== 'undefined') window.addEventListener('online', () => { syn
 const allLive = () => { const have = new Set(S.rivals.map((r) => r.id)); return [...S.rivals.filter((r) => r.kind === 'live' || r.kind === 'brief' || r.kind === 'scout_day'), ...liveQueue().filter((r) => !have.has(r.id))]; };
 function scState() {
   const me = STAFF.find((x) => x.id === S.me) || STAFF[0];
-  const mine = (me.id === 'aufa' || me.id === 'user' ? me.focus : WEC_TITLES.map((t) => t.id)).filter((t) => FIELDS[t]);
+  const mine = (me.id === 'aufa' || me.id === 'user' ? me.focus : WEC_TITLES.map((t) => t.id)).filter((t) => fieldsOf(t).length);
   S.sc ||= {};
-  if (!FIELDS[S.sc.title]) S.sc.title = mine[0] || 'MLBB';
-  const field = FIELDS[S.sc.title];
+  if (!fieldsOf(S.sc.title).length) S.sc.title = mine[0] || 'MLBB';
+  const field = fieldOf(S.sc.title, S.rivals).all;
   if (!field.includes(S.sc.nation)) S.sc.nation = field[0];
   if (!LIVE_TYPES.includes(S.sc.type)) S.sc.type = 'strategy';
   return { mine, field };
@@ -2135,7 +2143,7 @@ function opponentBriefFor(title, nation) {
 const briefList = (xs, empty) => (xs.length ? `<ul class="plain">${xs.map((x) => `<li>${esc(x.text)} <span class="note">— ${esc(x.src)}</span></li>`).join('')}</ul>` : `<p class="note">${esc(empty)}</p>`);
 V['tour-scout'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">Live scouting uses operational records only.</p></div>`;
-  const { mine, field } = scState(); const { title, nation, type } = S.sc; const t0 = today();
+  const { mine } = scState(); const { title, nation, type } = S.sc; const t0 = today();
   const matches = (S.wecMatches || []).filter((m) => m.title === title).sort((a, b) => a.date.localeCompare(b.date));
   const match = matches.find((m) => m.id === S.sc.matchId) || null;
   const heroes = heroesFor(title)?.names || [];
@@ -2166,7 +2174,7 @@ V['tour-scout'] = () => {
     <p class="note">While you watch an opponent: one tap for what you saw, one line, save. It is kept on this phone first and synced when the connection allows, so it keeps working on weak venue internet once the page is open.</p>
     <div class="form">
       <label class="field" for="scT">Title<select id="scT">${mine.map((x) => `<option ${x === title ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
-      <label class="field" for="scN">Opponent<select id="scN">${field.map((x) => `<option ${x === nation ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+      <label class="field" for="scN">Opponent<select id="scN">${nationOpts(title, nation)}</select></label>
       <label class="field" for="scM">Match (optional)<select id="scM"><option value="">—</option>${matches.map((m) => `<option value="${esc(m.id)}" ${m.id === S.sc.matchId ? 'selected' : ''}>${esc(`${m.date} vs ${m.opponent}${m.stage ? ` · ${m.stage}` : ''}`)}</option>`).join('')}</select></label>
       <label class="field wide" for="scW">Which match you are watching<input type="text" id="scW" value="${esc(S.sc.watch || '')}" placeholder="e.g. Malaysia vs Myanmar, game 2"></label></div>
     <div class="drseg" role="group" aria-label="What you saw">${LIVE_TYPES.map((x) => `<button type="button" data-sc-type="${x}" aria-pressed="${x === type}">${esc(x)}</button>`).join('')}</div>
@@ -2347,7 +2355,7 @@ V['tour-runbook'] = () => {
   ${ev ? `<div class="panel"><h2>Add a match</h2><div class="form">
     <label class="field" for="wmD">Date<input type="date" id="wmD" min="${ev.start}" max="${ev.end}" value="${ev.start}"></label><label class="field" for="wmTm">Time<input type="text" id="wmTm" placeholder="13:00 WIB"></label>
     <label class="field" for="wmSt">Stage<input type="text" id="wmSt" placeholder="Group B, round 1"></label>
-    <label class="field" for="wmO">Opponent<select id="wmO"><option>TBD</option>${(FIELDS[t] || []).map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
+    <label class="field" for="wmO">Opponent<select id="wmO"><option>TBD</option>${nationOpts(t)}</select></label>
     <label class="field" for="wmF">Format<select id="wmF"><option value=""></option>${FORMATS.map((k) => `<option>${k}</option>`).join('')}</select></label></div>
     <div class="toolbar"><button class="btn primary" type="button" id="wmAdd">Add match</button><span class="msg" id="wmAddMsg"></span></div></div>` : ''}
   ${ev?.id === 'wec-2026' ? reportedPanel(t) : ''}`, `<div class="panel"><h2>Match-day runbook — ${esc(t)}</h2>
@@ -2399,7 +2407,7 @@ function vodPanel(title) {
       <td>${v.tags.map((x) => tag('k-observed', x)).join(' ')}</td><td>${esc(v.notes)}${v.reviewNote ? `<br><b>Review:</b> ${esc(v.reviewNote)}` : ''}</td>
       <td>${v.reviewed ? `${tag('c-Verified', 'reviewed')}<br><span class="note">${esc(v.reviewedBy)}</span>${S.mode === 'demo' ? '' : `<br><button class="btn small" type="button" data-vod-note="${esc(v.id)}">Make competitor note</button>`}` : S.mode === 'demo' ? '' : `<input type="text" id="vrN-${esc(v.id)}" aria-label="Review note" placeholder="Key takeaway"><button class="btn small" type="button" data-vod-review="${esc(v.id)}">Mark reviewed</button>`}<span class="msg" id="vrMsg-${esc(v.id)}"></span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No VOD added for this title yet.</p>'}
     ${S.mode === 'demo' ? '' : `<details><summary class="btn">Add a VOD</summary><div class="form">
-      <label class="field" for="vdN-${fid}">Nation<select id="vdN-${fid}">${(FIELDS[title] || []).map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
+      <label class="field" for="vdN-${fid}">Nation<select id="vdN-${fid}">${nationOpts(title)}</select></label>
       <label class="field" for="vdU-${fid}">Video link<input type="url" id="vdU-${fid}" placeholder="https://"></label>
       <label class="field" for="vdE-${fid}">Event<input type="text" id="vdE-${fid}" placeholder="Qualifier, league, scrim"></label>
       <label class="field" for="vdD-${fid}">Date played<input type="date" id="vdD-${fid}"></label>
@@ -2421,7 +2429,7 @@ function partnerPanel(title) {
       <label class="field" for="ptN-${fid}">Team<input type="text" id="ptN-${fid}"></label>
       <label class="field" for="ptL-${fid}">Level<select id="ptL-${fid}">${LEVELS.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>
       <label class="field" for="ptR-${fid}">Region / server<input type="text" id="ptR-${fid}"></label>
-      <label class="field" for="ptM-${fid}">Plays like (rival nation)<select id="ptM-${fid}"><option value=""></option>${(FIELDS[title] || []).map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
+      <label class="field" for="ptM-${fid}">Plays like (rival nation)<select id="ptM-${fid}">${nationOpts(title, '', '')}</select></label>
       <label class="field" for="ptW-${fid}">Why they resemble that rival<input type="text" id="ptW-${fid}"></label>
       <label class="field" for="ptA-${fid}">Availability<input type="text" id="ptA-${fid}" placeholder="Weeknights 19:00 WIB"></label>
       <label class="field" for="ptC-${fid}">Contact held by (staff)<input type="text" id="ptC-${fid}" value="${esc(meName())}"></label></div>
@@ -2488,49 +2496,66 @@ const TEAM_TAB = { 'Dota 2': 'dota-team', 'PUBG Mobile': 'pubgm-team', ...Object
 const SHORT = { 'Dota 2': 'Dota', MLBB: 'MLBB', 'MLBB Women': 'MLBB W', 'PUBG Mobile': 'PUBGM', CS2: 'CS2', 'CS2 Women': 'CS2 W', eFootball: 'eFb' };
 const tierTag = (tier, label) => tag(tier === 'main threat' ? 'c-Blocked' : tier === 'contender' ? 'c-Low' : tier === 'watch' ? 'c-Medium' : 'k-observed', label ?? tier);
 const compData = () => ({ rivals: S.rivals, tiers: S.tiers, vods: S.vods, partners: S.partners, scrims: S.scrims, matches: S.wecMatches });
-const compHead = (title, sub) => `<div class="panel"><div class="lead">${title}</div><p>${sub}</p><p class="note">Nations: the WEC 2026 entry lists (${esc(FIELD_SOURCE)}), until the next event publishes its own. Threat tiers are staff judgements with a reason; nothing here is scored or predicted.</p></div>`;
+// V1.64: who we can meet follows the season calendar, one list per event (src/core/competitors.js fieldsOf).
+const nationLabel = (n) => (S.lang === 'id' ? NATIONS_ID[n] || n : n);
+const inLang = (x) => (x && typeof x === 'object' ? x[S.lang === 'id' ? 'id' : 'en'] || x.en : x || '');
+// Every opponent of a title for a menu, grouped by event (the next one first); the value is always the English name.
+function nationOpts(title, cur = '', blank = null) {
+  const G = fieldOf(title, S.rivals).groups; const one = (n) => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}</option>`;
+  return `${blank == null ? '' : `<option value="">${esc(blank)}</option>`}${G.length > 1 ? G.map((g) => `<optgroup label="${esc(g.name || L2('Added by the staff', 'Ditambahkan staf'))}">${g.nations.map(one).join('')}</optgroup>`).join('') : (G[0]?.nations || []).map(one).join('')}`;
+}
+// Whose opponents the page shows, when there is more than one list.
+const evSwitch = (evs, cur, all = false) => (evs.length + all < 2 ? '' : `<div class="drseg" role="group" aria-label="${L2('Event', 'Event')}" data-no-tr>${evs.map((e) => `<button type="button" data-comp-event="${esc(e.id)}" aria-pressed="${e.id === cur}">${esc(e.name)} (${e.nations.length})</button>`).join('')}${all ? `<button type="button" data-comp-event="all" aria-pressed="${cur === 'all'}">${L2('All events', 'Semua event')}</button>` : ''}</div>`);
+const evFrom = (ev) => (ev.over ? L2(`${ev.nations.length} nations entered ${ev.name}.`, `${ev.nations.length} negara ikut ${ev.name}.`) : L2(`${ev.nations.length} nations we may meet at ${ev.name}.`, `${ev.nations.length} negara yang mungkin kita hadapi di ${ev.name}.`)) + (ev.from ? ` ${L2('Source', 'Sumber')}: ${inLang(ev.from)}.` : '');
+const compHead = (title, sub, more = '') => `<div class="panel"><div class="lead">${title}</div><p>${sub}</p><p class="note" data-no-tr>${L2('The nations follow the <a href="#tour-season">season calendar</a>, event by event. Threat tiers are staff judgements with a reason; nothing here is scored or predicted.', 'Daftar negara mengikuti <a href="#tour-season">kalender musim</a>, per event. Tier ancaman adalah penilaian staf dengan alasan; tidak ada skor atau prediksi di sini.')}</p>${more}</div>`;
 
 V['comp-overview'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">Competitor analysis uses operational records only.</p></div>`;
-  const rows = crossTitle(compData(), { includeEfootballUnscouted: S.compAllEf });
-  const multi = rows.filter((r) => r.titles.length > 1);
+  const evs = rivalEvents(); const ev = S.compEvent === 'all' ? null : evs.find((e) => e.id === S.compEvent) || mainEvent(); const event = ev?.id || '';
+  const full = crossTitle(compData(), { includeEfootballUnscouted: true, event }); const onlyEf = !!ev && ev.titles.every((t) => t === 'eFootball');
+  const rows = S.compAllEf || onlyEf ? full : crossTitle(compData(), { event }); const hidden = full.length - (S.compAllEf ? full.filter((r) => !r.onlyEf || r.touched).length : rows.length);
   const threats = rows.flatMap((r) => r.per.filter((x) => x.tier === 'main threat').map((x) => ({ nation: r.nation, ...x })));
-  return `${compHead('Competitor <em>analysis</em>', 'Every nation we have met or may meet, across all seven titles, in one place. Pick a nation to see everything the staff hold on it.')}
-  <div class="stats"><div class="stat"><span class="k">Nations in our fields</span><span class="v">${crossTitle(compData(), { includeEfootballUnscouted: true }).length}</span></div><div class="stat"><span class="k">In 2+ of our titles</span><span class="v">${multi.length}</span></div><div class="stat"><span class="k">Main threats set</span><span class="v">${threats.length}</span></div><div class="stat"><span class="k">Nations with notes</span><span class="v">${rows.filter((r) => r.notes).length}</span></div></div>
+  // Entries per title are not published for every event: then each nation has the same titles, said once above the table.
+  const same = rows.length > 1 && new Set(rows.map((r) => r.titles.join('|'))).size === 1 ? rows[0].titles : null;
+  const titleCell = (r) => r.per.filter((x) => !same || x.tier !== 'not assessed').map((x) => tierTag(x.tier, `${SHORT[x.title]}${x.tier === 'not assessed' ? '' : ` · ${x.tier}`}`)).join(' ') || '—';
+  return `${compHead('Competitor <em>analysis</em>', 'Every nation we have met or may meet, across all seven titles, in one place. Pick a nation to see everything the staff hold on it.', evSwitch(evs, ev?.id || 'all', true))}
+  <div class="stats"><div class="stat"><span class="k">Nations</span><span class="v">${full.length}</span></div><div class="stat"><span class="k">Nations with notes</span><span class="v">${full.filter((r) => r.notes).length}</span></div><div class="stat"><span class="k">Main threats set</span><span class="v">${threats.length}</span></div><div class="stat"><span class="k">With a rival VOD</span><span class="v">${full.filter((r) => r.vods).length}</span></div></div>
   ${threats.length ? `<div class="panel"><h2>Main threats (staff)</h2><ul class="plain">${threats.map((x) => `<li>${tierTag('main threat', SHORT[x.title])} <b>${esc(x.nation)}</b> — ${esc(x.tierWhy)} <span class="note">(${esc(x.tierBy)})</span></li>`).join('')}</ul></div>` : ''}
-  <div class="panel"><div class="ph"><h2>All nations</h2><button class="btn small" type="button" id="compEf">${S.compAllEf ? 'Hide' : 'Show'} eFootball-only nations</button></div>
-    <p class="note">Sorted by main threats, then how many of our titles they enter, then notes. ${S.compAllEf ? '' : 'eFootball-only nations are hidden until someone scouts them.'}</p>
-    <div class="tw"><table class="text"><thead><tr><th>Nation</th><th>Titles (staff tier)</th><th class="n">Notes</th><th class="n">VODs</th><th class="n">Stand-in scrims</th><th>Last update</th></tr></thead><tbody>
-    ${rows.map((r) => `<tr><td><button class="linkbtn" type="button" data-nation="${esc(r.nation)}">${esc(r.nation)}</button></td><td>${r.per.map((x) => tierTag(x.tier, `${SHORT[x.title]}${x.tier === 'not assessed' ? '' : ` · ${x.tier}`}`)).join(' ')}</td><td class="n">${r.notes || '—'}</td><td class="n">${r.vods || '—'}</td><td class="n">${r.scrimsDone || '—'}</td><td class="note">${esc(r.updated || '—')}</td></tr>`).join('')}</tbody></table></div></div>`;
+  <div class="panel"><div class="ph"><h2 data-no-tr>${esc(ev ? ev.name : L2('All events', 'Semua event'))}</h2>${hidden || (S.compAllEf && !onlyEf) ? `<button class="btn small" type="button" id="compEf">${S.compAllEf ? 'Hide' : 'Show'} eFootball-only nations</button>` : ''}</div>
+    <p class="note" data-no-tr>${ev ? `${esc(evFrom(ev))} ` : ''}${same ? `${L2(`Each of them may meet us in ${esc(same.join(', '))}.`, `Masing-masing bisa jadi lawan kita di ${esc(same.join(', '))}.`)} ` : ''}${L2('Sorted by main threats, then titles, then notes.', 'Urutan: ancaman utama, lalu title, lalu catatan.')}${hidden && !S.compAllEf ? ` ${L2(`${hidden} nations that enter only eFootball are hidden until someone scouts them.`, `${hidden} negara yang hanya ikut eFootball disembunyikan sampai ada yang men-scout.`)}` : ''}</p>
+    <div class="tw"><table class="text"><thead><tr><th>Nation</th><th>${same ? 'Staff tier' : 'Titles (staff tier)'}</th><th class="n">Notes</th><th class="n">VODs</th><th class="n">Stand-in scrims</th><th>Last update</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td><button class="linkbtn" type="button" data-nation="${esc(r.nation)}">${esc(r.nation)}</button></td><td>${titleCell(r)}</td><td class="n">${r.notes || '—'}</td><td class="n">${r.vods || '—'}</td><td class="n">${r.scrimsDone || '—'}</td><td class="note">${esc(r.updated || '—')}</td></tr>`).join('')}</tbody></table></div></div>`;
 };
 
 V['comp-nation'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">Operational records only.</p></div>`;
-  const all = crossTitle(compData(), { includeEfootballUnscouted: true }).map((r) => r.nation).sort((a, b) => a.localeCompare(b));
-  const n = all.includes(S.compNation) ? S.compNation : 'Egypt';
+  const ev = mainEvent(); const first = crossTitle(compData(), { includeEfootballUnscouted: true, event: ev?.id || '' }).map((r) => r.nation);
+  const all = [...new Set([...crossTitle(compData(), { includeEfootballUnscouted: true }).map((r) => r.nation), ...S.rivals.filter((r) => r.kind === 'field' && r.action === 'add').map((r) => r.nation)])].sort((a, b) => nationLabel(a).localeCompare(nationLabel(b)));
+  const n = all.includes(S.compNation) ? S.compNation : first[0] || all[0];
   const P = nationProfile(n, compData());
   const section = (x) => `<div class="obj"><header><div><span class="note">${x.updated ? `Last update ${esc(x.updated)}` : 'Not scouted yet'}</span><h3>${esc(x.title)}</h3></div>${tierTag(x.tier)}</header>
     ${x.tierWhy ? `<p class="note">Tier by ${esc(x.tierBy)}: ${esc(x.tierWhy)}</p>` : ''}
-    ${(() => { const tm = rosterOf(x.title, P.nation); if (!tm) return ''; const st = checkStatus(tm, today()); return `<div class="h3">Roster</div><p>${tm.players.map((p) => `${esc(p.ign)}${p.captain ? ' (C)' : ''}${p.role ? ` <span class="note">${esc(p.role)}</span>` : ''}`).join(', ')}${tm.coach ? ` <span class="note">· coach ${esc(tm.coach)}</span>` : ''}</p><p class="note">Checked ${esc(st.last.date)}${st.changed.length ? ' · <b>roster changed</b>' : ''}${st.due ? ' · check due' : ''}</p>`; })()}
+    ${(() => { const tm = rosterOf(x.title, P.nation); if (!tm) return ''; const st = checkStatus(tm, today()); return `<div class="h3">Roster</div><p data-no-tr>${tm.players.map((p) => `${esc(p.ign)}${p.captain ? ' (C)' : ''}${p.role ? ` <span class="note">${esc(p.role)}</span>` : ''}`).join(', ')}${tm.coach ? ` <span class="note">· ${L2('coach', 'pelatih')} ${esc(tm.coach)}</span>` : ''}</p><p class="note" data-no-tr>${fromWec(tm) ? L2('WEC 2026 roster, checked', 'Roster WEC 2026, dicek') : L2('Checked', 'Dicek')} ${esc(st.last.date)}${st.changed.length ? ` · <b>${L2('roster changed', 'roster berubah')}</b>` : ''}${st.due && rosterWatch(x.title).includes(P.nation) ? ` · ${L2('check due', 'perlu dicek lagi')}` : ''}</p>`; })()}
     <div class="h3">What we know</div>${x.notes.length ? x.notes.map(noteLine).join('') : '<p class="note">Nothing yet.</p>'}
-    <div class="h3">Recent results</div>${(() => { const fm = formOf(x.title, P.nation, S.rivals); return fm.length ? fm.map(formLine).join('') : '<p class="note">No public result found yet.</p>'; })()}
+    <div class="h3">Recent results</div>${(() => { const fm = formOf(x.title, P.nation, S.rivals); return fm.length ? firstOf(fm, 4, formLine) : '<p class="note">No public result found yet.</p>'; })()}
     <div class="h3">VODs</div>${x.vods.length ? `<ul class="plain">${x.vods.map((v) => `<li><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.event)}</a> ${v.tags.map((t) => tag('k-observed', t)).join(' ')} ${v.reviewed ? tag('c-Verified', 'reviewed') : tag('c-Low', 'not reviewed')}</li>`).join('')}</ul>` : '<p class="note">No VOD yet.</p>'}
     <div class="h3">Practice against their style</div><p>${x.standIns.length ? `Partners who play like them: ${x.standIns.map((p) => `<b>${esc(p.name)}</b> (${esc(p.level)})`).join(', ')}.` : 'No sparring partner in the bank plays like them yet.'} ${x.scrimsDone ? `${x.scrimsDone} stand-in scrim${x.scrimsDone > 1 ? 's' : ''} done, last ${esc(x.lastScrim)}.` : 'No stand-in scrim logged.'}${x.scrimsPlanned ? ` ${x.scrimsPlanned} planned.` : ''}</p>
     ${x.wecMatches.length ? `<div class="h3">Our matches</div><ul class="plain">${x.wecMatches.map((m) => `<li>${esc(m.date)}${m.stage ? ` · ${esc(m.stage)}` : ''} — ${m.result ? `${esc(m.result.result)} ${esc(m.result.score)}` : 'to play'}${m.games.length ? ` · ${m.games.length} game note(s)` : ''}</li>`).join('')}</ul>` : ''}
     <div class="toolbar"><a class="btn" href="#${TITLE_TAB[x.title]}">Add a note, tier or VOD in ${esc(x.title)}</a><button class="btn" type="button" data-card="${esc(x.title)}|${esc(P.nation)}">Opponent card</button></div></div>`;
+  const opt = (x) => `<option value="${esc(x)}" ${x === n ? 'selected' : ''}>${esc(x)}</option>`;
   return `${compHead('Nation profile', 'Everything the staff hold on one nation, across every title we meet them in. Use it before a match, or to share scouting work between title coaches.')}
-  <div class="panel"><div class="form"><label class="field" for="cnN">Nation<select id="cnN">${all.map((x) => `<option ${x === n ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>
-    <p><b>${esc(n)}</b> enters ${P.titles.length} of our titles: ${P.titles.map(esc).join(', ')}.${P.titles.length > 1 ? ' One scouting effort here can serve several title coaches.' : ''}</p></div>
+  <div class="panel"><div class="form"><label class="field" for="cnN">Nation<select id="cnN">${ev ? `<optgroup label="${esc(ev.name)}">${first.map(opt).join('')}</optgroup><optgroup label="${L2('Other nations', 'Negara lain')}">${all.filter((x) => !first.includes(x)).map(opt).join('')}</optgroup>` : all.map(opt).join('')}</select></label></div>
+    <div data-no-tr><h2>${esc(nationLabel(n))}</h2>${P.events.length ? `<ul class="plain">${P.events.map((e) => `<li><b>${esc(e.name)}</b>: ${esc(e.titles.join(', '))}${e.over ? '' : ` <span class="note">${L2('possible opponent', 'mungkin jadi lawan')}</span>`}</li>`).join('')}</ul>` : `<p class="note">${L2('Added by the staff, on no event list.', 'Ditambahkan staf, tidak ada di daftar event mana pun.')}</p>`}</div></div>
   <div class="cols">${P.per.map(section).join('')}</div>`;
 };
 
 V['comp-coverage'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">Operational records only.</p></div>`;
-  const C = coverage(compData());
-  return `${compHead('Scouting coverage', 'How much of each field the staff have scouted, and who to scout next. Suggestions: nations with no notes first, then notes older than 21 days; within each, the staff\'s threat tier first, then nations we meet in several titles (one piece of work helps more coaches).')}
-  <div class="panel"><div class="tw"><table class="text"><thead><tr><th>Title</th><th>Focus owner</th><th class="n">Field</th><th class="n">With notes</th><th class="n">Tier set</th><th class="n">VOD reviewed</th><th class="n">Notes over 21 days old</th><th>Scout next (suggestion)</th></tr></thead><tbody>
-  ${C.map((c) => `<tr><td><b>${esc(c.title)}</b></td><td>${esc(owner(c.title).name)}</td><td class="n">${c.field}</td><td class="n">${c.noted} (${c.field ? Math.round((c.noted / c.field) * 100) : 0}%)</td><td class="n">${c.tiered}</td><td class="n">${c.vodRev}</td><td class="n">${c.stale.length || '—'}</td><td>${c.next.map((x) => `<button class="linkbtn" type="button" data-nation="${esc(x)}">${esc(x)}</button>`).join(', ') || 'Field covered'}</td></tr>`).join('')}</tbody></table></div>
-  <p class="note">eFootball's finals format is not published; its 96-nation list is the entry list, not the bracket.</p></div>`;
+  const C = coverage(compData()); const nat = (x) => `<button class="linkbtn" type="button" data-nation="${esc(x)}">${esc(nationLabel(x))}</button>`;
+  return `${compHead('Scouting coverage', 'How far the scouting for the next event is in each title, and who to scout next: nations with no notes first, then old notes; within each, the staff\'s threat tier first.')}
+  <div class="panel" data-no-tr><div class="tw"><table class="text"><thead><tr><th>Title</th><th>${L2('Next event', 'Event berikutnya')}</th><th class="n">${L2('Nations', 'Negara')}</th><th class="n">${L2('With notes', 'Ada catatan')}</th><th class="n">${L2('Tier set', 'Tier terisi')}</th><th class="n">${L2('VOD reviewed', 'VOD ditinjau')}</th><th class="n">${L2('Old notes', 'Catatan lama')}</th><th>${L2('Scout next (suggestion)', 'Scout berikutnya (saran)')}</th></tr></thead><tbody>
+  ${C.map((c) => `<tr><td><b>${esc(c.title)}</b><br><span class="note">${esc(owner(c.title).name)}</span></td>${c.event ? `<td>${esc(c.event.name)}<br><span class="note">${c.event.days > 0 ? L2(`in ${c.event.days} days`, `${c.event.days} hari lagi`) : L2('on now', 'sedang berlangsung')}</span></td><td class="n">${c.field}</td><td class="n">${c.noted} (${c.field ? Math.round((c.noted / c.field) * 100) : 0}%)</td><td class="n">${c.tiered}</td><td class="n">${c.vodRev}</td><td class="n">${c.stale.length || '—'}</td><td>${c.next.map(nat).join(', ') || L2('All covered', 'Semua sudah')}</td>` : `<td class="note">${L2('None with a list of nations yet', 'Belum ada yang punya daftar negara')}</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td>—</td>`}</tr>`).join('')}</tbody></table></div>
+  <p class="note">${L2('A note counts as old after 90 days, after 45 days from four months before the event, and after 21 days in the last six weeks.', 'Catatan dihitung lama setelah 90 hari, setelah 45 hari mulai empat bulan sebelum event, dan setelah 21 hari di enam minggu terakhir.')}</p></div>`;
 };
 
 // ---------- Athlete readiness: Coach Donny's system, running inside the hub (V1.15) ----------
@@ -2631,35 +2656,51 @@ const titleOpts = (id, cur, list = WEC_TITLES.map((x) => x.id).filter((x) => x !
 
 V['comp-rosters'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">Operational records only.</p></div>`;
-  const t = S.crTitle; const field = FIELDS[t] || [];
-  const nations = S.crNation === 'All' || !field.includes(S.crNation) ? field : [S.crNation];
-  const today0 = today();
-  const teams = field.map((n) => rosterOf(t, n)).filter(Boolean);
-  const due = teams.filter((x) => checkStatus(x, today0).due).length;
+  // V1.64: the nations of one event. Those with a roster get a card; for the others there is one form to add it.
+  const t = S.crTitle || soonTitle(); const evs = fieldsOf(t); const ev = evs.find((e) => e.id === S.compEvent) || evs[0];
+  const field = [...(ev?.nations || []), ...(ev === evs[0] ? fieldOf(t, S.rivals).added : [])];
+  const have = field.filter((n) => rosterOf(t, n)); const none = field.filter((n) => !rosterOf(t, n));
+  const nations = have.includes(S.crNation) ? [S.crNation] : none.includes(S.crNation) ? [] : have;
+  const today0 = today(); const watch = rosterWatch(t, today0);
+  const teams = have.map((n) => rosterOf(t, n));
+  const isDue = (n, tm) => watch.includes(n) && checkStatus(tm, today0).due;
+  const due = have.filter((n) => isDue(n, rosterOf(t, n))).length;
   const changed = teams.filter((x) => checkStatus(x, today0).changed.length);
   const card = (n) => {
     const tm = rosterOf(t, n); const key = rosterKey(t, n); const fk = sid(key);
-    if (!tm) return `<div class="obj"><h3>${esc(n)}</h3><p class="note">No roster on file.</p></div>`;
     const st = checkStatus(tm, today0);
-    return `<div class="obj"><header><div><span class="note">${tm.coach ? `Coach ${esc(tm.coach)} · ` : ''}last checked ${esc(st.last.date)} (${esc(st.last.by)})</span><h3>${esc(n)}</h3></div>${st.due ? tag('c-Low', 'check due') : tag('c-Verified', 'checked')}${st.changed.length ? ` ${tag('c-Blocked', 'roster changed')}` : ''}</header>
+    // Players the staff know something about get a row; the others stand in one line, so what is known is easy to find.
+    const pools = Object.fromEntries(tm.players.map((p) => [p.ign, t === 'Dota 2' ? dotaPool(n, p.ign, DATA) : null]));
+    const flags = (p) => p.flags.filter((f) => !/^Added at the /.test(f));   // who joined stands in the line above the table
+    const known = (p) => p.role || p.club || p.account || p.accountNote || p.note || flags(p).length || pools[p.ign]; const bare = tm.players.filter((p) => !known(p));
+    return `<div class="obj"><header><div><h3>${esc(n)}</h3><span class="note" data-no-tr>${tm.coach ? `${L2('Coach', 'Pelatih')} ${esc(tm.coach)}. ` : ''}${fromWec(tm) ? L2(`WEC 2026 roster, checked ${esc(st.last.date)}.`, `Roster WEC 2026, dicek ${esc(st.last.date)}.`) : L2(`Checked ${esc(st.last.date)} by ${esc(st.last.by)}.`, `Dicek ${esc(st.last.date)} oleh ${esc(st.last.by)}.`)}</span></div><div class="chips">${isDue(n, tm) ? tag('c-Low', 'check due') : st.due ? '' : tag('c-Verified', 'checked')}${st.changed.length ? tag('c-Blocked', 'roster changed') : ''}</div></header>
       ${tm.note ? `<p class="note">${esc(tm.note)}</p>` : ''}
       ${st.changed.map((c) => `<p class="flag-check">${esc(c.date)} (${esc(c.by)}): ${[c.added.length ? `added ${c.added.map(esc).join(', ')}` : '', c.removed.length ? `removed ${c.removed.map(esc).join(', ')}` : '', c.coachTo ? `coach ${esc(c.coachFrom || '—')} → ${esc(c.coachTo)}` : ''].filter(Boolean).join('; ')}</p>`).join('')}
-      <div class="tw"><table class="text"><thead><tr><th>Player</th><th>Role</th><th>Club</th><th>${esc(ACCOUNT_KIND[t] || 'Account')}</th>${t === 'Dota 2' ? '<th>Most played since 7.41 (club tournament games)</th>' : ''}</tr></thead><tbody>
-      ${tm.players.map((p) => { const pool = t === 'Dota 2' ? dotaPool(n, p.ign, DATA) : null;
-        return `<tr><td><b>${esc(p.ign)}</b>${p.captain ? ' <span class="note">(C)</span>' : ''}${p.flags.map((f) => `<div class="note">⚠ ${esc(f)}</div>`).join('')}${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}</td><td>${esc(p.role || '—')}</td><td>${esc(p.club || '—')}</td>
-        <td>${p.account ? (t === 'Dota 2' && /^\d+$/.test(p.account) ? `<a href="https://www.opendota.com/players/${esc(p.account)}" target="_blank" rel="noopener">${esc(p.account)}</a>` : esc(p.account)) : '<span class="note">not found yet</span>'}${p.accountNote ? `<div class="note">${esc(p.accountNote)}</div>` : ''}</td>
-        ${t === 'Dota 2' ? `<td>${pool ? (pool.n ? `${pool.heroes.slice(0, 4).map((h) => `${esc(heroName(h.hero))} <span class="note">${h.games}g ${h.wins}w</span>`).join(', ')}<div class="note">${pool.n} games, ${Math.round((pool.w / pool.n) * 100)}% won</div>` : '<span class="note">no tournament game since 7.41</span>') : '<span class="note">no data</span>'}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>
-      <details><summary class="btn small">Edit players</summary>${tm.players.map((p, i) => `<div class="form"><label class="field" for="rr-${fk}-${i}-role">${esc(p.ign)} role<input type="text" id="rr-${fk}-${i}-role" value="${esc(p.role)}" placeholder="${esc(ROLE_HINT[t] || '')}"></label><label class="field" for="rr-${fk}-${i}-club">Club<input type="text" id="rr-${fk}-${i}-club" value="${esc(p.club)}"></label><label class="field" for="rr-${fk}-${i}-account">${esc(ACCOUNT_KIND[t] || 'Account')}<input type="text" id="rr-${fk}-${i}-account" value="${esc(p.account)}"></label><label class="field" for="rr-${fk}-${i}-note">Note<input type="text" id="rr-${fk}-${i}-note" value="${esc(p.note)}"></label></div>`).join('')}
+      ${bare.length < tm.players.length ? `<div class="tw"><table class="text"><thead><tr><th>Player</th><th>Role</th><th>Club</th><th>${esc(ACCOUNT_KIND[t] || 'Account')}</th>${t === 'Dota 2' ? '<th>Most played since 7.41 (club tournament games)</th>' : ''}</tr></thead><tbody>
+      ${tm.players.filter(known).map((p) => { const pool = pools[p.ign];
+        return `<tr><td><b data-no-tr>${esc(p.ign)}</b>${p.captain ? ' <span class="note">(C)</span>' : ''}${flags(p).map((f) => `<div class="note">⚠ ${esc(f)}</div>`).join('')}${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}</td><td>${esc(p.role || '—')}</td><td data-no-tr>${esc(p.club || '—')}</td>
+        <td${p.account || p.accountNote ? '' : ' class="nil"'}>${p.account ? (t === 'Dota 2' && /^\d+$/.test(p.account) ? `<a href="https://www.opendota.com/players/${esc(p.account)}" target="_blank" rel="noopener">${esc(p.account)}</a>` : esc(p.account)) : '<span class="note">not found yet</span>'}${p.accountNote ? `<div class="note">${esc(p.accountNote)}</div>` : ''}</td>
+        ${t === 'Dota 2' ? `<td${pool ? '' : ' class="nil"'}>${pool ? (pool.n ? `${pool.heroes.slice(0, 4).map((h) => `${esc(heroName(h.hero))} <span class="note">${h.games}g ${h.wins}w</span>`).join(', ')}<div class="note">${pool.n} games, ${Math.round((pool.w / pool.n) * 100)}% won</div>` : '<span class="note">no tournament game since 7.41</span>') : '<span class="note">no data</span>'}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>` : ''}
+      ${bare.length ? `<p data-no-tr>${bare.map((p) => `<b>${esc(p.ign)}</b>${p.captain ? ' <span class="note">(C)</span>' : ''}`).join(', ')}. <span class="note">${esc(L2('Role, club and account not filled in yet.', 'Peran, klub, dan akun belum diisi.'))}</span></p>` : ''}
+      <div class="acts"><details><summary class="btn small">Edit players</summary>${tm.players.map((p, i) => `<div class="form"><label class="field" for="rr-${fk}-${i}-role">${esc(p.ign)} role<input type="text" id="rr-${fk}-${i}-role" value="${esc(p.role)}" placeholder="${esc(ROLE_HINT[t] || '')}"></label><label class="field" for="rr-${fk}-${i}-club">Club<input type="text" id="rr-${fk}-${i}-club" value="${esc(p.club)}"></label><label class="field" for="rr-${fk}-${i}-account">${esc(ACCOUNT_KIND[t] || 'Account')}<input type="text" id="rr-${fk}-${i}-account" value="${esc(p.account)}"></label><label class="field" for="rr-${fk}-${i}-note">Note<input type="text" id="rr-${fk}-${i}-note" value="${esc(p.note)}"></label></div>`).join('')}
         <div class="toolbar"><button class="btn primary" type="button" data-roster-save="${esc(key)}">Save players</button><span class="msg" id="rrMsg-${fk}"></span></div></details>
-      <details><summary class="btn small">Record weekly check</summary><p class="note">Open <a href="https://wec.iesf.org/editions/wec-2026/teams/${esc(tm.code || '')}" target="_blank" rel="noopener">the ${esc(n)} page on wec.iesf.org</a> and enter the ${esc(t)} names as listed today, one per line.</p>
-        <label class="field" for="rc-${fk}-names">Names on the site today<textarea id="rc-${fk}-names" rows="5">${esc(tm.players.map((p) => p.ign).join('\n'))}</textarea></label>
-        <div class="toolbar"><button class="btn primary" type="button" data-roster-check="${esc(key)}">Save check</button><span class="msg" id="rcMsg-${fk}"></span></div></details></div>`;
+      <details><summary class="btn small">Record a roster check</summary><p class="note">${ev.id === 'wec-2026' && tm.code ? `Open <a href="https://wec.iesf.org/editions/wec-2026/teams/${esc(tm.code)}" target="_blank" rel="noopener">the ${esc(n)} page on wec.iesf.org</a> and enter the ${esc(t)} names as listed today, one per line.` : `<span data-no-tr>${esc(L2(`Look up the roster ${nationLabel(n)} has announced for ${ev.name} and enter the ${t} names as published today, one per line.`, `Cari roster yang diumumkan ${nationLabel(n)} untuk ${ev.name}, lalu isi nama ${t} seperti yang terbit hari ini, satu per baris.`))}</span>`}</p>
+        <label class="field" for="rc-${fk}-names">Names as published today<textarea id="rc-${fk}-names" rows="5">${esc(tm.players.map((p) => p.ign).join('\n'))}</textarea></label>
+        <div class="toolbar"><button class="btn primary" type="button" data-roster-check="${esc(key)}">Save check</button><span class="msg" id="rcMsg-${fk}"></span></div></details></div></div>`;
   };
-  return `${compHead('Rosters &amp; players', 'Every rival player, from the official WEC 2026 team pages, with role, club and game account added by the staff. Re-check each roster weekly; changes are flagged here and on the nation profile.')}
-  <div class="panel"><div class="form"><label class="field" for="crT">Title${titleOpts('crT', t, WEC_TITLES.map((x) => x.id))}</label><label class="field" for="crN">Nation<select id="crN"><option>All</option>${field.map((n) => `<option ${n === S.crNation ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
-    <details class="howto"><summary>Where this comes from</summary><p class="note">Source: ${esc(DATA.rivalRosters.source)}, read ${esc((DATA.rivalRosters.reads || [DATA.rivalRosters.read]).join(', '))} (${esc(DATA.rivalRosters.method)}) Names marked ⚠ need checking on the site.${t === 'Dota 2' ? ` Dota accounts and pools: ${esc(DATA.rivalPools._source)}` : ''}</p></details>
-    <div class="stats"><div class="stat"><span class="k">Teams</span><span class="v">${teams.length}</span></div><div class="stat"><span class="k">Checks due (${CHECK_EVERY_DAYS}+ days)</span><span class="v">${due}</span></div><div class="stat"><span class="k">Rosters changed</span><span class="v">${changed.length}</span></div>${t === 'Dota 2' ? `<div class="stat"><span class="k">Players with an account</span><span class="v">${teams.reduce((a, x) => a + x.players.filter((p) => p.account).length, 0)}/${teams.reduce((a, x) => a + x.players.length, 0)}</span></div>` : ''}</div></div>
-  <div class="panel">${nations.map(card).join('')}</div>`;
+  const add = !none.length ? '' : `<div class="panel" id="crAdd"><h2>Add a roster</h2>
+    <p class="note" data-no-tr>${esc(L2(`No roster yet: ${none.map(nationLabel).join(', ')}.`, `Belum ada roster: ${none.map(nationLabel).join(', ')}.`))}</p>
+    <div class="form"><label class="field" for="nrN">Nation<select id="nrN">${none.map((n) => `<option value="${esc(n)}" ${n === S.crNation ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <label class="field" for="nrC">Coach (optional)<input type="text" id="nrC" maxlength="60"></label>
+      <label class="field wide" for="nrS">Where it is published<input type="text" id="nrS" maxlength="200" placeholder="Link or publisher"></label></div>
+    <label class="field" for="nrP">Players, one per line (put * before the captain)<textarea id="nrP" rows="5"></textarea></label>
+    <div class="toolbar"><button class="btn primary" type="button" data-roster-new="${esc(t)}">Save roster</button><span class="msg" id="nrMsg" role="status"></span></div></div>`;
+  return `${compHead('Rosters &amp; players', 'Rival players per nation, with role, club and game account added by the staff. Changes are flagged here and on the nation profile.', evSwitch(evs, ev?.id))}
+  <div class="panel"><div class="form"><label class="field" for="crT">Title${titleOpts('crT', t, WEC_TITLES.map((x) => x.id))}</label><label class="field" for="crN">Nation<select id="crN"><option value="All">All</option>${field.map((n) => `<option value="${esc(n)}" ${n === S.crNation ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
+    <p class="note" data-no-tr>${ev ? esc(evFrom(ev)) : ''} ${esc(L2(`The hub asks for a weekly check from ${WATCH_DAYS} days before an event.`, `Hub meminta pemeriksaan mingguan mulai ${WATCH_DAYS} hari sebelum event.`))}</p>
+    <details class="howto"><summary>Where the WEC 2026 rosters come from</summary><p class="note">Source: ${esc(DATA.rivalRosters.source)}, read ${esc((DATA.rivalRosters.reads || [DATA.rivalRosters.read]).join(', '))} (${esc(DATA.rivalRosters.method)}) Names marked ⚠ need checking on the site.${t === 'Dota 2' ? ` Dota accounts and pools: ${esc(DATA.rivalPools._source)}` : ''}</p></details>
+    <div class="stats"><div class="stat"><span class="k">Nations with a roster</span><span class="v">${teams.length}/${field.length}</span></div>${watch.length ? `<div class="stat"><span class="k">Checks due (${CHECK_EVERY_DAYS}+ days)</span><span class="v">${due}</span></div>` : ''}<div class="stat"><span class="k">Rosters changed</span><span class="v">${changed.length}</span></div>${t === 'Dota 2' ? `<div class="stat"><span class="k">Players with an account</span><span class="v">${teams.reduce((a, x) => a + x.players.filter((p) => p.account).length, 0)}/${teams.reduce((a, x) => a + x.players.length, 0)}</span></div>` : ''}</div></div>
+  ${nations.length ? `<div class="panel">${nations.map(card).join('')}</div>` : ''}${add}`;
 };
 
 const DRAFT_PLAN_TITLES = ['MLBB', 'MLBB Women'];
@@ -2679,36 +2720,46 @@ function draftPlanHtml(dp) {
     ${dp.lines.length ? `<ul class="plain">${dp.lines.map((l) => { const t = lineText(l, S.lang); return `<li data-no-tr><b>${esc(t.text)}</b> <span class="note">— ${esc(t.evidence)}</span>${l.low ? ` ${tag('c-Low', LOW_SAMPLE[S.lang] || LOW_SAMPLE.en)}` : ''}</li>`; }).join('')}</ul>` : '<p class="empty">Not enough games yet for a draft line (a hero needs to come up at least twice).</p>'}`;
 }
 function oppCardHtml(a, plan, ours, dp = null) {
+  const filled = (p) => p.role || p.club || p.pool?.n; const full = a.roster.filter(filled); const bare = a.roster.filter((p) => !filled(p));
   return `<article class="oppcard"><header><div><span class="note">${esc(a.title)} · opponent card · internal</span><h2>Indonesia vs ${esc(a.nation)}</h2>${depthHtml(a, dp)}</div>${plan ? tag(plan.status === 'approved' ? 'c-Verified' : 'c-Low', plan.status === 'approved' ? `approved · ${plan.approvedBy}` : `draft · ${plan.by}`) : tag('c-Low', 'no plan yet')}</header>
     ${plan ? `<div class="h3">Three things to know</div><ol>${plan.keys.map((k) => `<li>${esc(k)}</li>`).join('')}</ol>
       ${plan.theirPlan ? `<div class="h3">What they are likely to do</div><p>${esc(plan.theirPlan)}</p>` : ''}
       <div class="h3">Our answer</div><p><b>${esc(plan.ourAnswer)}</b></p>
       ${Object.keys(plan.focus).length ? `<div class="h3">One focus per player</div><ul class="plain">${Object.entries(plan.focus).map(([k, v]) => `<li><b>${esc(k)}</b>: ${esc(v)}</li>`).join('')}</ul>` : ''}` : `<p class="empty">The title coach writes three key points and our answer (form on this page).</p>`}
     <div class="h3">Their roster${a.coach ? ` · coach ${esc(a.coach)}` : ''}</div>
-    <div class="tw"><table><thead><tr><th>Player</th><th>Role / club</th>${a.title === 'Dota 2' ? '<th>Most played (club games since 7.41)</th>' : ''}</tr></thead><tbody>${a.roster.map((p) => `<tr><td><b>${esc(p.ign)}</b>${p.captain ? ' (C)' : ''}${p.flags.length ? ' <span class="note">⚠</span>' : ''}</td><td>${esc([p.role, p.club].filter(Boolean).join(' · ') || '—')}${p.pool?.lane ? `<div class="note">${esc(p.pool.lane)}</div>` : ''}</td>${a.title === 'Dota 2' ? `<td>${p.pool?.n ? `${p.pool.top.map((h) => `${esc(h.name)} <span class="note">${h.games}</span>`).join(', ')}<div class="note">${p.pool.n} games${p.pool.probable ? ' · account probable' : ''}</div>` : '<span class="note">no data</span>'}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+    ${a.roster.length ? '' : `<p class="note" data-no-tr>${L2('None yet. Add it under <a href="#comp-rosters">Rosters & players</a>.', 'Belum ada. Tambahkan di <a href="#comp-rosters">Roster & pemain</a>.')}</p>`}${full.length ? `<div class="tw"><table><thead><tr><th>Player</th><th>Role / club</th>${a.title === 'Dota 2' ? '<th>Most played (club games since 7.41)</th>' : ''}</tr></thead><tbody>${full.map((p) => `<tr><td><b data-no-tr>${esc(p.ign)}</b>${p.captain ? ' (C)' : ''}${p.flags.length ? ' <span class="note">⚠</span>' : ''}</td><td>${esc([p.role, p.club].filter(Boolean).join(' · ') || '—')}${p.pool?.lane ? `<div class="note">${esc(p.pool.lane)}</div>` : ''}</td>${a.title === 'Dota 2' ? `<td>${p.pool?.n ? `${p.pool.top.map((h) => `${esc(h.name)} <span class="note">${h.games}</span>`).join(', ')}<div class="note">${p.pool.n} games${p.pool.probable ? ' · account probable' : ''}</div>` : '<span class="note">no data</span>'}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}${bare.length ? `<p data-no-tr>${bare.map((p) => `<b>${esc(p.ign)}</b>${p.captain ? ' (C)' : ''}${p.flags.length ? ' <span class="note">⚠</span>' : ''}`).join(', ')}${full.length ? ` <span class="note">${L2('no data yet', 'belum ada data')}</span>` : ''}</p>` : ''}${a.fromWec ? `<p class="note" data-no-tr>${L2(`WEC 2026 roster, checked ${esc(a.checked)}.`, `Roster WEC 2026, dicek ${esc(a.checked)}.`)}</p>` : ''}
     ${(() => { const bk = FEAT.draftRoom && ['MLBB', 'MLBB Women'].includes(a.title) ? drUi().bookFor(a.title, a.nation) : null; return bk ? `<div class="h3">Draft book (Draft Room, v${bk.version}, ${bk.status === 'approved' ? `approved by ${esc(bk.approvedBy)}` : 'draft, not approved'})</div><ul class="plain"><li>Bans: ${esc(bk.bans.join(', ') || '—')}</li><li>Protect: ${esc(bk.protect.join(', ') || '—')}</li><li>Flex: ${esc(bk.flex.join(', ') || '—')}</li>${bk.blue ? `<li>Blue: ${esc(bk.blue)}</li>` : ''}${bk.red ? `<li>Red: ${esc(bk.red)}</li>` : ''}</ul>` : ''; })()}
     ${draftPlanHtml(dp)}
     ${a.contested.length ? `<div class="h3">Heroes both sides play (club data)</div><p class="note">A first-phase decision: ban it, or take it first. Not a verdict on who plays it better.</p>${bothPlay(a.contested)}` : ''}
-    ${a.banCandidates.length ? `<div class="h3">Most-played heroes — ban candidates</div><ul class="plain">${a.banCandidates.map((b) => `<li><b>${esc(b.hero)}</b> — ${esc(b.player)}, ${b.games} of ${b.of} games${b.probable ? ' <span class="note">(account probable)</span>' : ''}</li>`).join('')}</ul><p class="note">Presence in club games, not proof they will draft it for the national team.</p>` : ''}
+    ${a.banCandidates.length ? `<div class="h3">Most-played heroes — ban candidates</div><ul class="plain">${a.banCandidates.map((b) => `<li><b data-no-tr>${esc(b.hero)}</b> — ${esc(b.player)}, ${b.games} of ${b.of} games${b.probable ? ' <span class="note">(account probable)</span>' : ''}</li>`).join('')}</ul><p class="note">Presence in club games, not proof they will draft it for the national team.</p>` : ''}
     <div class="h3">What we know · staff tier: ${esc(a.tier)}</div>${a.tierWhy ? `<p class="note">${esc(a.tierBy)}: ${esc(a.tierWhy)}</p>` : ''}
     ${a.observed.length || a.hypotheses.length || a.vods.length ? `<ul class="plain">${a.observed.map((n) => `<li>${tag('k-observed', 'observed')} ${esc(n.note)} <span class="note">— ${esc(n.source)}, ${esc(n.date)}</span>${n.stale ? ` ${tag('c-Low', `${n.ageDays} days old · re-check`)}` : ''}</li>`).join('')}${a.hypotheses.map((n) => `<li>${tag('k-hypothesis', 'unconfirmed')} ${esc(n.note)} <span class="note">— ${esc(n.source)}</span></li>`).join('')}${a.vods.map((v) => `<li>${tag('k-observed', 'VOD')} <a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.event)}</a>: ${esc(v.takeaway)}</li>`).join('')}</ul>` : '<p class="note">No notes or reviewed VODs yet.</p>'}
+    ${a.results.length ? `<div class="h3">Recent results</div>${a.results.map(formLine).join('')}` : ''}
     ${a.standIns.length || a.scrimsDone ? `<p class="note">Practised against their style: ${a.scrimsDone} stand-in scrim(s)${a.standIns.length ? ` with ${a.standIns.map(esc).join(', ')}` : ''}.</p>` : ''}
     ${capUi().standInLine(a.title, a.nation)}
-    ${a.gaps.length ? `<div class="noprint">${banner('block', `<div><b>Gaps before this card is match-ready:</b> ${a.gaps.map(esc).join(' ')}</div>`)}</div>` : ''}
+    ${a.gaps.length ? `<div class="noprint">${banner('warn', `<div><b>Gaps before this card is match-ready:</b> ${a.gaps.map(esc).join(' ')}</div>`)}</div>` : ''}
     <p class="note">Our players: ${ours.length ? ours.map(esc).join(', ') : 'roster not entered'}.</p></article>`;
 }
+// The title whose next event with a list of opponents is the closest; a title somebody picked stays.
+function soonTitle() {
+  const all = WEC_TITLES.map((x) => x.id).filter(titleVisible);
+  return all.map((t) => ({ t, f: nextField(t, today()) })).filter((x) => x.f).sort((a, b) => a.f.start.localeCompare(b.f.start))[0]?.t || all[0] || WEC_TITLES[0].id;
+}
+const ocT = () => S.ocTitle || soonTitle();
+// The opponent the card page shows: the one picked last, else the first of the next event.
+const ocNow = (t = ocT()) => { const FL = fieldOf(t, S.rivals); return FL.all.includes(S.ocNation) ? S.ocNation : FL.list[0] || FL.all[0]; };
 V['comp-card'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">Operational records only.</p></div>`;
-  const t = S.ocTitle; const FL = fieldOf(t, S.rivals); const field = FL.list; const n = field.includes(S.ocNation) ? S.ocNation : field[0];
-  // An opponent the staff added (not in the published field) has no profile yet: its own notes only.
+  const t = ocT(); const FL = fieldOf(t, S.rivals); const n = ocNow(t); const evs = fieldsOf(t);
+  // An opponent the staff took off their own list again has no profile: its notes only.
   const per = nationProfile(n, compData()).per.find((x) => x.title === t) || { title: t, tier: 'not assessed', notes: S.rivals.filter((x) => isNote(x) && x.title === t && x.nation === n), vods: [], standIns: [], scrimsDone: 0, wecMatches: [] };
   const a = autoCard({ rivals: S.rivals, title: t, nation: n, per, team: rosterOf(t, n), data: DATA, heroes: S.heroes, ours: t === 'Dota 2' ? dotaTeam().pools : [], asOf: today() });
   const plan = S.oppCards[rosterKey(t, n)] || null; const ours = S.roster[t] || []; const dp = draftPlanOf(t, n);
   return `<div class="noprint">${compHead('Opponent card', 'One page per opponent for the opponent brief two hours before a match. The hub fills in what the staff already hold; the title coach writes three key points and our answer, and the focus owner approves it.')}
-    <div class="panel"><div class="form">${restricted() && HUB_USER.titles.length === 1 ? '' : `<label class="field" for="ocT">Title${titleOpts('ocT', t, WEC_TITLES.map((x) => x.id).filter(titleVisible))}</label>`}<label class="field" for="ocN">Opponent<select id="ocN">${field.map((x) => `<option ${x === n ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>
+    <div class="panel"><div class="form">${restricted() && HUB_USER.titles.length === 1 ? '' : `<label class="field" for="ocT">Title${titleOpts('ocT', t, WEC_TITLES.map((x) => x.id).filter(titleVisible))}</label>`}<label class="field" for="ocN">Opponent<select id="ocN">${nationOpts(t, n)}</select></label></div>
       <div class="toolbar"><button class="btn" type="button" id="ocPrint">Print</button><button class="btn" type="button" id="ocDl">Download .md</button><span class="msg" id="ocMsg"></span></div>
-      ${S.mode === 'demo' ? '' : `<details><summary class="note">Edit the opponent list (${field.length})</summary>
-        <p class="note">From the official WEC 2026 entry list for ${esc(t)}. Hide a team you will not meet, or add one worth studying (a scrim partner, a club). Changes are dated and can be undone.</p>
+      ${S.mode === 'demo' ? '' : `<details><summary class="note">Edit the opponent list (${FL.all.length})</summary>
+        <p class="note" data-no-tr>${esc(evs.map((e) => `${e.name}: ${e.nations.length}`).join(', '))}. ${esc(L2('Hide a team you will not meet, or add one worth studying (a scrim partner, a club). Changes are dated and can be undone.', 'Sembunyikan tim yang tidak akan dihadapi, atau tambahkan yang layak dipelajari (lawan latih, klub). Setiap perubahan bertanggal dan bisa dibatalkan.'))}</p>
         <div class="toolbar"><button class="btn small" type="button" data-fe="${esc(JSON.stringify({ t, n, a: 'hide' }))}">Hide ${esc(n)}</button></div>
         <div class="form"><label class="field" for="feAdd">Add an opponent<input type="text" id="feAdd" maxlength="60" placeholder="Team or nation name"></label></div>
         <div class="toolbar"><button class="btn small" type="button" data-fe-add="${esc(t)}">Add</button><span class="msg" id="feMsg" role="status"></span></div>
@@ -2806,7 +2857,7 @@ function render() {
   document.documentElement.lang = S.lang;
   if (S.lang === 'id') {
     translateDom(document.querySelector('header.top'), 'id'); translateDom($('#main'), 'id');
-    if (ORIGINAL_LANG_VIEWS.test(view)) $('#main').insertAdjacentHTML('afterbegin', '<p class="note lang-note">Catatan staf dan sumber data tampil dalam bahasa aslinya.</p>');
+    if (ORIGINAL_LANG_VIEWS.test(view)) { const at = $('#main .lead')?.parentElement.querySelector(':scope>p:last-of-type'); const note = '<p class="note lang-note">Catatan staf dan sumber data tampil dalam bahasa aslinya.</p>'; if (at) at.insertAdjacentHTML('afterend', note); else $('#main').insertAdjacentHTML('afterbegin', note); }
   }
   if (S.lang !== 'id') pluralDom($('#main'));
   // V1.63: every day on screen reads "23 Nov" (last, so the translations above still match the original text).
@@ -2912,6 +2963,14 @@ async function onClick(e) {
   }
   if (t.dataset.act) { await cycleAct(t.dataset.act, t.dataset.id); return; }
   if (t.dataset.card) { const [ti, na] = t.dataset.card.split('|'); S.ocTitle = ti; S.ocNation = na; location.hash = 'comp-card'; if (viewOf() === 'comp-card') render(); return; }
+  if (t.dataset.compEvent) { S.compEvent = t.dataset.compEvent; S.crNation = 'All'; render(); return; }
+  if (t.dataset.rosterNew) {
+    try {
+      const tm = newRoster({ title: t.dataset.rosterNew, nation: val('nrN'), names: val('nrP'), coach: val('nrC'), source: val('nrS'), by: meName() || S.me, date: today() });
+      await saveRoster(tm); S.crNation = tm.nation; render(); setMsg(`rcMsg-${sid(rosterKey(tm.title, tm.nation))}`, 'Roster saved.', 'ok');
+    } catch (err) { setMsg('nrMsg', err.message, 'err'); }
+    return;
+  }
   if (t.dataset.rosterSave || t.dataset.rosterCheck) {
     const key = t.dataset.rosterSave || t.dataset.rosterCheck; const [ti, na] = key.split('|'); const fk = sid(key); const tm = rosterOf(ti, na); if (!tm) return;
     try {
@@ -2933,7 +2992,7 @@ async function onClick(e) {
     return;
   }
   if (id === 'ocWa') {
-    const ti = S.ocTitle, field = fieldOf(ti, S.rivals).list, na = field.includes(S.ocNation) ? S.ocNation : field[0];
+    const ti = ocT(), na = ocNow(ti);
     try {
       const plan = S.oppCards[rosterKey(ti, na)]; const dp = draftPlanOf(ti, na);
       const on = (k) => !!document.querySelector(`[data-oc-wa="${k}"]`)?.checked;
@@ -2944,7 +3003,7 @@ async function onClick(e) {
     return;
   }
   if (id === 'ocSave' || id === 'ocApprove' || id === 'ocDl' || id === 'ocPrint') {
-    const ti = S.ocTitle, field = fieldOf(ti, S.rivals).list, na = field.includes(S.ocNation) ? S.ocNation : field[0]; const key = rosterKey(ti, na);
+    const ti = ocT(), na = ocNow(ti); const key = rosterKey(ti, na);
     try {
       if (id === 'ocPrint') { window.print(); return; }
       if (id === 'ocDl') {
@@ -3025,7 +3084,7 @@ async function onClick(e) {
     const title = t.dataset.vodAdd, fid = sid(title);
     try {
       if (S.mode === 'demo') throw new Error('Not available in the demo sandbox.');
-      const v = vod({ title, nation: val(`vdN-${fid}`), url: val(`vdU-${fid}`), event: val(`vdE-${fid}`), date: val(`vdD-${fid}`), game: val(`vdG-${fid}`), players: val(`vdP-${fid}`), notes: val(`vdX-${fid}`), by: val(`vdB-${fid}`), tags: [...document.querySelectorAll(`input[name="vdTag-${fid}"]:checked`)].map((x) => x.value) });
+      const v = vod({ title, also: fieldOf(title, S.rivals).added, nation: val(`vdN-${fid}`), url: val(`vdU-${fid}`), event: val(`vdE-${fid}`), date: val(`vdD-${fid}`), game: val(`vdG-${fid}`), players: val(`vdP-${fid}`), notes: val(`vdX-${fid}`), by: val(`vdB-${fid}`), tags: [...document.querySelectorAll(`input[name="vdTag-${fid}"]:checked`)].map((x) => x.value) });
       v.id = `V${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
       if (S.db) await S.db.collection('vods').doc(v.id).set(v); else S.vods.push(v);
       render();
@@ -3039,7 +3098,7 @@ async function onClick(e) {
         const r = reviewVod(v, { by: meName() || S.me, note: val(`vrN-${vid}`) });
         if (S.db) await S.db.collection('vods').doc(vid).set(r); else Object.assign(v, r);
       } else {
-        const n = rivalNote({ title: v.title, nation: v.nation, note: v.reviewNote || v.notes || `VOD reviewed: ${v.event}`, source: v.url, kind: 'observed', by: meName() || S.me });
+        const n = rivalNote({ title: v.title, also: fieldOf(v.title, S.rivals).added, nation: v.nation, note: v.reviewNote || v.notes || `VOD reviewed: ${v.event}`, source: v.url, kind: 'observed', by: meName() || S.me });
         if (S.db) await S.db.collection('rivals').add(n); else S.rivals.push(n);
       }
       render();
@@ -3050,7 +3109,7 @@ async function onClick(e) {
     const title = t.dataset.partnerAdd, fid = sid(title);
     try {
       if (/\d{6,}/.test(`${val(`ptA-${fid}`)} ${val(`ptW-${fid}`)} ${val(`ptC-${fid}`)}`)) throw new Error('Looks like a phone number: record who holds the contact instead.');
-      const p = partnerRec({ title, name: val(`ptN-${fid}`), level: val(`ptL-${fid}`), region: val(`ptR-${fid}`), resembles: val(`ptM-${fid}`), why: val(`ptW-${fid}`), availability: val(`ptA-${fid}`), contactOwner: val(`ptC-${fid}`) });
+      const p = partnerRec({ title, also: fieldOf(title, S.rivals).added, name: val(`ptN-${fid}`), level: val(`ptL-${fid}`), region: val(`ptR-${fid}`), resembles: val(`ptM-${fid}`), why: val(`ptW-${fid}`), availability: val(`ptA-${fid}`), contactOwner: val(`ptC-${fid}`) });
       p.id = sid(`${title}_${p.name}`);
       if (S.db) await S.db.collection('partners').doc(p.id).set(p); else S.partners = [...S.partners.filter((x) => x.id !== p.id), p];
       render();
@@ -3144,7 +3203,7 @@ async function onClick(e) {
     try {
       if (!question) throw new Error('Ask a question first.');
       if (b.msgs.length >= BRAIN_MAX) throw new Error(`This session reached ${BRAIN_MAX} messages: copy it and start a new one.`);
-      const nation = t.dataset.brSum ? b.nation : nationIn(question, fieldOf(title, S.rivals).list);
+      const nation = t.dataset.brSum ? b.nation : nationIn(question, fieldOf(title, S.rivals).all);
       b.purpose = nation ? 'opponent' : 'plan'; b.nation = nation;
       const material = askMaterial(title, b); const nShots = (b.shots || []).length;
       const history = b.msgs.map((m) => ({ role: m.role, text: m.text }));
@@ -3298,7 +3357,7 @@ async function onClick(e) {
   if (id === 'scSave') {
     try {
       S.sc.watch = val('scW');
-      const rec = liveEntry({ title: S.sc.title, nation: S.sc.nation, matchId: S.sc.matchId || '', match: S.sc.watch, type: S.sc.type, hero: val('scH'), player: val('scP'), phase: val('scQ'), t: val('scTm'), text: val('scX'), by: meName() || S.me });
+      const rec = liveEntry({ title: S.sc.title, also: fieldOf(S.sc.title, S.rivals).added, nation: S.sc.nation, matchId: S.sc.matchId || '', match: S.sc.watch, type: S.sc.type, hero: val('scH'), player: val('scP'), phase: val('scQ'), t: val('scTm'), text: val('scX'), by: meName() || S.me });
       if (S.db) { setLiveQueue([...liveQueue(), rec]); } else S.rivals.push(rec);
       render(); setMsg('scMsg', S.db ? 'Saved on this phone; syncing…' : 'Saved.', 'ok');
       document.getElementById('scX')?.focus();
@@ -3389,7 +3448,7 @@ async function onClick(e) {
       let rec;
       if (t.dataset.resultSave) {
         const box = (k) => !!document.getElementById(`${k}-${fid}`)?.checked;
-        rec = rivalResult({ title, nation: val(`rrN-${fid}`), event: val(`rrE-${fid}`), date: val(`rrDt-${fid}`), result: val(`rrR-${fid}`), source: val(`rrS-${fid}`), club: box('rrC'), check: box('rrK'), by, asOf: today() });
+        rec = rivalResult({ title, also: fieldOf(title, S.rivals).added, nation: val(`rrN-${fid}`), event: val(`rrE-${fid}`), date: val(`rrDt-${fid}`), result: val(`rrR-${fid}`), source: val(`rrS-${fid}`), club: box('rrC'), check: box('rrK'), by, asOf: today() });
       } else {
         const key = val(`rrX-${fid}`);
         rec = retireResult({ title, nation: key.split('|')[1] || '', key, why: val(`rrW-${fid}`), by });
@@ -3421,7 +3480,7 @@ async function onClick(e) {
       if (S.mode === 'demo') throw new Error('Not available in the demo sandbox.');
       const nation = val(`rvN-${fid}`);
       if (t.dataset.rivalNote) {
-        const n = rivalNote({ title, nation, note: val(`rvT-${fid}`), source: val(`rvS-${fid}`), kind: val(`rvK-${fid}`), by: val(`rvB-${fid}`) });
+        const n = rivalNote({ title, also: fieldOf(title, S.rivals).added, nation, note: val(`rvT-${fid}`), source: val(`rvS-${fid}`), kind: val(`rvK-${fid}`), by: val(`rvB-${fid}`) });
         if (S.db) await S.db.collection('rivals').add(n); else S.rivals.push(n);
       } else {
         const tier = val(`tiT-${fid}`), why = val(`tiW-${fid}`).trim(), by = val(`rvB-${fid}`).trim();
@@ -3768,7 +3827,7 @@ document.addEventListener('change', (e) => {
     S.sc ||= {}; const v = e.target.value;
     if (e.target.id === 'scT') { S.sc.title = v; S.sc.matchId = ''; S.sc.nation = ''; }
     if (e.target.id === 'scN') { S.sc.nation = v; S.sc.matchId = ''; }
-    if (e.target.id === 'scM') { S.sc.matchId = v; const m = (S.wecMatches || []).find((x) => x.id === v); if (m && FIELDS[S.sc.title]?.includes(m.opponent)) S.sc.nation = m.opponent; }
+    if (e.target.id === 'scM') { S.sc.matchId = v; const m = (S.wecMatches || []).find((x) => x.id === v); if (m && fieldOf(S.sc.title, S.rivals).all.includes(m.opponent)) S.sc.nation = m.opponent; }
     if (e.target.id === 'scW') { S.sc.watch = v; return; }
     render(); return;
   }

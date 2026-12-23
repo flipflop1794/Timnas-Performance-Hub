@@ -4,6 +4,7 @@
 // app logic always reads the original English values.
 
 import { niceDates } from '../core/dates.js';
+import { NATIONS_ID } from '../core/nations.js';
 import { MESSAGES, messageRules } from './i18n_messages.js';
 import { PAGES, pageRules } from './i18n_pages.js';
 
@@ -11,6 +12,13 @@ export const LANGS = { en: 'English', id: 'Bahasa Indonesia' };
 
 // Exact matches (whitespace-normalised).
 const EXACT = {
+  // V1.64 nation names (records and menus keep the English name as their value), and the opponents per event
+  ...NATIONS_ID,
+  Nations: 'Negara', 'With a rival VOD': 'Punya VOD lawan', 'Nations with a roster': 'Negara dengan roster', 'Record a roster check': 'Catat pemeriksaan roster', 'Names as published today': 'Nama yang terbit hari ini',
+  'Add a roster': 'Tambah roster', 'Coach (optional)': 'Pelatih (opsional)', 'Where it is published': 'Diterbitkan di mana', 'Link or publisher': 'Tautan atau penerbit', 'Players, one per line (put * before the captain)': 'Pemain, satu per baris (beri * di depan kapten)', 'Roster saved.': 'Roster tersimpan.',
+  'Where the WEC 2026 rosters come from': 'Asal roster WEC 2026',
+  'Rival players per nation, with role, club and game account added by the staff. Changes are flagged here and on the nation profile.': 'Pemain lawan per negara, dengan peran, klub, dan akun game yang diisi staf. Perubahan ditandai di sini dan di profil negara.',
+  "How far the scouting for the next event is in each title, and who to scout next: nations with no notes first, then old notes; within each, the staff's threat tier first.": 'Sejauh mana scouting untuk event berikutnya di tiap title, dan siapa yang di-scout berikutnya: negara tanpa catatan dulu, lalu catatan lama; di tiap kelompok, tier ancaman dari staf didahulukan.',
   // V1.64 parts that load when they are opened
   'This part could not be loaded. Check your connection, then reload the page.': 'Bagian ini tidak bisa dimuat. Periksa koneksi Anda, lalu muat ulang halaman.', 'Reload the page': 'Muat ulang halaman', 'Loading the scanner…': 'Memuat pemindai…',
   // V1.64 event review, roster confirmation, weekly reminder
@@ -86,10 +94,10 @@ const EXACT = {
   'CS2 and CS2 Women focus owner on the staff — Fayad to assign.': 'Penanggung jawab fokus CS2 dan CS2 Women — ditentukan Fayad.',
   // Competitors
     'Every nation we have met or may meet, across all seven titles, in one place. Pick a nation to see everything the staff hold on it.': 'Semua negara yang pernah atau mungkin kita hadapi, di tujuh title, dalam satu tempat. Pilih negara untuk melihat semua data yang dimiliki staf.',
-  'Nations: the WEC 2026 entry lists (wec.iesf.org finals lists, read 3 Nov 2026), until the next event publishes its own. Threat tiers are staff judgements with a reason; nothing here is scored or predicted.': 'Negara: daftar peserta WEC 2026 (daftar final wec.iesf.org, dibaca 3 Nov 2026), sampai event berikutnya mengumumkan pesertanya. Tier ancaman adalah penilaian staf beserta alasannya; tidak ada skor atau prediksi di sini.',
-  'Nations in our fields': 'Negara di bracket kita', 'In 2+ of our titles': 'Ikut 2+ title kita', 'Main threats set': 'Ancaman utama ditetapkan', 'Nations with notes': 'Negara dengan catatan',
-  'Sorted by main threats, then how many of our titles they enter, then notes. eFootball-only nations are hidden until someone scouts them.': 'Urutan: ancaman utama, lalu jumlah title kita yang mereka ikuti, lalu catatan. Negara yang hanya ikut eFootball disembunyikan sampai ada yang men-scout.',
-  'Sorted by main threats, then how many of our titles they enter, then notes.': 'Urutan: ancaman utama, lalu jumlah title kita yang mereka ikuti, lalu catatan.',
+  
+  'Main threats set': 'Ancaman utama ditetapkan', 'Nations with notes': 'Negara dengan catatan',
+  
+  
   'Show eFootball-only nations': 'Tampilkan negara khusus eFootball', 'Hide eFootball-only nations': 'Sembunyikan negara khusus eFootball', Nation: 'Negara', 'Titles (staff tier)': 'Title (tier staf)',
   Notes: 'Catatan', VODs: 'VOD', 'Stand-in scrims': 'Scrim stand-in', 'Last update': 'Update terakhir', 'Main threats (staff)': 'Ancaman utama (staf)',
   'Everything the staff hold on one nation, across every title we meet them in. Use it before a match, or to share scouting work between title coaches.': 'Semua yang dimiliki staf tentang satu negara, di setiap title tempat kita bertemu mereka. Pakai sebelum pertandingan, atau untuk berbagi hasil scouting antar pelatih title.',
@@ -98,12 +106,12 @@ const EXACT = {
   'No sparring partner in the bank plays like them yet. No stand-in scrim logged.': 'Belum ada sparring partner di bank yang bermain seperti mereka. Belum ada scrim stand-in tercatat.',
   'No sparring partner in the bank plays like them yet.': 'Belum ada sparring partner di bank yang bermain seperti mereka.', 'No stand-in scrim logged.': 'Belum ada scrim stand-in tercatat.',
   'WEC matches': 'Pertandingan WEC',
-  'Every rival player, from the official WEC 2026 team pages, with role, club and game account added by the staff. Re-check each roster weekly; changes are flagged here and on the nation profile.': 'Semua pemain rival dari halaman tim resmi WEC 2026, dengan peran, klub dan akun game yang diisi staf. Cek ulang tiap roster setiap minggu; perubahan ditandai di sini dan di profil negara.',
+  
   All: 'Semua', Teams: 'Tim', 'Checks due (7+ days)': 'Cek jatuh tempo (7+ hari)', 'Rosters changed': 'Roster berubah', 'Players with an account': 'Pemain dengan akun',
   checked: 'sudah dicek', 'check due': 'perlu dicek', 'roster changed': 'roster berubah', Player: 'Pemain', Role: 'Peran', Club: 'Klub', 'OpenDota account ID': 'ID akun OpenDota',
   'Most played since 7.41 (club tournament games)': 'Paling sering dimainkan sejak 7.41 (game turnamen klub)', 'not found yet': 'belum ditemukan', 'no data': 'tidak ada data',
-  'no tournament game since 7.41': 'tidak ada game turnamen sejak 7.41', 'Edit players': 'Ubah data pemain', Note: 'Catatan', 'Save players': 'Simpan pemain', 'Record weekly check': 'Catat cek mingguan',
-  Open: 'Buka', 'Names on the site today': 'Nama di situs hari ini', 'Save check': 'Simpan cek',
+  'no tournament game since 7.41': 'tidak ada game turnamen sejak 7.41', 'Edit players': 'Ubah data pemain', Note: 'Catatan', 'Save players': 'Simpan pemain', 
+  Open: 'Buka', 'Save check': 'Simpan cek',
   '⚠ OpenDota account is a probable match; verify before relying on the hero pool.': '⚠ Akun OpenDota kemungkinan cocok; verifikasi sebelum memakai hero pool-nya.',
   'The page reader joined the word "Player"/"Coach" to each name; removed. Check spellings on the site.': 'Pembaca halaman menempelkan kata "Player"/"Coach" ke tiap nama; sudah dihapus. Cek ejaan di situs.',
   'MLBB game ID': 'ID game MLBB', 'PUBG Mobile character ID': 'ID karakter PUBG Mobile', 'Steam / HLTV / FACEIT profile': 'Profil Steam / HLTV / FACEIT',
@@ -117,9 +125,9 @@ const EXACT = {
   'Our answer (required)': 'Jawaban kita (wajib)', 'One focus per player (optional)': 'Satu fokus per pemain (opsional)', 'Written by': 'Ditulis oleh', 'Save draft': 'Simpan draf', 'Approve card': 'Setujui kartu',
   'Editing an approved card returns it to draft.': 'Mengubah kartu yang sudah disetujui akan mengembalikannya ke draf.', 'early bans, comfort picks, side': 'ban awal, comfort pick, side',
   'drops per map, rotation style': 'titik drop per map, gaya rotasi', 'map picks and bans, default setups': 'pick dan ban map, setup default', 'formation, tempo': 'formasi, tempo',
-  'How much of each field the staff have scouted, and who to scout next. Suggestions favour nations we meet in several titles, so one piece of work helps more coaches.': 'Seberapa banyak lawan di tiap title yang sudah di-scout, dan siapa berikutnya. Saran mendahulukan negara yang kita temui di beberapa title, agar satu pekerjaan membantu lebih banyak pelatih.',
-  Field: 'Peserta', 'With notes': 'Dengan catatan', 'Tier set': 'Tier ditetapkan', 'VOD reviewed': 'VOD direview', 'Scout next (suggestion)': 'Scout berikutnya (saran)', 'Field covered': 'Semua sudah tercakup',
-  "eFootball's finals format is not published; its 96-nation list is the entry list, not the bracket.": 'Format final eFootball belum dipublikasikan; daftar 96 negara adalah daftar pendaftar, bukan bracket.',
+  
+  Field: 'Peserta', 'With notes': 'Dengan catatan', 'Tier set': 'Tier ditetapkan', 
+  
   'Recent results': 'Hasil terakhir', 'None found': 'Tidak ditemukan', 'No public result found yet.': 'Belum ada hasil publik yang ditemukan.', club: 'klub', 'to confirm': 'perlu dikonfirmasi',
   Silver: 'Perak', Bronze: 'Perunggu',
   'By threat tier': 'Menurut tier ancaman', 'Latest change first': 'Perubahan terbaru dulu', 'Last change': 'Perubahan terakhir', Sort: 'Urutkan',
@@ -326,7 +334,7 @@ const EXACT = {
   'Not asked yet': 'Belum ditanya', 'Available for all of it': 'Bisa ikut seluruhnya', 'Available for part of it': 'Bisa ikut sebagian', 'Available from': 'Bisa mulai', 'Available to': 'Bisa sampai',
   'Dates not possible': 'Tanggal yang tidak bisa', 'None recorded.': 'Belum ada yang dicatat.', From: 'Dari', 'Club match or tournament': 'Main untuk klub / turnamen', 'School or exam': 'Sekolah atau ujian',
   'Add these dates': 'Tambahkan tanggal ini', 'Reason categories only: no health, family or contact details.': 'Hanya kategori alasan: tanpa detail kesehatan, keluarga atau kontak.',
-  "How much of each field the staff have scouted, and who to scout next. Suggestions: nations with no notes first, then notes older than 21 days; within each, the staff's threat tier first, then nations we meet in several titles (one piece of work helps more coaches).": 'Seberapa banyak lawan di tiap title yang sudah di-scout staf, dan siapa berikutnya. Saran: negara tanpa catatan dulu, lalu catatan yang lebih dari 21 hari; di dalamnya, tier ancaman dari staf dulu, lalu negara yang kita temui di beberapa title (satu pekerjaan membantu lebih banyak pelatih).',
+  
   'One page per WEC match: what the opponent tends to do, our focus for the days before, and suggested scrims. The AI drafts it from the opponent card, our results against stand-ins, our recurring weaknesses, the draft book and the partner bank; a Head Coach or assistant coach approves it, then the sessions go into the plan.': 'Satu halaman per pertandingan WEC: kecenderungan lawan, fokus kita di hari-hari sebelumnya, dan saran scrim. AI menyusunnya dari kartu lawan, hasil kita melawan tim pengganti, kelemahan berulang, draft book dan bank partner; Head Coach atau asisten pelatih menyetujuinya, lalu sesinya masuk ke rencana.',
   'Drafting needs the AI on the website. Approved packs can still be read here.': 'Penyusunan butuh AI di website. Paket yang sudah disetujui tetap bisa dibaca di sini.',
   'No upcoming WEC match entered. Add them under Tournament → Match-day runbook.': 'Belum ada pertandingan WEC mendatang. Tambahkan di Turnamen → Runbook hari pertandingan.',
@@ -689,6 +697,8 @@ const PREFIX = [
 
 // Sentences with data in them.
 const RULES = [
+  [/^Published national-team results \(desk research, read (\S+)\)\. .+$/, 'Hasil tim nasional yang dipublikasikan (riset meja, dibaca $1). Konteks untuk staf, bukan scouting: tidak dihitung dalam cakupan scouting. "Perlu dikonfirmasi": dibaca dari ringkasan; buka sumbernya sebelum dipakai. "Klub": hasil klub, pemainnya bisa berbeda.'],
+  [/^(Indonesia )?vs (.+)$/, (m, us, n) => (own(NATIONS_ID, n) ? `${us || ''}vs ${NATIONS_ID[n]}` : m)],
   [/^More · (\d+)$/, 'Lainnya · $1'],
   [/^Scrim reports today: (\d+) of (\d+) filed$/, 'Laporan scrim hari ini: $1 dari $2 sudah masuk'],
   [/^(\d+) day\(s\) ago$/, '$1 hari lalu'],
@@ -745,8 +755,6 @@ const RULES = [
   [/^Coach (.+) · last checked (\S+) \((.+)\)$/, (m, a, b, c) => `Pelatih ${a} · terakhir dicek ${b} (${tr(c) ?? c})`], [/^last checked (\S+) \((.+)\)$/, (m, b, c) => `terakhir dicek ${b} (${tr(c) ?? c})`],
   [/^Hub \(read from the IESF site\)$/, 'Hub (dibaca dari situs IESF)'], [/^Checked (\d{4}-\d\d-\d\d)$/, 'Dicek $1'], [/^Checked (\d{4}-\d\d-\d\d) · check due$/, 'Dicek $1 · perlu dicek'],
   [/^(\d+) games, (\d+)% won$/, '$1 game, $2% menang'], [/^(\d+) games$/, '$1 game'], [/^(\d+) games · account probable$/, '$1 game · akun kemungkinan'],
-  [/^Field: (\d+) nations \(wec\.iesf\.org finals lists, read 3 Nov 2026\)\. (\d+) with notes\. Threat tiers are staff judgements with a reason, never computed\.$/, 'Peserta: $1 negara (daftar final wec.iesf.org, dibaca 3 Nov 2026). $2 dengan catatan. Tier ancaman adalah penilaian staf dengan alasan, tidak pernah dihitung.'],
-  [/^Full field \((\d+)\)$/, 'Semua peserta ($1)'],
   [/^Recent results on record — (.+)$/, 'Hasil terakhir yang tercatat — $1'], [/^(\d+) more$/, '$1 lainnya'],
   [/^Saved \((\d+) reports?\)\.$/, 'Tersimpan ($1 laporan).'],
   [/^(\d+) of (\d+) players have answered\.$/, '$1 dari $2 pemain sudah menjawab.'],
@@ -838,10 +846,7 @@ const RULES = [
   [/^Wins \((\d+)\) cannot be more than matches played \((\d+)\)\.$/, 'Kemenangan ($1) tidak boleh lebih dari jumlah match ($2).'],
   [/^Record at least one (game|match|map) played \(won, lost or drawn\)\.$/, (m, u) => `Catat minimal satu ${({ game: 'game', match: 'match', map: 'map' })[u]} yang dimainkan (menang, kalah atau seri).`],
   [/^— ((?:in:|out:|coach →) .+)$/, (m, x) => `— ${x.replace(/(^| · )in: /, '$1masuk: ').replace(/(^| · )out: /, '$1keluar: ').replace(/(^| · )coach → /, '$1pelatih → ')}`],
-  [/^(\d+) of (\d+) nations in our field have a public result on record\.(?: No public result found yet: (.+)\. These are the gaps to fill with VODs and scrim intel\.)?$/, (m, a, b, l) => `${a} dari ${b} negara di grup kita punya hasil publik yang tercatat.${l ? ` Belum ada hasil publik: ${l}. Ini celah yang perlu diisi dengan VOD dan info scrim.` : ''}`],
-  [/^Published national-team results \(desk research, read (\S+)\)\. .+$/, 'Hasil tim nasional yang dipublikasikan (riset meja, dibaca $1). Konteks untuk staf, bukan scouting: tidak dihitung dalam cakupan scouting. Negara di grup WEC kita ditebalkan. "Perlu dikonfirmasi": dibaca dari ringkasan; buka sumbernya sebelum dipakai. "Klub": hasil klub, pemainnya bisa berbeda.'],
   [/^Add a note, tier or VOD in (.+)$/, 'Tambah catatan, tier atau VOD di $1'],
-  [/^enters (\d+) of our titles: (.+?)\.( One scouting effort here can serve several title coaches\.)?$/, (m, n, t, x) => `ikut di ${n} title kita: ${t}.${x ? ' Satu kali scouting di sini bisa membantu beberapa pelatih title.' : ''}`],
   [/^Readiness ([\d.]+) below the red threshold \((\d+)\)\.$/, 'Kesiapan $1 di bawah ambang merah ($2).'], [/^Readiness ([\d.]+) below ready \((\d+)\)\.$/, 'Kesiapan $1 di bawah ambang siap ($2).'],
   [/^\+(\d+) more in the athlete table\.$/, '+$1 lainnya di tabel atlet.'], [/^from (\d+) athletes with a score$/, 'dari $1 atlet yang punya skor'], [/^(\d+) not yet$/, '$1 belum'],
   [/^Source: Dummy data \(UI preview\) · (\d+) of (\d+) athletes checked in · thresholds: red < (\d+), ready ≥ (\d+) \(example thresholds \(Donny sets the real ones\)\)$/, 'Sumber: Data contoh (pratinjau UI) · $1 dari $2 atlet sudah check-in · ambang: merah < $3, siap ≥ $4 (contoh ambang batas, Donny yang menetapkan aslinya)'],
@@ -854,7 +859,7 @@ const RULES = [
   [/^(.+) — Assistant Coach 1 — sport scientist$/, '$1 — Asisten Pelatih 1 — sport scientist'],
   [/^Between-games sheet \((\d+)\)$/, 'Lembar antar game ($1)'], [/^(\d+)\/(\d+) ready$/, '$1/$2 siap'], [/^Save game (\d+)$/, 'Simpan game $1'], [/^Game (\d+) — note$/, 'Game $1 — catatan'],
   [/^Was it used in game (\d+)\?$/, 'Dipakai di game $1?'], [/^Adjustments used in the next game: (\d+) of (\d+) marked\.$/, 'Penyesuaian yang dipakai di game berikutnya: $1 dari $2 yang ditandai.'],
-  [/^Result recorded by (.+)\.$/, 'Hasil dicatat oleh $1.'], [/^ · ticked by (.+)$/, ' · dicentang oleh $1'], [/^Indonesia vs (.+)$/, 'Indonesia vs $1'],
+  [/^Result recorded by (.+)\.$/, 'Hasil dicatat oleh $1.'], [/^ · ticked by (.+)$/, ' · dicentang oleh $1'], 
   [/^(.+) · opponent card · internal$/, '$1 · kartu lawan · internal'], [/^draft · (.+)$/, 'draf · $1'], [/^approved · (.+)$/, 'disetujui · $1'],
   [/^What we know · staff tier: (.+)$/, (m, a) => `Yang kita ketahui · tier staf: ${tr(a) ?? a}`], [/^Their roster( · coach (.+))?$/, (m, x, c) => `Roster mereka${c ? ` · pelatih ${c}` : ''}`],
   [/^Approve as \((.+) or the title coach\)$/, 'Setujui sebagai ($1 atau pelatih title)'], [/^Our players: (.+)\.$/, (m, a) => `Pemain kita: ${a === 'roster not entered' ? 'roster belum diisi' : a}.`],
@@ -871,7 +876,6 @@ const RULES = [
   [/^Not enough logged matches \((\d+)\)\.$/, 'Pertandingan tercatat belum cukup ($1).'],
   [/^(\d+) logged matches for our team; at least (\d+) are needed before team-level findings or objectives are shown\.$/, '$1 pertandingan tercatat untuk tim kita; minimal $2 dibutuhkan sebelum temuan atau objektif tingkat tim ditampilkan.'],
   [/^for a before\/after comparison \((\d+); (\d+) needed, (\d+) per side\)\.$/, 'untuk perbandingan sebelum/sesudah ($1; butuh $2, $3 per sisi).'],
-  [/^Field: (\d+) nations \((.+)\)\. (\d+) with notes\..*$/, 'Peserta: $1 negara. $3 dengan catatan. Tier ancaman adalah penilaian staf dengan alasan, tidak pernah dihitung.'],
   [/^([A-Z][^:·]{1,60}):$/, (m, f) => (tr(f) == null ? m : `${tr(f)}:`)],
 ];
 
@@ -1092,7 +1096,6 @@ Object.assign(EXACT, {
 RULES.push(
   [/^Edit the opponent list \((\d+)\)$/, 'Ubah daftar lawan ($1)'],
   [/^Hide (.+)$/, 'Sembunyikan $1'],
-  [/^From the official WEC 2026 entry list for (.+)\. Hide a team you will not meet, or add one worth studying \(a scrim partner, a club\)\. Changes are dated and can be undone\.$/, 'Dari daftar peserta resmi WEC 2026 untuk $1. Sembunyikan tim yang tidak akan dihadapi, atau tambahkan yang layak dipelajari (lawan latih, klub). Setiap perubahan bertanggal dan bisa dibatalkan.'],
   [/^Ask AI — (.+)$/, 'Tanya AI — $1'],
   [/^Ask anything in your own words: an opponent, a draft, the meta, what keeps failing, a training plan\. It already knows your squad, your (\d+) opponents and the event, answers from the hub's records and names them\. When the records do not hold the answer, it says so\.$/, 'Tanyakan apa saja dengan kata-kata Anda: lawan, draft, meta, yang terus gagal, rencana latihan. AI sudah tahu skuad Anda, $1 lawan, dan event-nya, menjawab dari data hub dan menyebut sumbernya. Kalau datanya tidak ada, AI akan bilang.'],
   [/^Save to (.+)'s profile$/, 'Simpan ke profil $1'],
@@ -1147,7 +1150,7 @@ Object.assign(EXACT, {
   'Screenshot storage': 'Penyimpanan screenshot', 'Find screenshots older than 90 days': 'Cari screenshot yang lebih dari 90 hari', 'AI feedback from the staff': 'Penilaian staf untuk AI', 'No feedback yet.': 'Belum ada penilaian.',
   'From "Was this useful?" under every AI output, and from coaches\' edits of AI drafts before approving. It is the base for each title\'s team preferences (approved by the Head Coach) and a monthly AI quality review.': 'Dari "Berguna?" di bawah setiap hasil AI, dan dari suntingan pelatih pada draf AI sebelum disetujui. Ini dasar preferensi tim tiap title (disetujui Pelatih Kepala) dan tinjauan kualitas AI bulanan.',
   // Competitors
-  'A first-phase decision: ban it, or take it first. Not a verdict on who plays it better.': 'Keputusan fase pertama: ban, atau ambil lebih dulu. Bukan penilaian siapa yang lebih baik memainkannya.', 'Heroes both sides play (club data)': 'Hero yang dimainkan kedua tim (data klub)', 'Notes over 21 days old': 'Catatan lebih dari 21 hari', 'Where this comes from': 'Asal data ini',
+  'A first-phase decision: ban it, or take it first. Not a verdict on who plays it better.': 'Keputusan fase pertama: ban, atau ambil lebih dulu. Bukan penilaian siapa yang lebih baik memainkannya.', 'Heroes both sides play (club data)': 'Hero yang dimainkan kedua tim (data klub)', 
   "Built from each registered player's club tournament games on OpenDota. Loaded: Mongolia.": 'Dari game turnamen klub tiap pemain terdaftar di OpenDota. Termuat: Mongolia.', 'Countermeasures to consider': 'Langkah antisipasi', 'not found in OpenDota pro list': 'tidak ada di daftar pro OpenDota',
   'Link or publisher, read date': 'Tautan atau penerbit, tanggal baca', 'Wrong, duplicate or superseded': 'Salah, ganda atau sudah diganti', 'Date, or only the month': 'Tanggal, atau bulannya saja', 'e.g. Gold: 3–1 over Malaysia': 'mis. Emas: 3–1 atas Malaysia',
   // Draft, meta, post-match

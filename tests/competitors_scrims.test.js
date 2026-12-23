@@ -14,11 +14,11 @@ test('competitor fields match the published finals sizes (Indonesia excluded)', 
 });
 
 test('competitor board: verified notes, staff tiers with reasons, field check', () => {
-  const b = board('MLBB', [], { 'MLBB|Myanmar': { tier: 'main threat', by: 'Aufa Bassam', why: 'Asian Games gold' } });
+  const b = board('MLBB', [], { 'MLBB|Myanmar': { tier: 'main threat', by: 'Aufa Bassam', why: 'Asian Games gold' } }, FIELDS.MLBB);
   assert.equal(b.rows[0].nation, 'Myanmar'); assert.equal(b.rows[0].tier, 'main threat');
   assert.ok(b.rows[0].notes.some((n) => /Asian Games/.test(n.note)));
   assert.equal(b.covered, 4);
-  assert.throws(() => rivalNote({ title: 'MLBB', nation: 'Philippines', note: 'x', source: 's', kind: 'observed', by: 'A' }), /not in the published MLBB field/);
+  assert.throws(() => rivalNote({ title: 'MLBB', nation: 'Peru', note: 'x', source: 's', kind: 'observed', by: 'A' }), /Peru is not on the MLBB opponent list/);
   assert.throws(() => rivalNote({ title: 'MLBB', nation: 'Nepal', note: 'x', source: '', kind: 'observed', by: 'A' }), /Source is required/);
 });
 
@@ -66,5 +66,5 @@ test('page: a scrim that practises an accepted objective logs a linked session',
   await go('board');
   assert.match(d.getElementById('main').textContent, /1 \/ 0/);
   await go('pubgm-rivals'); assert.match(d.getElementById('main').textContent, /Myanmar/);
-  await go('t-cs2w-rivals'); assert.match(d.getElementById('main').textContent, /Field: 11 nations/);
+  await go('t-cs2w-rivals'); assert.match(d.getElementById('main').textContent, /11 nations entered IESF WEC 2026/);
 });

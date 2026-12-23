@@ -164,13 +164,13 @@ export const GUIDE = [
     ] }),
   S('competitors', null, { en: 'All staff', id: 'Semua staf' }, 'comp-card',
     { title: 'Competitors and the opponent card', steps: [
-      'Competitors → All nations / Nation profile: the WEC 2026 entry lists and our notes, until the next event publishes its own. Add notes, tiers and VODs per title under Competitors → Notes per title (with a source; observed or hypothesis).',
-      'Scouting coverage → "Scout next": unscouted threats first, then notes older than 21 days.',
+      'Competitors → All nations / Nation profile: the nations we may meet, event by event. The lists come from Tournament → Season calendar; the next event is shown first, and the switch at the top shows another one. Add notes, tiers and VODs per title under Competitors → Notes per title (with a source; observed or hypothesis).',
+      'Scouting coverage → "Scout next": unscouted threats first, then old notes. A note counts as old after 90 days, after 45 days from four months before the event, and after 21 days in the last six weeks.',
       'Opponent card: pick title and nation. The hub fills tier, notes, roster, reviewed VODs, heroes both sides play (Dota) and our draft book (MLBB). You add 1–3 key points, likely plan, our answer; the focus owner approves. Print or download.',
     ] },
     { title: 'Kompetitor dan kartu lawan', steps: [
-      'Kompetitor → Semua negara / Profil negara: daftar peserta resmi WEC 2026 dan catatan kita, sampai event berikutnya mengumumkan pesertanya. Tambah catatan, tier dan VOD per title di Kompetitor → Catatan per title (dengan sumber; teramati atau hipotesis).',
-      'Cakupan scouting → "Scout next": ancaman yang belum di-scout dulu, lalu catatan yang lebih dari 21 hari.',
+      'Kompetitor → Semua negara / Profil negara: negara yang mungkin kita hadapi, per event. Daftarnya dari Turnamen → Kalender musim; event berikutnya tampil dulu, dan tombol di atas menampilkan event lain. Tambah catatan, tier dan VOD per title di Kompetitor → Catatan per title (dengan sumber; teramati atau hipotesis).',
+      'Cakupan scouting → "Scout berikutnya": ancaman yang belum di-scout dulu, lalu catatan lama. Catatan dihitung lama setelah 90 hari, setelah 45 hari mulai empat bulan sebelum event, dan setelah 21 hari di enam minggu terakhir.',
       'Kartu lawan: pilih title dan negara. Hub mengisi tier, catatan, roster, VOD, hero yang dimainkan kedua tim (Dota) dan draft book kita (MLBB). Anda menambah 1–3 poin kunci, rencana lawan, jawaban kita; penanggung jawab fokus menyetujui. Cetak atau unduh.',
     ] }),
   S('tournament', null, { en: 'Head Coach, focus owners, Coach Donny', id: 'Head Coach, penanggung jawab fokus, Coach Donny' }, 'tour-runbook',

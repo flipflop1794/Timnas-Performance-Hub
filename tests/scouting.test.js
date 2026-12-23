@@ -10,7 +10,7 @@ const base = { title: 'MLBB', nation: 'Myanmar', by: 'Analyst A', match: 'Myanma
 const at = (h) => new Date(`2026-12-15T${String(h).padStart(2, '0')}:00:00+07:00`);
 
 test('live entry: validation, phone-made id, WIB day, performance only', () => {
-  assert.throws(() => liveEntry({ ...base, nation: 'Philippines', type: 'note', text: 'x' }), /not in the published MLBB field/);
+  assert.throws(() => liveEntry({ ...base, nation: 'Peru', type: 'note', text: 'x' }), /Peru is not on the MLBB opponent list/);
   assert.throws(() => liveEntry({ ...base, type: 'dance', text: 'x' }), /Pick what you saw/);
   assert.throws(() => liveEntry({ ...base, type: 'pick', hero: '' }), /hero, map or item/);
   assert.throws(() => liveEntry({ ...base, type: 'player', text: 'aggressive', player: '' }), /Name the player/);

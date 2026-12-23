@@ -86,7 +86,9 @@ if (mode) {
     }
   }
   const outDir = new URL(`../${test ? 'dist-web-test' : 'dist-web'}/`, import.meta.url);
-  rmSync(outDir, { recursive: true, force: true }); mkdirSync(new URL('assets/', outDir), { recursive: true });
+  // The test page is one file, and several test files build it at the same time: it is replaced in one step below.
+  if (!test) rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(new URL('assets/', outDir), { recursive: true });
   const src = (p) => fileURLToPath(new URL(`../src/${p}`, import.meta.url)); const assets = fileURLToPath(new URL('assets/', outDir));
   const web = await build({
     bundle: true, write: false, minify: !test, target: 'es2020', ...DONNY, define: { ...DONNY.define, __HUB_CONFIG__: JSON.stringify({ url, key }), __TEST_HOOKS__: String(test) },
@@ -116,7 +118,7 @@ if (mode) {
     const kb = (ps) => `${(ps.reduce((n, p) => n + outs[p].bytes, 0) / 1024).toFixed(0)} KB`;
     console.log(`parts: sign-in ${kb([...first])}, hub ${kb(next)}, opened later ${kb([...used].filter((p) => !first.has(p) && !next.includes(p)))}`);
   }
-  writeFileSync(new URL('index.html', outDir), page);
+  const tmp = new URL(`index.${process.pid}.tmp`, outDir); writeFileSync(tmp, page); renameSync(tmp, new URL('index.html', outDir));
   // Home-screen install: manifest and icons (public/).
   if (!test) cpSync(new URL('../public/', import.meta.url), outDir, { recursive: true });
   console.log(`${test ? 'dist-web-test' : 'dist-web'}/index.html (${(size / 1024).toFixed(0)} KB script)`);

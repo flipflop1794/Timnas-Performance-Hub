@@ -11,25 +11,31 @@ const ALL = ['Dota 2', 'PUBG Mobile', 'MLBB', 'MLBB Women', 'eFootball', 'CS2', 
 
 export const SEASON_TITLES = ALL;
 
+// Who we can meet at an event (V1.64): the scouting pages, the match form and the opponent card follow this list
+// (competitors.js). SEA Games: the other ten members of the SEA Games Federation, because entries per event are not
+// published. FIFAe Finals: the eleven other nations of the console event, where Indonesia qualified.
+export const SEA_NATIONS = ['Brunei Darussalam', 'Cambodia', 'Laos', 'Malaysia', 'Myanmar', 'Philippines', 'Singapore', 'Thailand', 'Timor-Leste', 'Vietnam'];
+const FIFAE_CONSOLE = ['Brazil', 'Italy', 'Japan', 'Jordan', 'Madagascar', 'Mexico', 'Morocco', 'Peru', 'Poland', 'Saudi Arabia', 'Türkiye'];
+
 export const SEASON = [
   { id: 'wec-2026', name: 'IESF WEC 2026', short: 'WEC', start: '2026-12-15', end: '2026-12-20', place: L('ICE BSD City, Banten', 'ICE BSD City, Banten'), titles: ALL,
     note: L('', ''), source: 'https://wec.iesf.org/',
     // Final results, 20 Dec 2026: https://iesf.org/news/indonesia-grand-champion-wec26-main (the quarterfinals and playoffs: Indonesian press).
     overall: L('overall champion', 'juara umum'), results: { 'Dota 2': 'gold', MLBB: 'gold', 'MLBB Women': 'gold', 'PUBG Mobile': 'bronze', eFootball: 'quarterfinal', CS2: 'quarterfinal', 'CS2 Women': 'playoffs' },
     // How it ended for each team, from public reports: the first line of its event review (src/core/event_review.js), where the staff can correct it.
-    paths: { 'Dota 2': L('Final: 2-0 against Belarus.', 'Final: 2-0 lawan Belarus.'), MLBB: L('Semifinal: 2-1 against Malaysia. Final: 3-1 against Myanmar.', 'Semifinal: 2-1 lawan Malaysia. Final: 3-1 lawan Myanmar.'),
+    paths: { 'Dota 2': L('Final: 2-0 against Belarus.', 'Final: 2-0 lawan Belarus.'), MLBB: L('Semifinal: 2-1 against Malaysia. Final: won against Myanmar (3-1 in the press, 2-0 on iesf.org).', 'Semifinal: 2-1 lawan Malaysia. Final: menang lawan Myanmar (3-1 di media, 2-0 di iesf.org).'),
       'MLBB Women': L('Final: 3-2 against Egypt. Third title in a row.', 'Final: 3-2 lawan Mesir. Gelar ketiga berturut-turut.'), 'PUBG Mobile': L('149 points after 18 matches. Türkiye 203, Kyrgyzstan 159, Malaysia 146.', '149 poin setelah 18 match. Turki 203, Kirgizstan 159, Malaysia 146.'),
       eFootball: L('Quarterfinal: 0-2 against Jordan, who won the event.', 'Perempat final: 0-2 lawan Yordania, yang menjadi juara.'), CS2: L('Quarterfinal: 0-2 against Romania (4-13, 4-13).', 'Perempat final: 0-2 lawan Rumania (4-13, 4-13).'),
       'CS2 Women': L('Out in the playoffs, against Poland.', 'Gugur di playoff, lawan Polandia.') } },
   { id: 'fifae-2026', name: 'FIFAe Finals 2026', short: 'FIFAe Finals', start: '2027-01-11', end: '2027-01-17', place: L('Tokyo, Japan', 'Tokyo, Jepang'), titles: ['eFootball'],
     note: L('eFootball is played on 15–17 January. Indonesia qualified on console before the event was moved from Jeddah; confirm the entry with PB ESI.', 'eFootball dimainkan 15–17 Januari. Indonesia lolos di konsol sebelum event dipindah dari Jeddah; konfirmasi keikutsertaan ke PB ESI.'),
-    source: 'https://www.fifa.gg/fifae-finals-2026' },
+    source: 'https://www.fifa.gg/fifae-finals-2026', nations: FIFAE_CONSOLE, nationsFrom: L('Liquipedia, console event, read in a search summary on 23 Dec 2026: to confirm', 'Liquipedia, nomor konsol, dibaca dari ringkasan pencarian 23 Des 2026: perlu dikonfirmasi') },
   { id: 'enc-2027-q', name: 'ENC 2027 regional qualifiers', short: 'ENC qualifiers', start: '2027-02-26', end: '', place: L('Region by region', 'Per wilayah'), titles: [], reported: true,
     note: L('Reported by one source; the titles and the format are not confirmed.', 'Dilaporkan satu sumber; title dan formatnya belum dikonfirmasi.'),
     source: 'https://escharts.com/news/esports-nations-cup' },
   { id: 'sea-games-2027', name: 'SEA Games 2027', short: 'SEA Games', start: '2027-09-18', end: '2027-09-29', place: L('Malaysia, esports in the Sarawak cluster', 'Malaysia, esports di klaster Sarawak'), titles: ['MLBB', 'MLBB Women', 'eFootball', 'PUBG Mobile'],
     note: L('13 esports events. The hub covers five of them today.', '13 nomor esports. Hub saat ini mencakup lima di antaranya.'),
-    source: 'https://www.nst.com.my/amp/sports/others/2025/12/1330688/sarawak-penang-johor-kl-host-2027-sea-games' },
+    source: 'https://www.nst.com.my/amp/sports/others/2025/12/1330688/sarawak-penang-johor-kl-host-2027-sea-games', nations: SEA_NATIONS, nationsFrom: L('members of the SEA Games Federation; the entries per event are not published', 'anggota Federasi SEA Games; peserta per nomor belum diumumkan') },
   { id: 'enc-2027', name: 'Esports Nations Cup finals', short: 'ENC finals', start: '2027-11-01', end: '2027-11-30', month: true, place: L('Riyadh, Saudi Arabia', 'Riyadh, Arab Saudi'), titles: ['MLBB', 'PUBG Mobile', 'CS2'],
     note: L('Moved from 2026. The days in November are not published.', 'Dipindah dari 2026. Tanggal pastinya di bulan November belum diumumkan.'),
     source: 'https://esportsnationscup.com/en' },
@@ -53,7 +59,7 @@ const lastDay = (e) => e.end || e.start;
 let LIST = SEASON, CANCELLED = [], ENTRIES = {};
 export function applySeason(doc) {
   const mine = new Map((Array.isArray(doc?.events) ? doc.events : []).filter((e) => e?.id && e.name && isDay(e.start) && e.place && Array.isArray(e.titles)).map((e) => [e.id, { note: L('', ''), short: e.name, source: '', end: '', ...e, edited: true }]));
-  const kept = (b) => Object.fromEntries(['results', 'paths', 'overall'].filter((k) => b[k]).map((k) => [k, b[k]]));
+  const kept = (b) => Object.fromEntries(['results', 'paths', 'overall', 'nations', 'nationsFrom'].filter((k) => b[k]).map((k) => [k, b[k]]));
   const all = [...SEASON.map((b) => (mine.has(b.id) ? { ...kept(b), ...mine.get(b.id) } : b)), ...[...mine.values()].filter((e) => !SEASON.some((b) => b.id === e.id))].sort((a, b) => a.start.localeCompare(b.start));
   LIST = all.filter((e) => !e.cancelled); CANCELLED = all.filter((e) => e.cancelled);
   ENTRIES = doc?.entries && typeof doc.entries === 'object' ? doc.entries : {};

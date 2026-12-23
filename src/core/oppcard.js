@@ -3,19 +3,20 @@
 // the title coach writes the plan. Draft until the title's focus owner (or title coach) approves it.
 
 import { localDay } from './dates.js';
-import { dotaPool } from './rosters.js';
-import { formOf } from './competitors.js';
+import { dotaPool, fromWec } from './rosters.js';
+import { formOf, nextField, staleAfter } from './competitors.js';
 
 const need = (c, m) => { if (!c) throw new Error(m); };
-// A note older than this is shown as "re-check": rosters, patches and form move faster than a month.
-export const STALE_DAYS = 21;
+// A note older than this is shown as "re-check". V1.64: the limit follows the calendar (competitors.js staleAfter): three
+// weeks in the last six weeks before the title's next event, longer when the event is far away.
 const age = (date, asOf) => Math.round((Date.parse(asOf) - Date.parse(date)) / 86400000);
 const LANE = { 1: 'safe lane', 2: 'mid', 3: 'off lane', 4: 'jungle' };
 
 // ours (Dota): our five's pools ({ player, pool: [{ hero, name, games }] }), for heroes both sides play.
 // asOf: YYYY-MM-DD, for the age of each note.
 export function autoCard({ title, nation, per, team, data, heroes = {}, ours = [], asOf = localDay(), rivals = [] }) {
-  const notes = (per?.notes || []).map((n) => ({ ...n, ageDays: n.date ? age(n.date, asOf) : null, stale: !!n.date && age(n.date, asOf) > STALE_DAYS }));
+  const limit = staleAfter(nextField(title, asOf)?.days);
+  const notes = (per?.notes || []).map((n) => ({ ...n, ageDays: n.date ? age(n.date, asOf) : null, stale: !!n.date && age(n.date, asOf) > limit }));
   const roster = (team?.players || []).map((p) => {
     const pool = title === 'Dota 2' ? dotaPool(nation, p.ign, data) : null;
     return { ign: p.ign, captain: p.captain, role: p.role, club: p.club, flags: p.flags, pool: pool && { n: pool.n, lane: LANE[pool.lane] || '', probable: /^probable/.test(pool.note), top: pool.heroes.slice(0, 4).map((h) => ({ id: h.hero, name: heroes[h.hero]?.name || `#${h.hero}`, games: h.games, wins: h.wins })) } };
@@ -34,7 +35,7 @@ export function autoCard({ title, nation, per, team, data, heroes = {}, ours = [
   if (!notes.length) gaps.push('No staff notes yet.');
   else {
     const newest = Math.min(...notes.map((n) => n.ageDays ?? Infinity));
-    if (newest > STALE_DAYS) gaps.push(`Newest note is ${newest} days old: re-check before the match.`);
+    if (newest > limit) gaps.push(`Newest note is ${newest} days old: re-check before the match.`);
     if (!notes.some((n) => n.kind === 'observed')) gaps.push('Only hypotheses so far: no observed fact.');
   }
   if (!(per?.vods || []).some((v) => v.reviewed)) gaps.push('No reviewed VOD.');
@@ -42,7 +43,7 @@ export function autoCard({ title, nation, per, team, data, heroes = {}, ours = [
   return { title, nation, tier: per?.tier || 'not assessed', tierWhy: per?.tierWhy || '', tierBy: per?.tierBy || '',
     observed: notes.filter((n) => n.kind === 'observed').slice(0, 5), hypotheses: notes.filter((n) => n.kind === 'hypothesis').slice(0, 3),
     vods: (per?.vods || []).filter((v) => v.reviewed && v.reviewNote).map((v) => ({ event: v.event, url: v.url, takeaway: v.reviewNote })),
-    roster, coach: team?.coach || '', banCandidates, contested, scrimsDone: per?.scrimsDone || 0, standIns: (per?.standIns || []).map((p) => p.name), gaps,
+    roster, coach: team?.coach || '', checked: team?.checks.at(-1).date || '', fromWec: fromWec(team), banCandidates, contested, scrimsDone: per?.scrimsDone || 0, standIns: (per?.standIns || []).map((p) => p.name), gaps,
     wecMatches: (per?.wecMatches || []).map((m) => ({ date: m.date, stage: m.stage, result: m.result })),
     // V1.21: published national-team results (desk research), shown apart from the staff's own notes.
     results: formOf(title, nation, rivals).slice(0, 4) };

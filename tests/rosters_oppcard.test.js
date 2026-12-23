@@ -89,7 +89,11 @@ test('page: rosters tab, weekly check, opponent card write → approve → downl
   const wait = () => new Promise((r) => setTimeout(r, 25)); await wait();
   const d = dom.window.document; const main = () => d.getElementById('main').textContent;
   const go = async (h) => { dom.window.location.hash = h; dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange')); await wait(); };
+  // V1.64: the page opens on the title whose next event is closest; here Dota 2, whose WEC 2026 rosters stay readable.
+  const pick = async (id, v) => { d.getElementById(id).value = v; d.getElementById(id).dispatchEvent(new dom.window.Event('change', { bubbles: true })); await wait(); };
+  await pick('crT', 'Dota 2');
   assert.match(main(), /Rosters & players|Every rival player/); assert.match(main(), /young G/); assert.match(main(), /Players with an account/);
+  assert.match(main(), /bee \(C\), Berend, remedy, Skep, soup\. Role, club and account not filled in yet\./, 'players nobody knows more about stand in one line');
   // weekly check with a change
   const fk = 'Dota_2_Belarus';
   d.getElementById(`rc-${fk}-names`).value = 'kur0patbI4\nByun\nMiyaoo\nOnejey\nNewMid';
@@ -101,7 +105,7 @@ test('page: rosters tab, weekly check, opponent card write → approve → downl
   d.getElementById('rr-Dota_2_Mongolia-3-role').value = 'pos 1'; d.querySelector('[data-roster-save="Dota 2|Mongolia"]').click(); await wait();
   assert.equal(db.store.get('rival_rosters/Dota_2_Mongolia').players[3].role, 'pos 1');
   // opponent card
-  await go('comp-card');
+  await go('comp-card'); await pick('ocT', 'Dota 2'); await pick('ocN', 'Mongolia');
   assert.match(main(), /Indonesia vs Mongolia/); assert.match(main(), /ban candidates/); assert.match(main(), /Gaps before this card is match-ready/);
   d.getElementById('ocA').value = 'Ban their offlaner\'s comfort'; d.getElementById('ocSave').click(); await wait();
   assert.match(d.getElementById('ocSaveMsg').textContent, /at least one/);

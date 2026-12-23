@@ -1,40 +1,47 @@
 // V1.47 one workspace per category (owner's request, 23 Nov 2026). Every title coach gets the same five tabs —
 // My team, Opponents, Meta, Ask AI, Match prep — with the content and logic of their own game. MLBB Men is the
 // template; the other categories switch on one by one (WORKSPACE_TITLES).
-import { FIELDS } from './competitors.js';
+import { fieldsOf, medalWeight } from './competitors.js';
+import { NATIONS_ID } from './nations.js';
 import { localDay } from './dates.js';
 
 export const WORKSPACE_TITLES = ['MLBB', 'MLBB Women'];
 
 // ---------------------------------------------------------------- the opponent list per category
-// Starts from the published WEC field. The category's staff can hide a nation or add one (a scrim partner, a club
-// worth studying). Each change is a small record kept with the scouting notes (kind "field"); the newest per nation wins.
+// Starts from the lists of the season calendar (competitors.js fieldsOf): the next event first. The category's staff can
+// hide a nation or add one (a scrim partner, a club worth studying). Each change is a small record kept with the
+// scouting notes (kind "field"); the newest per nation wins.
 export function fieldEdit({ title, nation, action, by }) {
   const n = String(nation || '').trim().replace(/\s+/g, ' ');
-  if (!FIELDS[title]) throw new Error('Pick a title.');
+  if (!fieldsOf(title).length) throw new Error('Pick a title.');
   if (!n || n.length > 60) throw new Error('Write the opponent name (up to 60 characters).');
   if (!['add', 'hide', 'show'].includes(action)) throw new Error('Choose add, hide or show.');
   if (!by || !String(by).trim()) throw new Error('Who made the change is required.');
   const at = new Date().toISOString();
   return { id: `FE-${title}-${n}-${at}`.replace(/[^\w-]+/g, '_').slice(0, 120), kind: 'field', title, nation: n, action, by: String(by).trim(), date: localDay(), at, origin: 'operational' };
 }
-// { list: shown opponents (published order, then added), hidden: published but hidden, added: not published }
-export function fieldOf(title, records = []) {
+// { list: the next event's nations (or the last one's), most medals on record in this title first, then the added ones;
+//   all: also the nations of the other events; hidden: on a list but hidden; added: by the staff;
+//   groups: [{ id, name, nations }] for a menu, each nation once, in the order of the published list }
+export function fieldOf(title, records = [], asOf = localDay()) {
   const last = new Map();
   for (const r of records.filter((x) => x.kind === 'field' && x.title === title).sort((a, b) => String(a.at).localeCompare(String(b.at)))) last.set(r.nation.toLowerCase(), r);
-  const published = FIELDS[title] || []; const isPub = (n) => published.some((p) => p.toLowerCase() === n.toLowerCase());
+  const events = fieldsOf(title, asOf); const published = [...new Set(events.flatMap((e) => e.nations))]; const isPub = (n) => published.some((p) => p.toLowerCase() === n.toLowerCase());
   const hidden = published.filter((n) => last.get(n.toLowerCase())?.action === 'hide');
   const added = [...last.values()].filter((r) => r.action === 'add' && !isPub(r.nation)).map((r) => r.nation).sort((a, b) => a.localeCompare(b));
-  return { list: [...published.filter((n) => !hidden.includes(n)), ...added], hidden, added };
+  const seen = new Set(hidden); const groups = events.map((e) => ({ id: e.id, name: e.name, nations: e.nations.filter((n) => !seen.has(n) && seen.add(n)) }));
+  if (added.length) groups.splice(1, 0, { id: 'added', name: '', nations: added });
+  const list = [...[...(groups[0]?.nations || [])].sort((a, b) => medalWeight(title, b) - medalWeight(title, a)), ...added];
+  return { list, all: [...new Set([...list, ...groups.flatMap((g) => g.nations)])], hidden, added, groups: groups.filter((g) => g.nations.length) };
 }
 
 // ---------------------------------------------------------------- Ask AI
-// The opponent a question is about: the first opponent of the list named in it (also "Turkey"/"Turki" for Türkiye).
+// The opponent a question is about: the first opponent of the list named in it, in English or Indonesian ("Turkey", "Turki").
 const ALIAS = { 'Türkiye': ['turkey', 'turki', 'turkiye'], 'Dominican Republic': ['dominika', 'dominican'] };
 const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 export function nationIn(question, list) {
   const q = ` ${fold(question).replace(/[^a-z0-9]+/g, ' ')} `;
-  return list.find((n) => [fold(n), ...(ALIAS[n] || [])].some((a) => q.includes(` ${a.replace(/[^a-z0-9]+/g, ' ').trim()} `))) || '';
+  return list.find((n) => [fold(n), fold(NATIONS_ID[n]), ...(ALIAS[n] || [])].filter(Boolean).some((a) => q.includes(` ${a.replace(/[^a-z0-9]+/g, ' ').trim()} `))) || '';
 }
 
 // Starter questions per game, in Bahasa Indonesia and English. A tap fills the box; the coach can change it.

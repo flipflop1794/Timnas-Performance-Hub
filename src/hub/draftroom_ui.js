@@ -3,7 +3,7 @@
 // All logic and checks live in src/core/draftroom.js; this file only draws and saves.
 import { heroesFor } from './capture_ui.js';
 import { latestGames } from '../core/capture.js';
-import { FIELDS } from '../core/competitors.js';
+import { fieldOf } from '../core/workspace.js';
 import { owner, TITLES as WEC_TITLES } from '../core/staff.js';
 import * as D from '../core/draftroom.js';
 
@@ -20,7 +20,7 @@ export function draftRoomUi(ctx) {
   const mine = (k, title) => S[`dr_${k}`].filter((x) => x.title === title);
   const roster = (title) => (S.roster[title] || []).filter(Boolean);
   const approvers = (title) => [...new Set([owner(title).name, 'Fayad', WEC_TITLES.find((t) => t.id === title)?.coach].filter((x) => x && !/TBD|see WEC/.test(x)))];
-  const opponents = (title) => FIELDS[title] || [];
+  const opponents = (title) => fieldOf(title, S.rivals).all;   // the next event's nations first
   const datalist = (id, title, exclude = new Set()) => `<datalist id="${id}">${H(title).names.filter((n) => !exclude.has(n)).map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
 
   async function put(k, rec) {

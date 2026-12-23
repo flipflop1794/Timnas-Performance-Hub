@@ -3,16 +3,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { crossTitle, nationProfile, coverage, titleCount, FIELDS } from '../src/core/competitors.js';
+import { localDay } from '../src/core/dates.js';
 
 const html = readFileSync(new URL('../dist/hub.html', import.meta.url), 'utf8');
 
 test('cross-title: nations ranked by staff main threats, then titles entered', () => {
-  assert.equal(titleCount('Egypt'), Object.values(FIELDS).filter((f) => f.includes('Egypt')).length);
-  let rows = crossTitle();
+  const wec = { event: 'wec-2026' };
+  assert.equal(titleCount('Egypt', 'wec-2026'), Object.values(FIELDS).filter((f) => f.includes('Egypt')).length);
+  let rows = crossTitle({}, wec);
   assert.equal(rows[0].nation, 'Egypt');
   assert.ok(!rows.some((r) => r.nation === 'Djibouti'), 'unscouted eFootball-only nations hidden by default');
   assert.ok(crossTitle({}, { includeEfootballUnscouted: true }).some((r) => r.nation === 'Djibouti'));
-  rows = crossTitle({ tiers: { 'MLBB|Myanmar': { tier: 'main threat', by: 'Aufa', why: 'AG gold' } } });
+  rows = crossTitle({ tiers: { 'MLBB|Myanmar': { tier: 'main threat', by: 'Aufa', why: 'AG gold' } } }, wec);
   assert.equal(rows[0].nation, 'Myanmar');
 });
 
@@ -31,7 +33,7 @@ test('nation profile joins notes, tiers, VODs, stand-in partners, scrims and WEC
 });
 
 test('coverage suggests unscouted nations, multi-title first', () => {
-  const c = coverage().find((x) => x.title === 'Dota 2');
+  const c = coverage({}, '2026-11-25').find((x) => x.title === 'Dota 2');
   assert.equal(c.field, 11); assert.equal(c.noted, 3);
   assert.equal(c.next[0], 'Egypt'); assert.ok(!c.next.includes('Mongolia'));
 });
@@ -40,10 +42,12 @@ test('page: competitors tab — overview, nation profile, coverage', async () =>
   const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, { runScripts: 'dangerously', url: 'https://example.test/#comp-overview', beforeParse(w) { w.localStorage.setItem('hub-lang', 'en'); w.claude = { use: async () => null }; w.console.error = (...a) => { throw new Error(a.join(' ')); }; } });
   const wait = () => new Promise((r) => setTimeout(r, 25)); await wait();
   const d = dom.window.document; const main = () => d.getElementById('main').textContent;
-  assert.match(main(), /Competitor analysis/); assert.match(main(), /Egypt/);
+  assert.match(main(), /Competitor analysis/);
+  if (localDay() <= '2027-09-29') { assert.equal(d.querySelector('[data-comp-event="sea-games-2027"]').getAttribute('aria-pressed'), 'true', 'the main event ahead first'); assert.match(main(), /Philippines/); assert.doesNotMatch(main(), /Egypt/); }
+  d.querySelector('[data-comp-event="wec-2026"]').click(); await wait(); assert.match(main(), /Egypt/); assert.doesNotMatch(main(), /Djibouti/);
   d.getElementById('compEf').click(); await wait(); assert.match(main(), /Djibouti/);
   d.querySelector('[data-nation="Myanmar"]').click(); await wait(); dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange')); await wait();
-  assert.match(main(), /Myanmar enters 3 of our titles: MLBB, PUBG Mobile, eFootball/); assert.match(main(), /Asian Games 2026 MLBB gold/);
+  assert.match(main(), /IESF WEC 2026: MLBB, PUBG Mobile, eFootball/); assert.match(main(), /SEA Games 2027: MLBB, MLBB Women, PUBG Mobile, eFootball/); assert.match(main(), /Asian Games 2026 MLBB gold/);
   dom.window.location.hash = 'comp-coverage'; dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange')); await wait();
   assert.match(main(), /Scout next/);
 });

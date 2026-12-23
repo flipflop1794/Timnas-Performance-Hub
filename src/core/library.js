@@ -1,6 +1,6 @@
 // Rival VOD library, sparring-partner bank and individual player plans.
 
-import { FIELDS } from './competitors.js';
+import { needRival } from './competitors.js';
 import { localDay } from './dates.js';
 
 const need = (c, m) => { if (!c) throw new Error(m); };
@@ -8,8 +8,8 @@ const today = () => localDay();
 
 export const VOD_TAGS = ['draft', 'early game', 'objectives', 'teamfight', 'late game', 'drops', 'rotation', 'endgame', 'map veto', 'tactics', 'set piece', 'individual player'];
 export function vod(x) {
-  need(x.title && FIELDS[x.title], 'Title is required.');
-  need(FIELDS[x.title].includes(x.nation), `${x.nation || 'Nation'} is not in the published ${x.title} field.`);
+  need(x.title, 'Title is required.');
+  needRival(x.title, x.nation, x.also);
   need(/^https?:\/\/\S+$/.test((x.url || '').trim()), 'A full video link (https://…) is required.');
   need(x.event && x.event.trim(), 'Event is required (tournament, qualifier or scrim).');
   need(x.by && x.by.trim(), 'Who added it is required.');
@@ -27,7 +27,7 @@ export function partner(x) {
   need(x.name && x.name.trim(), 'Team name is required.');
   need(LEVELS.includes(x.level), 'Choose a level.');
   need(x.contactOwner && x.contactOwner.trim(), 'Which staff member holds the contact is required (no phone numbers here).');
-  if (x.resembles) need(FIELDS[x.title]?.includes(x.resembles), `${x.resembles} is not in the ${x.title} field.`);
+  if (x.resembles) needRival(x.title, x.resembles, x.also);
   return { title: x.title, name: x.name.trim(), region: (x.region || '').trim(), level: x.level, resembles: x.resembles || '', why: (x.why || '').trim(), availability: (x.availability || '').trim(), contactOwner: x.contactOwner.trim(), origin: 'operational', added: today() };
 }
 // Partner history from logged scrims.

@@ -3,7 +3,7 @@
 // is compared with, and small samples are left out rather than guessed.
 import { STAT_DEFS, latestGames, durationText } from './capture.js';
 import { tagsOf, weaknessCounts } from './weakness.js';
-import { FIELDS } from './competitors.js';
+import { rivalsOf } from './competitors.js';
 import { REPORT_TITLES, resultText, withRating } from './reports.js';
 import { hasContactNumber } from './pii.js';
 import { localDay, shiftDay } from './dates.js';
@@ -139,7 +139,7 @@ export function partnerPlan(title, { partners = [], reports = [], wtags = [], ti
     if (best) out.push({ kind: 'weakness', partner: best.name, text: `Re-test "${w.tag}" against ${best.name}: it showed up in ${best.labels[w.tag]} of ${best.sessions} reports against them.` });
   }
   // b) stand-ins for rated rivals
-  const rated = (FIELDS[title] || []).filter((n) => ['main threat', 'contender'].includes(tiers[`${title}|${n}`]?.tier));
+  const rated = rivalsOf(title, asOf).filter((n) => ['main threat', 'contender'].includes(tiers[`${title}|${n}`]?.tier));
   for (const nation of rated) {
     const like = bank.filter((p) => p.resembles === nation);
     const lastStandIn = scrims.filter((s) => s.title === title && s.mirrors === nation && s.status === 'done').map((s) => s.date).sort().at(-1);

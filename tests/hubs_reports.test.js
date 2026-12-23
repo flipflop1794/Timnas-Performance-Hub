@@ -44,7 +44,7 @@ test('every title has its own section with Team, Scrims, Scrim reports and Compe
     assert.doesNotMatch(h.d.body.innerHTML, /claude\.ai\/(code\/)?artifact|Draft Lab/i, `${title}: no link to an outside personal tool`);
   }
   for (const v of ['dota-reports', 'pubgm-reports']) { await h.go(v); assert.match(h.text(), /Scrim reports —/); }
-  await h.go('t-cs2w-rivals'); assert.match(h.text(), /Field: 11 nations/);
+  await h.go('t-cs2w-rivals'); assert.match(h.text(), /11 nations entered IESF WEC 2026/);
 });
 
 // V1.38: MLBB files games the Scrim Log way (tests/capture_ui.test.js); the typed-score report flow is tested on Dota 2.

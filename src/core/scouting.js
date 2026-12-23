@@ -3,7 +3,7 @@
 // the opponent card, public results, rosters, notes, VODs, stand-in scrims, the draft book and the live log.
 // Counts are shown with their size; nothing is predicted. Live entries and approved briefs are kept with the
 // scouting notes (kinds "live" and "brief"), so they never count as scouting notes or coverage.
-import { FIELDS } from './competitors.js';
+import { needRival } from './competitors.js';
 import { hasContactNumber } from './pii.js';
 import { localDay } from './dates.js';
 
@@ -18,8 +18,7 @@ const key = (s) => norm(s).toLowerCase();
 
 // One observation while watching an opponent. The id is made on the phone so a retry never makes a duplicate.
 export function liveEntry(x, now = new Date()) {
-  need(FIELDS[x.title], 'Pick a title.');
-  need(FIELDS[x.title].includes(x.nation), `${x.nation || 'Nation'} is not in the published ${x.title} field.`);
+  needRival(x.title, x.nation, x.also);
   need(LIVE_TYPES.includes(x.type), 'Pick what you saw (pick, ban, strategy, player, tendency or note).');
   const hero = norm(x.hero); const text = norm(x.text);
   if (x.type === 'pick' || x.type === 'ban') need(hero, 'Type the hero, map or item they picked or banned.');

@@ -3,6 +3,7 @@
 // database lets only the Head Coach and admins write it. Rule of the calendar: no date without a public source.
 import { SEASON, SEASON_TITLES, FINISH, daysUntil } from './season.js';
 import { hasContactNumber } from './pii.js';
+import { nationList } from './nations.js';
 
 const L = (en, id) => ({ en, id });
 const need = (c, m) => { if (!c) throw new Error(m); };
@@ -24,7 +25,10 @@ export function eventId(name, start, taken = []) {
 // Text typed in one language; the translation of the built-in event stays while the text is unchanged.
 const inBoth = (before, lang, typed) => (before && typed === before[lang] ? before : L(typed, typed));
 
-// x: { id?, name, short, start, end, month, reported, place, titles, source, note, results, cancelled, by, at, lang, asOf, taken }
+// Who else takes part: the opponents the staff can scout for this event (competitors.js fieldsOf). Typed with commas, in
+// either language; empty = not published yet.
+export const MOST_NATIONS = 130;
+// x: { id?, name, short, start, end, month, reported, place, titles, nations, source, note, results, cancelled, by, at, lang, asOf, taken }
 // prev: the event as it is on the calendar now, or null for a new one.
 export function seasonEvent(prev, x) {
   const lang = x.lang === 'id' ? 'id' : 'en'; const month = !!x.month;
@@ -40,9 +44,13 @@ export function seasonEvent(prev, x) {
   need(String(x.by || '').trim(), 'Who changed the calendar is required.');
   const titles = SEASON_TITLES.filter((t) => (x.titles || []).includes(t));
   const place = line(x.place, 80); const note = line(x.note, 240);
+  const nations = x.nations === undefined ? prev?.nations : nationList(x.nations, Array.isArray(prev?.nations) ? prev.nations : []);
+  if (Array.isArray(nations)) need(nations.length <= MOST_NATIONS && nations.every((n) => n.length >= 2 && n.length <= 40 && !/\d/.test(n)), 'Write the nations with commas between them.');
+  const same = Array.isArray(nations) && Array.isArray(prev?.nations) && nations.length === prev.nations.length && nations.every((n) => prev.nations.includes(n));
+  const from = x.nations === undefined || same ? prev?.nationsFrom : L(`entered by ${String(x.by).trim()}`, `diisi oleh ${String(x.by).trim()}`);
   const results = end && x.asOf && end < x.asOf ? Object.fromEntries(titles.filter((t) => FINISH[x.results?.[t]]).map((t) => [t, x.results[t]])) : prev?.results || {};
   return { id: prev?.id || x.id || eventId(name, start, x.taken || []), name, short: line(x.short, 18) || shortName(name), start, end, ...(month ? { month } : {}), ...(reported ? { reported } : {}), ...(x.cancelled ? { cancelled: true } : {}),
-    place: place ? inBoth(prev?.place, lang, place) : NO_PLACE, titles, note: inBoth(prev?.note, lang, note), source, ...(Object.keys(results).length ? { results } : {}), by: String(x.by).trim(), at: x.at || new Date().toISOString() };
+    place: place ? inBoth(prev?.place, lang, place) : NO_PLACE, titles, note: inBoth(prev?.note, lang, note), source, ...(nations ? { nations, ...(from && nations.length ? { nationsFrom: from } : {}) } : {}), ...(Object.keys(results).length ? { results } : {}), by: String(x.by).trim(), at: x.at || new Date().toISOString() };
 }
 
 // The whole setting after one change. events: only what differs from the built-in list is kept, each event whole.

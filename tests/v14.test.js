@@ -33,12 +33,12 @@ test('between-games sheet: adjustment required, calls kept per player, applied m
 });
 
 test('VOD library, partner bank and goals validate their inputs', () => {
-  assert.throws(() => vod({ title: 'MLBB', nation: 'Philippines', url: 'https://x.y', event: 'e', by: 'A' }), /not in the published MLBB field/);
+  assert.throws(() => vod({ title: 'MLBB', nation: 'Peru', url: 'https://x.y', event: 'e', by: 'A' }), /Peru is not on the MLBB opponent list/);
   assert.throws(() => vod({ title: 'MLBB', nation: 'Myanmar', url: 'youtube', event: 'e', by: 'A' }), /video link/);
   const v = vod({ title: 'MLBB', nation: 'Myanmar', url: 'https://youtu.be/abc', event: 'Asian Games final', by: 'Aufa Bassam', tags: ['draft'] });
   assert.equal(reviewVod(v, { by: 'Coach Indra', note: 'flex jungle' }).reviewed, true);
   assert.throws(() => partner({ title: 'Dota 2', name: 'T', level: 'Tier 2' }), /holds the contact/);
-  assert.throws(() => partner({ title: 'Dota 2', name: 'T', level: 'Tier 2', contactOwner: 'A', resembles: 'Peru' }), /not in the Dota 2 field/);
+  assert.throws(() => partner({ title: 'Dota 2', name: 'T', level: 'Tier 2', contactOwner: 'A', resembles: 'Peru' }), /Peru is not on the Dota 2 opponent list/);
   const p = partner({ title: 'Dota 2', name: 'Team A', level: 'Tier 2', contactOwner: 'Aufa Bassam', resembles: 'Mongolia' });
   assert.deepEqual(partnerStats(p, [{ title: 'Dota 2', partner: 'team a', status: 'done', date: '2026-11-10' }, { title: 'Dota 2', partner: 'Team A', status: 'planned', date: '2026-11-20' }]), { scrims: 1, last: '2026-11-10' });
   assert.throws(() => goal({ area: 'game', goal: 'x', owner: 'A' }), /measured/);

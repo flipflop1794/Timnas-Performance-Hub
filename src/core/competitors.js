@@ -1,9 +1,9 @@
 import { localDay, dayAt } from './dates.js';
+import { seasonList, daysUntil } from './season.js';
 // Competitor fields and verified notes per title. Fields as published on wec.iesf.org (read 3 Nov 2026).
 // Notes come from the project decision log with their dates; staff add more in the hub. Threat tiers are
 // staff judgements, never computed.
 
-export const FIELD_SOURCE = 'wec.iesf.org finals lists, read 3 Nov 2026';
 export const FIELDS = {
   'Dota 2': ['Greece', 'South Africa', 'Egypt', 'Venezuela', 'Argentina', 'Kazakhstan', 'Mongolia', 'Iran', 'Belarus', 'North Macedonia', 'New Zealand'],
   MLBB: ['Malaysia', 'Cambodia', 'Myanmar', 'Türkiye', 'Egypt', 'Nepal', 'Dominican Republic'],
@@ -14,6 +14,39 @@ export const FIELDS = {
   // The site lists 97 eFootball nations on 3 Nov; the finals format is not published. Kept as a list, not a bracket.
   eFootball: ['Iran', 'Djibouti', 'Madagascar', 'Namibia', 'Somalia', 'South Africa', 'Zimbabwe', 'Egypt', 'Libya', 'Morocco', 'Tunisia', 'Benin', 'Congo', 'DR Congo', 'Ghana', 'Mali', 'Nigeria', 'Senegal', 'The Gambia', 'Colombia', 'Guadeloupe', 'The Bahamas', 'Venezuela', 'Costa Rica', 'Cuba', 'Guatemala', 'Argentina', 'Bolivia', 'Brazil', 'Peru', 'Uruguay', 'Kazakhstan', 'Kyrgyzstan', 'Tajikistan', 'Turkmenistan', 'Uzbekistan', 'Chinese Taipei', 'Hong Kong, China', 'Japan', 'Macau, China', 'Mongolia', 'Bangladesh', 'Bhutan', 'India', 'Nepal', 'Pakistan', 'Sri Lanka', 'Brunei Darussalam', 'Cambodia', 'Malaysia', 'Myanmar', 'Thailand', 'Bahrain', 'Iraq', 'Jordan', 'Kuwait', 'Lebanon', 'Oman', 'Syria', 'United Arab Emirates', 'Austria', 'Azerbaijan', 'Belarus', 'Bosnia and Herzegovina', 'Bulgaria', 'Croatia', 'Czech Republic', 'France', 'Georgia', 'Germany', 'Greece', 'Hungary', 'Iceland', 'Ireland', 'Italy', 'Kosovo', 'Lithuania', 'Luxembourg', 'Malta', 'Moldova', 'Montenegro', 'Netherlands', 'North Macedonia', 'Poland', 'Portugal', 'Romania', 'Russia', 'Serbia', 'Slovakia', 'Slovenia', 'Spain', 'Türkiye', 'Ukraine', 'Wales', 'Australia', 'New Zealand'],
 };
+
+// ---- V1.64: who we can meet, event by event ----
+// Until V1.63 every scouting page accepted the WEC 2026 entry lists only, so nobody could write about, say, the
+// Philippines in MLBB. Now the season calendar gives the lists (season.js `nations`, changed by the staff): the next
+// event comes first, the events played stay behind it so old notes, results and cards keep their place. Entries per
+// SEA Games event are not published, so every member of the federation stands on that list.
+const WEC26 = { id: 'wec-2026', name: 'IESF WEC 2026', start: '2026-12-15', end: '2026-12-20', from: { en: 'entry lists on wec.iesf.org, read 3 Nov 2026', id: 'daftar peserta di wec.iesf.org, dibaca 3 Nov 2026' } };
+let MEMO = { list: null, day: '', by: new Map() };
+export function fieldsOf(title, asOf = localDay()) {
+  const list = seasonList();
+  if (MEMO.list !== list || MEMO.day !== asOf) MEMO = { list, day: asOf, by: new Map() };
+  if (!MEMO.by.has(title)) {
+    const all = [...list.filter((e) => e.id !== WEC26.id && (e.titles || []).includes(title)).map((e) => ({ id: e.id, name: e.name, start: e.start, end: e.end || e.start, from: e.nationsFrom || '', nations: ((Array.isArray(e.nations) ? e.nations : e.nations?.[title]) || []).filter((n) => n !== 'Indonesia') })),
+      { ...WEC26, nations: FIELDS[title] || [] }].filter((e) => e.nations.length).map((e) => ({ ...e, over: e.end < asOf, days: daysUntil(asOf, e.start) }));
+    MEMO.by.set(title, [...all.filter((e) => !e.over).sort((a, b) => a.start.localeCompare(b.start)), ...all.filter((e) => e.over).sort((a, b) => b.end.localeCompare(a.end))]);
+  }
+  return MEMO.by.get(title);
+}
+// The event the staff prepare for in this title: the next one with a list of nations, or null when nothing is ahead.
+export const nextField = (title, asOf = localDay()) => fieldsOf(title, asOf).find((e) => !e.over) || null;
+// Whose rosters are read again every week: the nations of the next event, in the last 60 days before it. (Until V1.63
+// the hub kept asking for weekly checks of WEC 2026 teams after the event was over.)
+export const WATCH_DAYS = 60;
+export const rosterWatch = (title, asOf = localDay()) => { const e = nextField(title, asOf); return e && e.days <= WATCH_DAYS ? e.nations : []; };
+// The nations of one event (default: the next one, or the last one played when nothing is ahead).
+export const rivalsOf = (title, asOf = localDay(), event = '') => (fieldsOf(title, asOf).find((e) => e.id === event) || fieldsOf(title, asOf)[0])?.nations || [];
+// Every nation the staff can write about in this title.
+export const everyRival = (title, asOf = localDay()) => [...new Set(fieldsOf(title, asOf).flatMap((e) => e.nations))];
+// also: opponents the staff added on the Opponent card page (a club, a scrim partner, a nation nobody listed).
+export function needRival(title, nation, also = []) {
+  if (!fieldsOf(title).length) throw new Error('Pick a title.');
+  if (![...everyRival(title), ...(also || [])].includes(nation)) throw new Error(`${nation || 'Nation'} is not on the ${title} opponent list. Add it on the Opponent card page first.`);
+}
 
 // Verified notes already in the project record (decision log v3–v9).
 export const KNOWN = [
@@ -50,15 +83,16 @@ export const KNOWN = [
 // `check: true` = read from a search summary because the page itself (Liquipedia) blocks automated
 // reading; a person should open the link and confirm before relying on it. `club: true` = a club result
 // (players may differ from the national five). Nothing here is scored or predicted.
-export const FORM_READ = '2026-11-23';   // first read 13 Nov; club results added 23 Nov
+export const FORM_READ = '2026-12-23';   // first read 13 Nov; club results added 23 Nov; WEC 2026 and the SEA Games nations 23 Dec
 const IESF24 = 'IESF, "WEC24 Complete: Indonesia Crowned Overall Champion!" — iesf.org/?p=28752';
 const IESF25 = 'IESF WEC25 Kuala Lumpur report, 8 Dec 2025 — iesf.org/?p=29836';
 const AG26 = 'Wikipedia, Esports at the 2026 Asian Games; AESF recap — aesf.com';
+const WEC26_WON = 'iesf.org, "Indonesia Makes History as Three-Time IESF Grand Champion at WEC26"; en.antaranews.com/news/450857';
 const LQ = (p) => `Liquipedia ${p} (search summary)`;
 export const EVENTS = [
   { title: 'MLBB', event: 'WEC24 Riyadh', date: '2024-11', gold: 'Malaysia', silver: 'Philippines', bronze: ['Indonesia'], source: IESF24 },
   { title: 'MLBB', event: 'WEC25 Kuala Lumpur', date: '2025-12-07', gold: 'Malaysia', silver: 'Cambodia', bronze: ['Türkiye'], extra: 'Final 3–0. Indonesia 4th (lost the bronze match to Türkiye).', source: `${IESF25}; medcom.id` },
-  { title: 'MLBB', event: 'SEA Games 2025 Bangkok', date: '2025-12-17', gold: 'Philippines', silver: 'Malaysia', bronze: [], extra: 'Bronze not confirmed across sources.', source: 'spin.ph; Bernama', check: true },
+  { title: 'MLBB', event: 'SEA Games 2025 Bangkok', date: '2025-12-17', gold: 'Philippines', silver: 'Malaysia', bronze: ['Indonesia'], extra: 'Fourth SEA Games gold in a row for the Philippines.', source: 'spin.ph; Bernama; inet.detik.com/esport/d-8261610' },
   { title: 'MLBB', event: 'Asian Games 2026 Aichi-Nagoya', date: '2026-10-01', gold: 'Myanmar', silver: 'Indonesia', bronze: ['Malaysia', 'Mongolia'], source: AG26 },
   { title: 'MLBB Women', event: 'WEC24 Riyadh', date: '2024-11', gold: 'Indonesia', silver: 'Cambodia', bronze: ['Egypt'], source: IESF24 },
   { title: 'MLBB Women', event: 'WEC25 Kuala Lumpur', date: '2025-12-07', gold: 'Indonesia', silver: 'Cambodia', bronze: ['Egypt'], extra: 'Indonesia unbeaten; final 3–0 vs Cambodia.', source: `${IESF25}; hotspawn.com` },
@@ -69,6 +103,32 @@ export const EVENTS = [
   { title: 'eFootball', event: 'Asian Games 2026 Aichi-Nagoya', date: '2026-10', gold: 'Iran', silver: 'Malaysia', bronze: ['Japan', 'Uzbekistan'], source: AG26 },
   { title: 'eFootball', event: 'FIFAe World Cup 25 ft. eFootball, Riyadh', date: '2025-12-13', gold: 'Poland (console) · Thailand (mobile)', silver: null, bronze: [], source: 'FIFA — inside.fifa.com, "Thailand, Poland crowned FIFAe World Cup eFootball"' },
 ];
+// V1.64, read 23 Dec 2026: how WEC 2026 ended, and the SEA Games and FIFAe podiums of the nations we may meet next.
+EVENTS.push(
+  { title: 'MLBB', event: 'IESF WEC 2026', date: '2026-12-20', gold: 'Indonesia', silver: 'Myanmar', bronze: ['Malaysia'], extra: 'Malaysia beat Cambodia 2–1 for bronze. The final: 3–1 in the press, 2–0 on iesf.org.', source: `${WEC26_WON}; en.tempo.co/read/2126040; Bernama, 20 Dec 2026` },
+  { title: 'MLBB Women', event: 'IESF WEC 2026', date: '2026-12-18', gold: 'Indonesia', silver: 'Egypt', bronze: [], extra: 'Final 3–2. Bronze not found.', source: `${WEC26_WON}; rri.co.id/olimpik/2996054` },
+  { title: 'Dota 2', event: 'IESF WEC 2026', date: '2026-12', gold: 'Indonesia', silver: 'Belarus', bronze: [], extra: 'Final 2–0. Bronze not found.', source: `${WEC26_WON}; ggwp.id` },
+  { title: 'PUBG Mobile', event: 'IESF WEC 2026', date: '2026-12', gold: 'Türkiye', silver: 'Kyrgyzstan', bronze: ['Indonesia'], extra: '203, 159 and 149 points after 18 matches; Malaysia fourth with 146.', source: 'Bernama, 20 Dec 2026; en.tempo.co/read/2126000' },
+  { title: 'eFootball', event: 'IESF WEC 2026', date: '2026-12', gold: 'Jordan', silver: 'Thailand', bronze: [], extra: 'Final 3–2. Jordan had beaten Indonesia 2–0 in the quarterfinal.', source: `${WEC26_WON}; antaranews.com/berita/5927633` },
+  { title: 'CS2', event: 'IESF WEC 2026', date: '2026-12', gold: 'Lithuania', silver: 'Kazakhstan', bronze: [], extra: 'Bronze not found.', source: `${WEC26_WON}; inet.detik.com/esport/d-8805853` },
+  { title: 'CS2 Women', event: 'IESF WEC 2026', date: '2026-12', gold: 'Brazil', silver: 'Poland', bronze: [], extra: 'Final 2–1. Bronze not found.', source: WEC26_WON },
+  { title: 'MLBB', event: 'SEA Games 2023 Cambodia', date: '2023-05', gold: 'Philippines', silver: 'Malaysia', bronze: ['Myanmar', 'Cambodia'], source: 'kompas.tv/article/406245 (one source)', check: true },
+  { title: 'MLBB', event: 'SEA Games 2021 Hanoi', date: '2022-05', gold: 'Philippines', silver: 'Indonesia', bronze: ['Singapore'], extra: 'Final 3–1.', source: 'news.yahoo.com, SEA Games esports day 8' },
+  { title: 'MLBB', event: 'SEA Games 2019 Philippines', date: '2019-12', gold: 'Philippines', silver: 'Indonesia', bronze: ['Malaysia'], extra: 'Final 3–2.', source: 'thejakartapost.com, 9 Dec 2019' },
+  { title: 'MLBB', event: 'WEC23 Iasi', date: '2023-09', gold: 'Philippines', silver: 'Indonesia', bronze: [], extra: 'Final 3–1.', source: 'indosport.com, 3 Sep 2023' },
+  { title: 'MLBB', event: 'WEC22 Bali', date: '2022-12', gold: 'Indonesia', silver: 'Philippines', bronze: [], extra: 'Final 3–0.', source: 'inet.detik.com/games-news/d-6455880' },
+  { title: 'MLBB Women', event: 'SEA Games 2025 Bangkok', date: '2025-12-17', gold: 'Malaysia', silver: 'Philippines', bronze: ['Indonesia'], extra: 'Final 4–3. Indonesia lost 1–3 to the Philippines in the semifinal.', source: 'hotspawn.com; gmanetwork.com; rri.co.id/en/sport/2046460' },
+  { title: 'MLBB Women', event: 'SEA Games 2023 Cambodia', date: '2023-05', gold: 'Indonesia', silver: 'Philippines', bronze: ['Malaysia', 'Vietnam'], extra: 'Final 3–2.', source: 'inet.detik.com/games-news/d-6722451' },
+  { title: 'MLBB Women', event: 'Asian Esports Games 2024 Bangkok', date: '2024-11', gold: 'Indonesia', silver: 'Philippines', bronze: ['China'], extra: 'Final 4–2.', source: 'en.tempo.co/read/1946351' },
+  { title: 'PUBG Mobile', event: 'SEA Games 2023 Cambodia, team', date: '2023-05', gold: 'Indonesia', silver: 'Vietnam', bronze: ['Malaysia'], source: 'sportskeeda.com' },
+  { title: 'PUBG Mobile', event: 'SEA Games 2023 Cambodia, individual', date: '2023-05', gold: 'Cambodia', silver: 'Indonesia', bronze: ['Vietnam', 'Philippines'], source: 'gosugamers.net' },
+  { title: 'PUBG Mobile', event: 'SEA Games 2021 Hanoi, team', date: '2022-05', gold: 'Indonesia', silver: 'Vietnam', bronze: ['Malaysia'], source: 'inet.detik.com/games-news/d-6091148' },
+  { title: 'PUBG Mobile', event: 'SEA Games 2021 Hanoi, individual', date: '2022-05', gold: 'Vietnam', silver: 'Indonesia', bronze: ['Thailand'], source: 'skor.id' },
+  { title: 'eFootball', event: 'FIFAe Asia 2026 Kuala Lumpur, console', date: '2026', gold: 'Indonesia', silver: 'Japan', bronze: [], extra: 'Final 2–1; Indonesia beat Malaysia in the semifinal.', source: 'the-afc.com' },
+  { title: 'eFootball', event: 'FIFAe Asia 2026 Kuala Lumpur, mobile', date: '2026', gold: 'India', silver: 'Japan', bronze: [], source: 'the-aiff.com (one source)', check: true },
+  { title: 'eFootball', event: 'FIFAe World Cup 2024 Riyadh, console 2v2', date: '2024-12', gold: 'Indonesia', silver: 'Brazil', bronze: [], source: 'FIFA — inside.fifa.com' },
+  { title: 'eFootball', event: 'Asian Esports Games 2024 Bangkok, mobile', date: '2024-11', gold: 'Thailand', silver: 'Malaysia', bronze: ['India'], source: 'aesf.com (one source)', check: true },
+);
 // Results of nations in our fields that are not already visible from an event podium above.
 export const FORM = [
   { title: 'MLBB', nation: 'Türkiye', date: '2025-12-07', event: 'WEC25 Kuala Lumpur', result: 'Bronze: beat Indonesia in the bronze match. First European MLBB medal at a WEC.', source: `${IESF25}; medcom.id` },
@@ -112,15 +172,35 @@ export const FORM = [
   { title: 'PUBG Mobile', nation: 'Myanmar', date: '2026-09-29', event: 'Asian Games 2026 Aichi-Nagoya (12-nation final)', result: '12th (last), 28 pts over 12 matches.', source: 'sportskeeda.com; khaosodenglish.com (AG 2026 PUBG Mobile standings)' },
   { title: 'PUBG Mobile', nation: 'Egypt', date: '2026-07', event: 'ENC 2026 MENA qualifier', result: 'Third, behind Jordan and Saudi Arabia.', source: LQ('PUBG Mobile Esports_Nations_Cup/2026/MENA'), check: true },
   { title: 'PUBG Mobile', nation: 'Colombia', date: '2026-07', event: 'ENC 2026 North & Central America qualifier', result: 'Second, behind Mexico.', source: LQ('PUBG Mobile Esports_Nations_Cup/2026/North_and_Central_America'), check: true },
-  { title: 'eFootball', nation: 'Iran', date: '2026-10', event: 'Asian Games 2026', result: 'Gold: beat Malaysia in the final.', source: AG26 },
-  { title: 'eFootball', nation: 'Malaysia', date: '2026-10', event: 'Asian Games 2026', result: 'Silver: lost the final to Iran.', source: AG26 },
-  { title: 'eFootball', nation: 'Japan', date: '2026-10', event: 'Asian Games 2026', result: 'Bronze.', source: AG26 },
-  { title: 'eFootball', nation: 'Uzbekistan', date: '2026-10', event: 'Asian Games 2026', result: 'Bronze.', source: AG26 },
+  { title: 'eFootball', nation: 'Iran', date: '2026-10', event: 'Asian Games 2026 Aichi-Nagoya', result: 'Gold: beat Malaysia in the final.', source: AG26 },
+  { title: 'eFootball', nation: 'Malaysia', date: '2026-10', event: 'Asian Games 2026 Aichi-Nagoya', result: 'Silver: lost the final to Iran.', source: AG26 },
+  { title: 'eFootball', nation: 'Japan', date: '2026-10', event: 'Asian Games 2026 Aichi-Nagoya', result: 'Bronze.', source: AG26 },
+  { title: 'eFootball', nation: 'Uzbekistan', date: '2026-10', event: 'Asian Games 2026 Aichi-Nagoya', result: 'Bronze.', source: AG26 },
   { title: 'eFootball', nation: 'Poland', date: '2025-12-13', event: 'FIFAe World Cup 25 ft. eFootball', result: 'Console champion.', source: 'FIFA — inside.fifa.com' },
   { title: 'eFootball', nation: 'Thailand', date: '2025-12-13', event: 'FIFAe World Cup 25 ft. eFootball', result: 'Mobile champion.', source: 'FIFA — inside.fifa.com' },
   { title: 'eFootball', nation: 'Brazil', date: '2025-07', event: 'eFootball Championship 2025 World Finals, Tokyo', result: 'Mobile division won by Brazil\'s Juninho (individual event).', source: 'gekisaka.jp; sportsdunia.com', check: true, club: true },
 ];
+// V1.64, read 23 Dec 2026: the SEA Games nations that had no line yet, and the last matches at WEC 2026.
+FORM.push(
+  { title: 'MLBB', nation: 'Cambodia', date: '2026-12-20', event: 'IESF WEC 2026', result: 'Fourth: lost the bronze match 1–2 to Malaysia. Lost 0–2 to Indonesia in the group.', source: 'Bernama, 20 Dec 2026; iesf.org' },
+  { title: 'MLBB', nation: 'Malaysia', date: '2026-12-20', event: 'IESF WEC 2026', result: 'Bronze: 2–1 over Cambodia, after losing the semifinal 1–2 to Indonesia.', source: 'Bernama, 20 Dec 2026' },
+  { title: 'MLBB', nation: 'Myanmar', date: '2026-12-20', event: 'IESF WEC 2026', result: 'Silver: lost the final to Indonesia.', source: 'en.tempo.co/read/2126040; iesf.org' },
+  { title: 'MLBB Women', nation: 'Philippines', date: '2026-07-19', event: 'MLBB Women’s International 2026, final', result: 'Philippine club NAVI PH was runner-up: lost 2–4 to Team Vitality.', source: 'mb.com.ph, 19 Jul 2026', club: true },
+  { title: 'MLBB Women', nation: 'Philippines', date: '2025-12-17', event: 'SEA Games 2025 Bangkok', result: 'Silver: beat Indonesia 3–1 in the semifinal, lost the final 3–4 to Malaysia.', source: 'gmanetwork.com; spin.ph; onesports.ph' },
+  { title: 'MLBB Women', nation: 'Cambodia', date: '2026-07', event: 'MLBB Women’s International 2026', result: 'Cambodian club Galaxy Phoenix reached the semifinal, lost 0–3 to Geltek Cyber Team.', source: 'bo3.gg; en.moonton.com (search summary)', club: true, check: true },
+  { title: 'MLBB Women', nation: 'Laos', date: '2025-12-16', event: 'SEA Games 2025 Bangkok', result: 'Knockout stage: lost 0–3 to Indonesia.', source: 'gmanetwork.com (search summary)', check: true },
+  { title: 'PUBG Mobile', nation: 'Vietnam', date: '2026-09-29', event: 'Asian Games 2026 Aichi-Nagoya (12-nation final)', result: 'Level with Indonesia on 95 pts, behind the podium.', source: 'khaosodenglish.com, 29 Sep 2026' },
+  { title: 'PUBG Mobile', nation: 'Malaysia', date: '2026-12-20', event: 'IESF WEC 2026', result: 'Fourth with 146 pts, three behind Indonesia.', source: 'Bernama, 20 Dec 2026' },
+  { title: 'PUBG Mobile', nation: 'Cambodia', date: '2026-07', event: 'ENC 2026 Southeast Asia qualifier', result: 'Second, behind Indonesia and ahead of Malaysia.', source: 'inet.detik.com/esport/d-8576726' },
+  { title: 'PUBG Mobile', nation: 'Philippines', date: '2026-06-20', event: 'Asian Games 2026 qualifier', result: 'Did not qualify.', source: 'mb.com.ph, 20 Jun 2026' },
+  { title: 'eFootball', nation: 'Malaysia', date: '2024-12', event: 'FIFAe World Cup 2024 ft. eFootball', result: 'Mobile champion.', source: 'FIFA — inside.fifa.com' },
+  { title: 'eFootball', nation: 'Malaysia', date: '2026', event: 'FIFAe Asia 2026 Kuala Lumpur, console', result: 'Lost the semifinal to Indonesia.', source: 'the-afc.com' },
+  { title: 'eFootball', nation: 'Thailand', date: '2025-10', event: 'Asian Youth Games 2025 Bahrain, console (boys)', result: 'Gold: 3–0 over Indonesia in the final.', source: 'antaranews.com/berita/5201573' },
+  { title: 'eFootball', nation: 'Italy', date: '2025-12-13', event: 'FIFAe World Cup 25 ft. eFootball', result: 'Console runner-up: beat Indonesia 2–1 on aggregate in the semifinal.', source: 'inet.detik.com/esport/d-8256953' },
+);
 const byDate = (a, b) => (b.date || '').localeCompare(a.date || '');
+// How often a nation stood on a podium of this title (gold 3, silver 2, bronze 1). It only orders lists; it predicts nothing.
+export const medalWeight = (title, nation, asOf = '9999') => EVENTS.reduce((a, e) => a + (e.title !== title || e.date > asOf ? 0 : e.gold === nation ? 3 : e.silver === nation ? 2 : (e.bronze || []).includes(nation) ? 1 : 0), 0);
 // V1.23: staff keep the public results up to date in the hub. They are stored with the scouting notes
 // (same collection, same title rules) but marked kind "result" (add or correct) or "result-retire" (hide one,
 // with a reason), so they never count as scouting notes. A result is identified by title, nation, event and date:
@@ -130,7 +210,7 @@ export const isNote = (n) => !n.kind || n.kind === 'observed' || n.kind === 'hyp
 const RESULT_DATE = /^\d{4}(-\d{2}(-\d{2})?)?$/;
 export function rivalResult(x) {
   for (const k of ['title', 'nation', 'event', 'date', 'result', 'source', 'by']) if (!x[k] || !String(x[k]).trim()) throw new Error(`${({ by: 'Who entered it', event: 'Event', date: 'Date', result: 'Result', source: 'Source', title: 'Title', nation: 'Nation' })[k]} is required.`);
-  if (!FIELDS[x.title]?.includes(x.nation)) throw new Error(`${x.nation} is not in the published ${x.title} field.`);
+  needRival(x.title, x.nation, x.also);
   const date = String(x.date).trim();
   if (!RESULT_DATE.test(date)) throw new Error('Date must be YYYY, YYYY-MM or YYYY-MM-DD.');
   if (x.asOf && date > x.asOf) throw new Error('A result cannot be dated in the future.');
@@ -157,48 +237,45 @@ export function formOf(title, nation, staff = []) {
   const kept = podium.filter((p) => !own.some((o) => o.event === p.event));
   return [...own, ...kept].filter((f) => !retired.has(formKey(f))).sort(byDate);
 }
-// One title: recent podiums, and which nations in its field have any public result on record.
-export function fieldForm(title, staff = []) {
-  const field = FIELDS[title] || [];
+// One title: recent podiums, and which nations on the list (default: the next event's) have any public result on record.
+export function fieldForm(title, staff = [], field = rivalsOf(title)) {
   const rows = field.map((nation) => ({ nation, form: formOf(title, nation, staff) }));
   return { title, events: EVENTS.filter((e) => e.title === title).sort(byDate), withResults: rows.filter((r) => r.form.length), without: rows.filter((r) => !r.form.length).map((r) => r.nation) };
 }
-
-// Multi-title rivals (decision log v5): useful for cross-title scouting and shared VOD work.
-export const MULTI_TITLE = { Egypt: 5, Türkiye: 3, Argentina: 3, Mongolia: 3, 'South Africa': 3, Myanmar: 2, Malaysia: 2, Romania: 2, Kazakhstan: 2, Iran: 2, Belarus: 2, 'United States': 2, Australia: 2, Brazil: 2, Kyrgyzstan: 2, Morocco: 2 };
 
 export const TIERS = ['main threat', 'contender', 'watch', 'not assessed'];
 
 export function rivalNote(x) {
   for (const k of ['title', 'nation', 'note', 'source', 'by']) if (!x[k] || !String(x[k]).trim()) throw new Error(`${k === 'by' ? 'Who wrote it' : k[0].toUpperCase() + k.slice(1)} is required.`);
-  if (!FIELDS[x.title]?.includes(x.nation)) throw new Error(`${x.nation} is not in the published ${x.title} field.`);
+  needRival(x.title, x.nation, x.also);
   if (!['observed', 'hypothesis'].includes(x.kind)) throw new Error('Kind must be observed or hypothesis.');
   return { title: x.title, nation: x.nation, note: x.note.trim(), source: x.source.trim(), kind: x.kind, by: x.by.trim(), date: x.date || localDay(), origin: 'operational' };
 }
 
-// One title's competitor board: field, notes per nation, staff tier, coverage.
-export function board(title, notes = [], tiers = {}) {
-  const field = FIELDS[title] || [];
+// One title's competitor board: the nations of one event (default: the next one), notes per nation, staff tier, coverage.
+export function board(title, notes = [], tiers = {}, field = rivalsOf(title), event = '') {
   const all = [...KNOWN.filter((k) => k.title === title), ...notes.filter((n) => n.title === title && isNote(n))];
   const rows = field.map((nation) => {
     const ns = all.filter((n) => n.nation === nation).sort((a, b) => b.date.localeCompare(a.date));
     const t = tiers[`${title}|${nation}`];
-    return { nation, notes: ns, tier: t?.tier || 'not assessed', tierBy: t?.by || null, tierWhy: t?.why || null, multi: titleCount(nation) };
+    return { nation, notes: ns, tier: t?.tier || 'not assessed', tierBy: t?.by || null, tierWhy: t?.why || null, multi: titleCount(nation, event) };
   });
   const order = (r) => TIERS.indexOf(r.tier);
-  rows.sort((a, b) => order(a) - order(b) || b.notes.length - a.notes.length || a.nation.localeCompare(b.nation));
+  rows.sort((a, b) => order(a) - order(b) || b.notes.length - a.notes.length || medalWeight(title, b.nation) - medalWeight(title, a.nation) || a.nation.localeCompare(b.nation));
   const covered = rows.filter((r) => r.notes.length).length;
   return { title, field: field.length, rows, covered, coverage: field.length ? covered / field.length : 0 };
 }
 
 // ---- V1.5: cross-title competitor analysis ----
-export const titleCount = (nation) => Object.values(FIELDS).filter((f) => f.includes(nation)).length;
+// In how many of our titles a nation stands on a list: at one event, or at any event we know.
+export const titleCount = (nation, event = '') => TITLE_ORDER.filter((t) => fieldsOf(t).some((e) => (!event || e.id === event) && e.nations.includes(nation))).length;
 // Every nation Indonesia can meet, across titles, with what the staff hold on it. Counts only; nothing is scored.
 export const TITLE_ORDER = ['Dota 2', 'MLBB', 'MLBB Women', 'PUBG Mobile', 'CS2', 'CS2 Women', 'eFootball'];
 const lc = (s) => (s || '').toLowerCase();
 
 export function nationProfile(nation, { rivals = [], tiers = {}, vods = [], partners = [], scrims = [], matches = [] } = {}) {
-  const titles = TITLE_ORDER.filter((t) => FIELDS[t]?.includes(nation));
+  // An opponent the staff added themselves counts in the title they added it to.
+  const titles = TITLE_ORDER.filter((t) => everyRival(t).includes(nation) || rivals.some((r) => r.kind === 'field' && r.action === 'add' && r.title === t && r.nation === nation));
   const per = titles.map((title) => {
     const notes = [...KNOWN, ...rivals.filter(isNote)].filter((n) => n.title === title && n.nation === nation).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const t = tiers[`${title}|${nation}`];
@@ -211,13 +288,28 @@ export function nationProfile(nation, { rivals = [], tiers = {}, vods = [], part
       standIns, scrimsDone: done.length, scrimsPlanned: sc.filter((s) => s.status === 'planned').length, lastScrim: done.map((s) => s.date).sort().at(-1) || null, wecMatches: wm,
       updated: [...notes.map((n) => n.date), ...v.map((x) => x.added), ...(t?.at ? [dayAt(t.at)] : [])].filter(Boolean).sort().at(-1) || null };
   });
-  return { nation, titles, per };
+  // Where we can meet them: { id, name, over, titles } per event, the next one first.
+  const events = []; for (const t of titles) for (const e of fieldsOf(t).filter((x) => x.nations.includes(nation))) { const o = events.find((x) => x.id === e.id); if (o) o.titles.push(t); else events.push({ id: e.id, name: e.name, start: e.start, over: e.over, titles: [t] }); }
+  events.sort((a, b) => a.over - b.over || (a.over ? b.start.localeCompare(a.start) : a.start.localeCompare(b.start)));
+  return { nation, titles, per, events };
 }
 
-export function crossTitle(data = {}, { includeEfootballUnscouted = false } = {}) {
-  const nations = [...new Set(TITLE_ORDER.flatMap((t) => FIELDS[t] || []))];
+// The events with a list of nations, over all titles: { id, name, over, titles, nations }, the next one first.
+export function rivalEvents(asOf = localDay()) {
+  const out = [];
+  for (const t of TITLE_ORDER) for (const e of fieldsOf(t, asOf)) { const o = out.find((x) => x.id === e.id); if (o) { o.titles.push(t); o.nations = [...new Set([...o.nations, ...e.nations])]; } else out.push({ id: e.id, name: e.name, start: e.start, over: e.over, from: e.from, titles: [t], nations: [...e.nations] }); }
+  return out.sort((a, b) => a.over - b.over || (a.over ? b.start.localeCompare(a.start) : a.start.localeCompare(b.start)));
+}
+// The event the staff as a whole prepare for: the next one with two or more of our titles, else the next one.
+export const mainEvent = (asOf = localDay()) => { const all = rivalEvents(asOf); return all.find((e) => !e.over && e.titles.length > 1) || all[0] || null; };
+
+// event: only the nations (and titles) of that event; without it, every nation on any list.
+export function crossTitle(data = {}, { includeEfootballUnscouted = false, event = '' } = {}) {
+  const at = (t) => (event ? fieldsOf(t).filter((e) => e.id === event).flatMap((e) => e.nations) : everyRival(t));
+  const nations = [...new Set(TITLE_ORDER.flatMap(at))];
   const rows = nations.map((n) => {
-    const p = nationProfile(n, data);
+    const whole = nationProfile(n, data); const titles = whole.titles.filter((t) => at(t).includes(n));
+    const p = { ...whole, titles, per: whole.per.filter((x) => titles.includes(x.title)) };
     const onlyEf = p.titles.length === 1 && p.titles[0] === 'eFootball';
     const touched = p.per.some((x) => x.notes.length || x.tier !== 'not assessed' || x.vods.length || x.wecMatches.length);
     return { ...p, onlyEf, touched,
@@ -230,22 +322,27 @@ export function crossTitle(data = {}, { includeEfootballUnscouted = false } = {}
   return rows;
 }
 
-// Scouting coverage per title and the next nations to scout. Order: unscouted before stale (newest note
-// older than STALE_DAYS); within each, the staff's tier first (an unscouted main threat beats a
-// three-title "watch"), then multi-title nations (one effort serves several title coaches).
+// Scouting coverage per title and the next nations to scout, for the next event with a list of nations. Order:
+// unscouted before stale (newest note too old for the time left); within each, the staff's tier first (an unscouted main threat
+// beats a three-title "watch"), then the nations with the most medals on record in this title, then multi-title nations.
+// V1.64: a note ages with the calendar. Three weeks is old in the last six weeks before an event; half a year before
+// it, that rule only made noise. A title with nothing ahead has nothing to scout: event = null.
 export const STALE_DAYS = 21;
+export const staleAfter = (daysToEvent) => (daysToEvent == null || daysToEvent > 120 ? 90 : daysToEvent > 45 ? 45 : STALE_DAYS);
 export function coverage(data = {}, asOf = localDay()) {
   return TITLE_ORDER.map((title) => {
-    const field = FIELDS[title] || [];
+    const ahead = nextField(title, asOf); const limit = staleAfter(ahead?.days);
+    if (!ahead) return { title, event: null, limit, field: 0, noted: 0, tiered: 0, vodRev: 0, stale: [], next: [] };
+    const field = ahead.nations;
     const ps = field.map((n) => ({ nation: n, ...nationProfile(n, data).per.find((x) => x.title === title) }));
     const noted = ps.filter((x) => x.notes.length).length;
     const tiered = ps.filter((x) => x.tier !== 'not assessed').length;
     const vodRev = ps.filter((x) => x.vodsReviewed).length;
     const ageOf = (x) => (x.updated ? Math.round((Date.parse(asOf) - Date.parse(x.updated)) / 86400000) : Infinity);
-    const stale = ps.filter((x) => x.notes.length && ageOf(x) > STALE_DAYS);
+    const stale = ps.filter((x) => x.notes.length && ageOf(x) > limit);
     const rank = (x) => (TIERS.indexOf(x.tier) === 3 ? 2.5 : TIERS.indexOf(x.tier)); // not assessed sits between watch and below
-    const by = (a, b) => rank(a) - rank(b) || titleCount(b.nation) - titleCount(a.nation) || a.nation.localeCompare(b.nation);
+    const by = (a, b) => rank(a) - rank(b) || medalWeight(title, b.nation, asOf) - medalWeight(title, a.nation, asOf) || titleCount(b.nation) - titleCount(a.nation) || a.nation.localeCompare(b.nation);
     const next = [...ps.filter((x) => !x.notes.length).sort(by), ...stale.sort(by)].slice(0, 3).map((x) => x.nation);
-    return { title, field: field.length, noted, tiered, vodRev, stale: stale.map((x) => x.nation), next };
+    return { title, event: { id: ahead.id, name: ahead.name, days: ahead.days }, limit, field: field.length, noted, tiered, vodRev, stale: stale.map((x) => x.nation), next };
   });
 }

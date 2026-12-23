@@ -6,6 +6,7 @@ import { seasonList, cancelledEvents, announced, nextEvent, daysUntil, eventById
 import { seasonEvent, withEvent, withoutEvent, withEntries, isBuiltIn, ENTRY } from '../core/season_edit.js';
 import { SEA_EVENTS } from '../core/milestones.js';
 import { niceDay } from '../core/dates.js';
+import { NATIONS_ID } from '../core/nations.js';
 
 export function seasonUi({ S, esc, tag, banner, setMsg, render, today, meName, canEdit, stored, when, teamTab, saveDoc }) {
   S.sn ||= { edit: null, arm: '' };
@@ -23,6 +24,10 @@ export function seasonUi({ S, esc, tag, banner, setMsg, render, today, meName, c
     return '';
   }
   const teams = (e) => (e.titles.length >= SEASON_TITLES.length ? T('All seven teams', 'Ketujuh tim') : e.titles.length ? e.titles.join(', ') : T('Titles not announced', 'Title belum diumumkan'));
+  // Who else takes part: these nations are the opponents the staff can scout for the event.
+  const nameOf = (n) => (lang() === 'id' ? NATIONS_ID[n] || n : n).replace(/^(Hong Kong|Macau), China$/, '$1');
+  const rivals = (e) => (Array.isArray(e?.nations) ? e.nations : []);
+  const opponents = (e) => (rivals(e).length ? `<details class="cal-o"><summary>${T(`${rivals(e).length} possible opponents`, `${rivals(e).length} calon lawan`)}</summary><p class="note">${esc(rivals(e).map(nameOf).join(', '))}.${e.nationsFrom ? ` ${T('Source', 'Sumber')}: ${esc(t(e.nationsFrom))}.` : ''}</p></details>` : '');
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
   const results = (e) => (over(e) && e.results && Object.keys(e.results).length ? `<div class="chips">${Object.entries(e.results).filter(([, f]) => FINISH[f]).map(([title, f]) => `<span class="tag asis${['gold', 'silver', 'bronze'].includes(f) ? ` medal ${f}` : ' v-none'}">${esc(title)}: ${esc(t(FINISH[f]))}</span>`).join('')}</div>` : '');
 
@@ -30,7 +35,7 @@ export function seasonUi({ S, esc, tag, banner, setMsg, render, today, meName, c
     const open = S.sn.edit === e.id && editor();
     return `<li${e.cancelled || over(e) ? ' class="past"' : ''}><b class="cal-d">${esc(when(e))}</b><div class="cal-m"><div class="cal-n"><b>${esc(e.name)}</b>${state(e, next)}</div>
       <span class="note">${esc(t(e.place))}. ${esc(teams(e))}.</span>${t(e.note) ? `<span class="note">${esc(t(e.note))}</span>` : ''}${results(e)}
-      <span class="note">${e.source ? `<a href="${esc(e.source)}" target="_blank" rel="noopener">${esc(host(e.source) || T('Source', 'Sumber'))}</a>` : ''}${e.by ? `${e.source ? '. ' : ''}${T('Changed by', 'Diubah oleh')} ${esc(e.by)}, ${esc(niceDay(String(e.at || '').slice(0, 10), lang()))}` : ''}</span></div>
+      <span class="note">${e.source ? `<a href="${esc(e.source)}" target="_blank" rel="noopener">${esc(host(e.source) || T('Source', 'Sumber'))}</a>` : ''}${e.by ? `${e.source ? '. ' : ''}${T('Changed by', 'Diubah oleh')} ${esc(e.by)}, ${esc(niceDay(String(e.at || '').slice(0, 10), lang()))}` : ''}</span>${e.cancelled ? '' : opponents(e)}</div>
       ${editor() ? `<button type="button" class="btn small" data-sn-edit="${esc(e.id)}" aria-expanded="${open}">${T('Change', 'Ubah')}</button>` : ''}${open ? form(e) : ''}</li>`;
   }
 
@@ -46,6 +51,7 @@ export function seasonUi({ S, esc, tag, banner, setMsg, render, today, meName, c
       ${box('snRep', x.reported, T('Only one news source so far: show it, but do not count down to it', 'Baru satu sumber berita: tampilkan, tapi jangan dihitung mundur'))}
       <fieldset class="objpick cal-t"><legend class="note">${T('Our teams in this event', 'Tim kita di event ini')}</legend>${SEASON_TITLES.map((title, i) => `<label><input type="checkbox" id="snT${i}" data-sn-title value="${esc(title)}" ${(x.titles || []).includes(title) ? 'checked' : ''}> <span>${esc(title)}</span></label>`).join('')}</fieldset>
       ${done && e.titles.length ? `<div class="h3">${T('How it ended', 'Hasil akhirnya')}</div><div class="form">${e.titles.map((title, i) => `<label class="field" for="snR${i}">${esc(title)}<select id="snR${i}" data-sn-result="${esc(title)}"><option value="">${T('not written', 'belum ditulis')}</option>${Object.entries(FINISH).map(([k, f]) => `<option value="${k}" ${e.results?.[title] === k ? 'selected' : ''}>${esc(t(f))}</option>`).join('')}</select></label>`).join('')}</div>` : ''}
+      ${rivals(x).length || !x.nations ? `<label class="field" for="snNations">${T('Other nations taking part (optional)', 'Negara lain yang ikut (opsional)')}<textarea id="snNations" rows="2" placeholder="${T('Malaysia, Philippines, Thailand', 'Malaysia, Filipina, Thailand')}">${esc(rivals(x).map(nameOf).join(', '))}</textarea><span class="note">${T('With commas. The staff can then write scouting notes, VODs and opponent cards for them.', 'Pisahkan dengan koma. Setelah itu staf bisa menulis catatan scouting, VOD, dan kartu lawan untuk mereka.')}</span></label>` : ''}
       <label class="field" for="snSource">${T('Link where the days are published', 'Tautan yang memuat tanggalnya')}<input type="url" id="snSource" placeholder="https://" value="${esc(x.source && !pre ? x.source : '')}"></label>
       <label class="field" for="snNote">${T('Note (optional)', 'Catatan (opsional)')}<textarea id="snNote" rows="1" maxlength="240">${esc(x.note ? t(x.note) : '')}</textarea></label>
       <p class="note">${T('Only events of the national teams. Club leagues belong under Pelatnas → Availability.', 'Hanya event tim nasional. Liga klub dicatat di Pelatnas → Ketersediaan.')}</p>
@@ -84,7 +90,7 @@ export function seasonUi({ S, esc, tag, banner, setMsg, render, today, meName, c
   }
 
   const read = () => { const v = (id) => el(id)?.value ?? ''; const on = (id) => !!el(id)?.checked;
-    return { name: v('snName'), start: v('snStart'), end: v('snEnd'), month: on('snMonth'), reported: on('snRep'), place: v('snPlace'), source: v('snSource'), note: v('snNote'), titles: [...document.querySelectorAll('[data-sn-title]:checked')].map((x) => x.value),
+    return { name: v('snName'), start: v('snStart'), end: v('snEnd'), month: on('snMonth'), reported: on('snRep'), place: v('snPlace'), source: v('snSource'), note: v('snNote'), nations: el('snNations') ? v('snNations') : undefined, titles: [...document.querySelectorAll('[data-sn-title]:checked')].map((x) => x.value),
       results: Object.fromEntries([...document.querySelectorAll('[data-sn-result]')].map((x) => [x.dataset.snResult, x.value])) }; };
   const open = (id) => { S.sn.edit = id; S.sn.arm = ''; render(); el('snForm')?.scrollIntoView?.({ block: 'nearest' }); el('snName')?.focus?.({ preventScroll: true }); };
 
@@ -104,7 +110,7 @@ export function seasonUi({ S, esc, tag, banner, setMsg, render, today, meName, c
     if (d.snCancel) {
       const e = eventById(d.snCancel); if (!e.cancelled && S.sn.arm !== e.id) { S.sn.arm = e.id; b.textContent = T('Sure? Tap again', 'Yakin? Ketuk lagi'); return true; }
       // The event as it stands on the calendar: a half-typed form is not saved by this button.
-      try { await saveDoc(withEvent(doc(), seasonEvent(e, { ...base, ...e, by: meName(), at: '', place: t(e.place), note: t(e.note), cancelled: !e.cancelled }))); S.sn.edit = null; S.sn.arm = ''; render(); setMsg('snPMsg', T('Saved.', 'Tersimpan.'), 'ok'); } catch (x) { setMsg('snMsg', x.message, 'err'); }
+      try { await saveDoc(withEvent(doc(), seasonEvent(e, { ...base, ...e, by: meName(), at: '', place: t(e.place), note: t(e.note), nations: undefined, cancelled: !e.cancelled }))); S.sn.edit = null; S.sn.arm = ''; render(); setMsg('snPMsg', T('Saved.', 'Tersimpan.'), 'ok'); } catch (x) { setMsg('snMsg', x.message, 'err'); }
       return true;
     }
     if (d.snUndo) { try { await saveDoc(withoutEvent(doc(), d.snUndo)); S.sn.edit = null; render(); setMsg('snPMsg', T('Saved.', 'Tersimpan.'), 'ok'); } catch (x) { setMsg('snMsg', x.message, 'err'); } return true; }

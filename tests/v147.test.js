@@ -7,17 +7,18 @@ import { MLBB_RANK, mlbbIdeas, HIGH_BAN } from '../src/core/meta_live.js';
 import { FIELDS } from '../src/core/competitors.js';
 import { eventById } from '../src/core/season.js';
 
-test('opponent list: starts from the published field of that category only; hide, add and show again, newest wins', () => {
-  assert.deepEqual(fieldOf('MLBB Women').list, ['Egypt', 'Argentina', 'Türkiye'], 'MLBB Women sees its own 3 rivals, not the men\'s');
-  assert.ok(!fieldOf('MLBB Women').list.includes('Malaysia'));
+test('opponent list: starts from the lists of that category only; hide, add and show again, newest wins', () => {
+  const D = '2026-12-01'; const field = (t, r = []) => fieldOf(t, r, D);   // before WEC 2026
+  assert.deepEqual(field('MLBB Women').groups.map((g) => [g.id, g.nations.length]), [['wec-2026', 3], ['sea-games-2027', 10]], 'MLBB Women sees its own 3 WEC rivals, not the men\'s, and the SEA Games after them');
+  assert.deepEqual(field('MLBB Women').list, ['Egypt', 'Argentina', 'Türkiye']);
   const at = (r, t) => ({ ...r, at: t });
   const recs = [at(fieldEdit({ title: 'MLBB', nation: 'Nepal', action: 'hide', by: 'Coach' }), '1'), at(fieldEdit({ title: 'MLBB', nation: 'RRQ Hoshi', action: 'add', by: 'Coach' }), '2'),
     at(fieldEdit({ title: 'MLBB Women', nation: 'Egypt', action: 'hide', by: 'Coach W' }), '3')];
-  const f = fieldOf('MLBB', recs);
+  const f = field('MLBB', recs);
   assert.ok(!f.list.includes('Nepal')); assert.deepEqual(f.hidden, ['Nepal']); assert.equal(f.list.at(-1), 'RRQ Hoshi'); assert.deepEqual(f.added, ['RRQ Hoshi']);
-  assert.ok(fieldOf('MLBB', recs).list.includes('Egypt'), 'a change in MLBB Women does not touch MLBB Men');
-  assert.ok(fieldOf('MLBB', [...recs, at(fieldEdit({ title: 'MLBB', nation: 'Nepal', action: 'show', by: 'Coach' }), '4')]).list.includes('Nepal'));
-  assert.ok(!fieldOf('MLBB', [...recs, at(fieldEdit({ title: 'MLBB', nation: 'RRQ Hoshi', action: 'hide', by: 'Coach' }), '5')]).list.includes('RRQ Hoshi'), 'an added team can be removed');
+  assert.ok(field('MLBB', recs).list.includes('Egypt'), 'a change in MLBB Women does not touch MLBB Men');
+  assert.ok(field('MLBB', [...recs, at(fieldEdit({ title: 'MLBB', nation: 'Nepal', action: 'show', by: 'Coach' }), '4')]).list.includes('Nepal'));
+  assert.ok(!field('MLBB', [...recs, at(fieldEdit({ title: 'MLBB', nation: 'RRQ Hoshi', action: 'hide', by: 'Coach' }), '5')]).list.includes('RRQ Hoshi'), 'an added team can be removed');
   assert.throws(() => fieldEdit({ title: 'MLBB', nation: '', action: 'add', by: 'C' }), /Write the opponent name/);
   assert.throws(() => fieldEdit({ title: 'Chess', nation: 'X', action: 'add', by: 'C' }), /Pick a title/);
   assert.deepEqual(WORKSPACE_TITLES, ['MLBB', 'MLBB Women'], 'MLBB Men first, then MLBB Women; the others switch on one by one');
@@ -26,7 +27,7 @@ test('opponent list: starts from the published field of that category only; hide
 test('Ask AI: the opponent comes from the question, in any spelling; starters name a real opponent and fit the game', () => {
   const list = FIELDS.MLBB;
   assert.equal(nationIn('Apa yang sebaiknya kita ban lawan Malaysia?', list), 'Malaysia');
-  assert.equal(nationIn('how do we beat turkey', list), 'Türkiye'); assert.equal(nationIn('Turki main apa?', list), 'Türkiye');
+  assert.equal(nationIn('how do we beat turkey', list), 'Türkiye'); assert.equal(nationIn('Turki main apa?', list), 'Türkiye'); assert.equal(nationIn('Apa hero andalan Filipina?', ['Malaysia', 'Philippines']), 'Philippines');
   assert.equal(nationIn('dominican republic draft', list), 'Dominican Republic');
   assert.equal(nationIn('Plan three scrims for this week', list), ''); assert.equal(nationIn('Malaysian heroes', list), '', 'whole words only');
   const mlbb = starters('MLBB', list, 'en');

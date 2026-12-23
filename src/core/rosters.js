@@ -44,7 +44,22 @@ export function editPlayers(team, updates, by) {
   return { ...team, players, editedBy: by.trim(), editedAt: new Date().toISOString() };
 }
 
-// Weekly check: paste or type the names as they appear on the IESF page today.
+// V1.64 a roster the staff found themselves (the organiser's page, a federation's announcement) for a nation the hub has
+// none for. One player per line, the captain with a * in front.
+export const MAX_ROSTER = 12;
+export function newRoster({ title, nation, names, coach = '', source, by, date }) {
+  need(by && by.trim(), 'Who checked it is required.');
+  const list = [...new Set((names || '').split(/[\n,]/).map((x) => x.trim()).filter(Boolean))];
+  need(list.length, 'Write the players, one per line.');
+  need(list.length <= MAX_ROSTER, 'A roster has 12 players at most.');
+  need(String(source || '').trim(), 'Write where the roster is published (a link or the publisher).');
+  need(!/\d{9,}/.test(`${names} ${coach} ${source}`.replace(/https?:\/\/\S+/g, '')), 'Remove phone or ID numbers: game names only.');
+  return { title, nation, code: '', coach: String(coach || '').trim().slice(0, 60), note: `Source: ${String(source).trim().slice(0, 200)}`,
+    players: list.map((x) => ({ ign: x.replace(/^\*\s*/, '').slice(0, 40), captain: x.startsWith('*'), role: '', club: '', account: '', accountNote: '', note: '', flags: [] })),
+    checks: [{ date, by: by.trim(), result: 'first entry', added: [], removed: [] }], origin: 'operational' };
+}
+
+// Weekly check: paste or type the names as they are published today.
 export function recordCheck(team, { date, by, names }) {
   need(by && by.trim(), 'Who checked it is required.');
   need(date, 'Date is required.');
@@ -62,6 +77,9 @@ export function checkStatus(team, today) {
   const changed = team.checks.filter((c) => c.result === 'changed' || c.coachTo);
   return { last, days, due: days >= CHECK_EVERY_DAYS, changed };
 }
+
+// A roster read from the WEC 2026 team pages stays that until somebody checks it for a later event: the pages say so.
+export const fromWec = (team) => !!team?.code && team.checks.at(-1).date <= '2026-12-20';
 
 // Dota hero pools for rival players: OpenDota aggregates shipped with the hub (club tournament games since 7.41).
 export function dotaPool(nation, ign, data) {
