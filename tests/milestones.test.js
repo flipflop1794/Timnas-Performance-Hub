@@ -1,8 +1,8 @@
-// V1.63 the product roadmap: 20 checks in five groups, the six that are counted from the records, and the document made from it.
+// V1.63 the product roadmap: 20 checks in five groups, the ones that are counted from the records, and the document made from it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { GROUPS, MILESTONES, FEATURES, STAGES, SIZES, SEA_EVENTS, SEA_TITLES, CHECKED_ON, roadmap } from '../src/core/milestones.js';
+import { GROUPS, MILESTONES, FEATURES, STAGES, SIZES, SEA_EVENTS, SEA_TITLES, CHECKED_ON, LIVE_CHECKS, roadmap } from '../src/core/milestones.js';
 import { shiftDay } from '../src/core/dates.js';
 import { SEASON, nextEvent } from '../src/core/season.js';
 import { milestonesDoc, DOC } from '../tools/milestones_doc.mjs';
@@ -22,7 +22,7 @@ test('twenty checks, four in each of five groups, in both languages; every featu
 
 test('with no records nothing that is counted passes, except the calendar', () => {
   const R = roadmap({}, CHECKED_ON);
-  assert.deepEqual(R.items.filter((m) => m.live).map((m) => m.n), [1, 5, 7, 13, 15, 19]);
+  assert.deepEqual(R.items.filter((m) => m.live).map((m) => m.n), [1, 5, 7, 13, 15, 19, 20]); assert.deepEqual(LIVE_CHECKS, [1, 5, 7, 13, 15, 19, 20]);
   assert.deepEqual(R.items.filter((m) => m.status === 'done').map((m) => m.n), [1]);
   assert.equal(R.done + R.part + R.none, 20); assert.equal(R.total, 20);
   assert.match(at(R, 5).now.en, /^5 of 13\. Missing: .*Honor of Kings men.*Arena of Valor\.$/);
@@ -75,5 +75,5 @@ test('check 19: the weekly summary, four weeks in a row, published and not only 
 test('docs/MILESTONES.md is the module, and holds no number taken from the live records', () => {
   const doc = readFileSync(DOC, 'utf8');
   assert.equal(doc, milestonesDoc(), 'run: node tools/milestones_doc.mjs');
-  for (const n of [7, 13, 15, 19]) assert.match(doc.split('\n').find((l) => l.startsWith(`| ${n} |`)), /Counted live on the Roadmap page/);
+  for (const n of [7, 13, 15, 19, 20]) assert.match(doc.split('\n').find((l) => l.startsWith(`| ${n} |`)), /Counted live on the Roadmap page/);
 });

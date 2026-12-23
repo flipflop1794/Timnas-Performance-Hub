@@ -6,13 +6,13 @@ const DOC_TABLES = ['scrim_sessions', 'scrim_reports', 'coaching_objectives', 's
   'sparring_partners', 'wec_matches', 'player_plans', 'pubgm_logs', 'dota_matches', 'dota_pools', 'wellbeing_checkins', 'wellbeing_loads',
   'scrim_games', 'scrim_captures', 'pattern_findings', 'player_aliases',
   'draft_pools', 'draft_books', 'mock_drafts', 'draft_drills', 'pro_games', 'readiness_store', 'pelatnas_availability', 'pelatnas_attendance', 'camp_plans',
-  'leadership_briefs', 'prep_packs', 'weakness_tags'];
+  'leadership_briefs', 'prep_packs', 'weakness_tags', 'event_reviews', 'roster_checks'];
 // V1.34 support staff reports (author + Donny + Head Coach + admins) and notices (title-scoped).
 const SUPPORT = new Set(['support_reports', 'support_notices']);
 
 export function backend() {
   const B = { users: [], tables: {}, channels: new Set(), log: [] };
-  for (const t of [...DOC_TABLES, 'support_reports', 'support_notices', 'record_history', 'scrim_report_corrections', 'app_config', 'roster_players', 'profiles', 'user_roles', 'user_titles', 'hub_checkins']) B.tables[t] = [];
+  for (const t of [...DOC_TABLES, 'support_reports', 'support_notices', 'record_history', 'scrim_report_corrections', 'app_config', 'roster_players', 'profiles', 'user_roles', 'user_titles', 'hub_checkins', 'backup_checks']) B.tables[t] = [];
   B.addUser = (u) => { B.users.push(u); B.tables.profiles.push({ id: u.id, email: u.email, display_name: u.name, staff_key: u.staffKey || null, created_at: new Date().toISOString() });
     for (const r of u.roles || []) B.tables.user_roles.push({ user_id: u.id, role: r }); for (const t of u.titles || []) B.tables.user_titles.push({ user_id: u.id, title: t }); };
   const roles = (id) => B.tables.user_roles.filter((r) => r.user_id === id).map((r) => r.role);
@@ -28,6 +28,7 @@ export function backend() {
   B.readable = (uid, table, row) => {
     if (!uid) return false;
     if (WELL.has(table)) return canWell(uid);
+    if (table === 'backup_checks') return has(uid, 'admin');
     if (table === 'support_reports') return row.created_by === uid || supRead(uid);
     if (table === 'record_history') { const r = B.tables[row.tbl]?.find((x) => x.id === row.record_id); return !!r && B.readable(uid, row.tbl, r); }
     if (table === 'support_notices') return canRead(uid, row.title) || supWrite(uid);
@@ -40,6 +41,7 @@ export function backend() {
   B.write = (uid, table, op, row, old) => {
     if (!uid) return deny;
     if (WELL.has(table)) return canWell(uid) ? null : deny;
+    if (table === 'backup_checks') return deny;
     if (SUPPORT.has(table)) {
       if (row.data?.origin !== 'operational') return { code: '22023', message: 'Only operational records can be stored (origin must be "operational").' };
       if (table === 'support_notices' && !row.data?.title) return deny;

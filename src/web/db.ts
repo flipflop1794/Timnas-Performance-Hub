@@ -23,6 +23,8 @@ export const TABLES: Record<string, string> = {
   camp_plans: 'camp_plans',
   // V1.34 support staff daily reports and the neutral notices for coaches
   support_reports: 'support_reports', support_notices: 'support_notices',
+  // V1.64 the review of an event, one per team
+  event_reviews: 'event_reviews',
 };
 const WELLBEING = new Set(['wellbeing_checkins', 'wellbeing_load', 'readiness_store']);
 const CONFIG_KEYS = new Set(['runbooks', 'rules', 'pelatnas']);

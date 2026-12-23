@@ -11,7 +11,12 @@ export const SEASON = [
   { id: 'wec-2026', name: 'IESF WEC 2026', short: 'WEC', start: '2026-12-15', end: '2026-12-20', place: L('ICE BSD City, Banten', 'ICE BSD City, Banten'), titles: ALL,
     note: L('', ''), source: 'https://wec.iesf.org/',
     // Final results, 20 Dec 2026: https://iesf.org/news/indonesia-grand-champion-wec26-main (the quarterfinals and playoffs: Indonesian press).
-    overall: L('overall champion', 'juara umum'), results: { 'Dota 2': 'gold', MLBB: 'gold', 'MLBB Women': 'gold', 'PUBG Mobile': 'bronze', eFootball: 'quarterfinal', CS2: 'quarterfinal', 'CS2 Women': 'playoffs' } },
+    overall: L('overall champion', 'juara umum'), results: { 'Dota 2': 'gold', MLBB: 'gold', 'MLBB Women': 'gold', 'PUBG Mobile': 'bronze', eFootball: 'quarterfinal', CS2: 'quarterfinal', 'CS2 Women': 'playoffs' },
+    // How it ended for each team, from public reports: the first line of its event review (src/core/event_review.js), where the staff can correct it.
+    paths: { 'Dota 2': L('Final: 2-0 against Belarus.', 'Final: 2-0 lawan Belarus.'), MLBB: L('Semifinal: 2-1 against Malaysia. Final: 3-1 against Myanmar.', 'Semifinal: 2-1 lawan Malaysia. Final: 3-1 lawan Myanmar.'),
+      'MLBB Women': L('Final: 3-2 against Egypt. Third title in a row.', 'Final: 3-2 lawan Mesir. Gelar ketiga berturut-turut.'), 'PUBG Mobile': L('149 points after 18 matches. Türkiye 203, Kyrgyzstan 159, Malaysia 146.', '149 poin setelah 18 match. Turki 203, Kirgizstan 159, Malaysia 146.'),
+      eFootball: L('Quarterfinal: 0-2 against Jordan, who won the event.', 'Perempat final: 0-2 lawan Yordania, yang menjadi juara.'), CS2: L('Quarterfinal: 0-2 against Romania (4-13, 4-13).', 'Perempat final: 0-2 lawan Rumania (4-13, 4-13).'),
+      'CS2 Women': L('Out in the playoffs, against Poland.', 'Gugur di playoff, lawan Polandia.') } },
   { id: 'fifae-2026', name: 'FIFAe Finals 2026', short: 'FIFAe Finals', start: '2027-01-11', end: '2027-01-17', place: L('Tokyo, Japan', 'Tokyo, Jepang'), titles: ['eFootball'],
     note: L('eFootball is played on 15–17 January. Indonesia qualified on console before the event was moved from Jeddah; confirm the entry with PB ESI.', 'eFootball dimainkan 15–17 Januari. Indonesia lolos di konsol sebelum event dipindah dari Jeddah; konfirmasi keikutsertaan ke PB ESI.'),
     source: 'https://www.fifa.gg/fifae-finals-2026' },
@@ -57,6 +62,8 @@ export function countdown(asOf, titles = null) {
 }
 // The event a match day belongs to (the match tracker keeps matches of any event on the calendar).
 export const eventOn = (day, title = '') => (isDay(day) ? SEASON.filter((e) => !e.month && e.start <= day && lastDay(e) >= day).sort((a, b) => (b.titles.includes(title) - a.titles.includes(title)))[0] || null : null);
+// Events that are over, newest first: what a review can be written for.
+export const playedEvents = (asOf, titles = null) => SEASON.filter((e) => !e.month && !e.reported && e.end && e.end < asOf && (!titles || e.titles.some((t) => titles.includes(t)))).sort((a, b) => b.end.localeCompare(a.end));
 // The events a match can be entered for: the title's own events with published days, the current or next one first,
 // then the last one played (late results).
 export function matchEvents(asOf, title) {

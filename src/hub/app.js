@@ -35,7 +35,7 @@ const SUPPORT_ONLY = !!HUB_USER && HUB_USER.roles.length > 0 && HUB_USER.roles.e
 const SUPPORT_WRITER = !!HUB_USER && !!HUB_USER.canSupport && !HUB_USER.roles.some((r) => ['admin', 'head_coach', 'readiness_owner'].includes(r));
 const LEADERSHIP_ONLY = !!HUB_USER && HUB_USER.roles.length > 0 && HUB_USER.roles.every((r) => r === 'leadership');
 // V1.15: newer parts switch on only when the live database / server has them (all on in the artifact build).
-const FEAT = { capture: true, draftRoom: true, donny: true, pelatnas: true, ai: true, aiPlan: true, coachAi: true, coachAiFn: true, practiceAi: true, brainAi: true, readAi: true, support: true, supportAi: true, recapAi: false, ...(PLATFORM?.features || {}) };
+const FEAT = { capture: true, draftRoom: true, donny: true, pelatnas: true, ai: true, aiPlan: true, coachAi: true, coachAiFn: true, practiceAi: true, brainAi: true, readAi: true, support: true, supportAi: true, recapAi: false, reviews: true, ...(PLATFORM?.features || {}) };
 // V1.27 pre-match brief, day scouting summary and Brainstorm: only when the deployed function has those actions.
 const brainAiOn = () => S.mode !== 'demo' && FEAT.ai && FEAT.brainAi && !!PLATFORM?.ai;
 // V1.27 feedback on an AI output: useful / not useful / wrong (+ one line). It is how the AI gets better over time.
@@ -94,6 +94,7 @@ import { draftRoomUi } from './draftroom_ui.js';
 import { pelatnasUi } from './pelatnas_ui.js';
 import { squadUi } from './squad_ui.js';
 import { roadmapUi } from './roadmap_ui.js';
+import { reviewUi } from './review_ui.js';
 import { campPlanUi } from './camp_plan_ui.js';
 import { guidePage } from './guide.js';
 import { dailySessionsUi, dailyLink } from './daily_sessions_ui.js';
@@ -155,7 +156,10 @@ const logMode = (title) => isScrimLog(title) && FEAT.capture;
 const titleOfFid = (fid) => Object.keys(GAME_SPEC).find((t) => sid(t) === fid) || '';
 let SQ = null;
 // V1.63 the season line, the squad board, the team header (src/hub/squad_ui.js).
-const sqUi = () => (SQ ||= squadUi({ S, esc, tag }));
+const sqUi = () => (SQ ||= squadUi({ S, esc, tag, reviewLine: (titles) => (S.mode === 'demo' ? '' : rvUi().line(titles || WEC_TITLES.map((t) => t.id).filter(titleVisible))) }));
+let RV = null;
+// V1.64 the review of an event, one per team (src/hub/review_ui.js).
+const rvUi = () => (RV ||= reviewUi({ S, esc, tag, banner, setMsg, render, meName, today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), canWrite: (t) => S.mode !== 'demo' && (!HUB_USER || canWriteSession(HUB_USER, t)), stored: () => !!FEAT.reviews }));
 let DR = null;
 const drUi = () => (DR ||= draftRoomUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, focus: () => focusOn(), HUB_USER, CAN_APPROVE }));
 let PL = null;
@@ -314,6 +318,7 @@ async function initCaps() {
     if (FEAT.pelatnas) try { cpUi().subscribe(db); } catch { /* older store without the V1.35 camp plans */ }
     if (FEAT.coachAi) try { coUi().subscribe(db); } catch { /* older store without the V1.20 collections */ }
     try { supUi().subscribe(db); } catch { /* support tables not in the database yet */ }
+    if (FEAT.reviews) try { rvUi().subscribe(db); } catch { /* older store without the V1.64 reviews */ }
     on(db.collection('wec_matches'), 'WEC matches', (snap) => { S.wecMatches = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational'); render(); });
     on(db.doc('config/runbooks'), 'Runbooks', (d) => { const x = d.data(); if (x?.runbooks) S.runbooks = x.runbooks; render(); });
     on(db.collection('vods'), 'VOD library', (snap) => { S.vods = snap.docs.map((d) => ({ ...d.data(), id: d.id })).filter((x) => x?.origin === 'operational'); render(); });
@@ -375,7 +380,7 @@ const TITLES = [
   { id: 'home', label: 'Today', tabs: [['today', 'My day'], ['overview', 'Main dashboard'], ...(HUB_USER ? [['daily-sessions', 'Daily sessions']] : []), ['board', 'Juara Umum board'], ['reports-all', 'Scrim reports'], ['brief', 'Weekly brief']] },
   ...(FEAT.pelatnas ? [{ id: 'pelatnas', label: 'Pelatnas', tabs: [['pel-plan', 'Camp plan'], ['pel-day', 'Schedule & attendance'], ['pel-avail', 'Availability']] }] : []),
   { id: 'comp', label: 'Competitors', tabs: [['comp-overview', 'All nations'], ['comp-nation', 'Nation profile'], ['comp-rosters', 'Rosters & players'], ['comp-card', 'Opponent card'], ['comp-coverage', 'Scouting coverage'], ['comp-title', 'Notes per title']] },
-  { id: 'tour', label: 'Tournament', tabs: [['tour-scout', 'Live scouting'], ['tour-runbook', 'Match-day runbook'], ...(FEAT.coachAi ? [['tour-prep', 'Preparation packs']] : []), ['tour-series', 'Between games']] },
+  { id: 'tour', label: 'Tournament', tabs: [['tour-scout', 'Live scouting'], ['tour-runbook', 'Match-day runbook'], ...(FEAT.coachAi ? [['tour-prep', 'Preparation packs']] : []), ['tour-series', 'Between games'], ['tour-review', 'Event review']] },
   { id: 'dota', label: 'Dota 2', tabs: [['dota-team', 'Team'], ['dota-scrims', 'Scrims & practice'], ['dota-reports', 'Scrim reports'], ['dota-trends', 'Analysis'], ...(FEAT.coachAi ? [['dota-weak', 'Weaknesses']] : []), ...(FEAT.capture ? [['dota-patterns', 'Patterns']] : []), ['dota-post', 'Post-match'], ['dota-scout', 'Competitors'], ['dota-meta', 'Meta'], ...(FEAT.brainAi ? [['dota-brain', 'Brainstorm']] : []), ['dota-draft', 'Draft room'], ['dota-review', 'Series review']] },
   { id: 'pubgm', label: 'PUBG Mobile', tabs: [['pubgm-team', 'Team'], ['pubgm-scrims', 'Scrims & practice'], ['pubgm-reports', 'Scrim reports'], ['pubgm-trends', 'Analysis'], ...(FEAT.coachAi ? [['pubgm-weak', 'Weaknesses']] : []), ['pubgm-log', 'Log & import'], ['pubgm-rivals', 'Competitors'], ['pubgm-meta', 'Meta'], ...(FEAT.brainAi ? [['pubgm-brain', 'Brainstorm']] : []), ['pubgm-sim', 'Strategy sim']] },
   ...GAME_HUBS.map((h) => ({ id: h.id, label: h.label, tabs: hubTabs(h) })),
@@ -390,7 +395,7 @@ const viewParams = () => new URLSearchParams(location.hash.split('?')[1]);
 function wsTabs(t) {
   const rp = REPORT_TAB[t]; if (!rp) return null; const team = rp.replace(/-reports$/, '');
   return { team, tabs: [[rp, 'My team'], ['comp-card', 'Opponents'], [`${team}-meta`, 'Meta'], [`${team}-brain`, 'Ask AI'], ['tour-runbook', 'Match prep']],
-    mine: [`${team}-trends`, `${team}-weak`, `${team}-patterns`, TEAM_TAB[t], `${team}-scrims`, `${team}-draft`] };
+    mine: [`${team}-trends`, `${team}-weak`, `${team}-patterns`, TEAM_TAB[t], `${team}-scrims`, `${team}-draft`, 'tour-review'] };
 }
 function coachNav() {
   if (!COACH_MENU || S.showAll) return null;
@@ -495,6 +500,9 @@ function attentionItems(me) {
     const talk = WEC_TITLES.reduce((a, t) => a + teamDay(S.roster[t.id] || [], t0, S.well.checkins, S.well.loads).toCheck.length, 0);
     add('today', 'Players to talk to (wellbeing flags)', talk, '', '#well-day', 'Daily check');
   }
+  // V1.64 the last event: a review still missing (late after 14 days), and agreed changes whose day has come.
+  { const x = rvUi().todo(mine); add(x.late ? 'now' : x.soon ? 'today' : 'week', 'Event review not written yet', x.missing.length, x.event ? `${x.event.name}: ${x.missing.join(', ')}` : '', '#tour-review', 'Write the review');
+    add('now', 'Changes from the event review to finish', x.open.length, [...new Set(x.open.map((c) => c.title))].join(', '), '#tour-review', 'Open the review'); }
   // Rivals: a changed roster in the last 14 days, and weekly roster checks that are due.
   const since = shiftDay(t0, -RIVAL_CHANGE_DAYS); const rivalTitles = mine.filter((t) => t !== 'eFootball');
   const teams = rivalTitles.flatMap((title) => (FIELDS[title] || []).map((nation) => ({ title, nation, tm: rosterOf(title, nation) }))).filter((x) => x.tm);
@@ -530,6 +538,7 @@ function wellTodayPanel() {
     ${rows.map((r) => `<tr><td>${esc(r.t)}</td><td class="n">${r.d.total ? `${r.d.done}/${r.d.total}` : 'roster not entered'}</td><td class="n">${r.d.toCheck.length}</td></tr>`).join('')}</tbody></table></div>
     ${flagged.length ? `<ul class="plain">${flagged.map((f) => `<li><b>${esc(f.player)}</b> (${esc(f.title)}): ${f.flags.filter((x) => x.level === 'check').map((x) => esc(x.text)).join(' ')}</li>`).join('')}</ul>` : '<p class="note">No flags today.</p>'}<div class="toolbar"><a class="btn" href="#well-day">Daily check</a></div></div>`;
 }
+V['tour-review'] = () => (S.mode === 'demo' ? `<div class="panel">${DEMO_BANNER}<p class="empty">Operational records only.</p></div>` : rvUi().page());
 V['pel-plan'] = () => cpUi().page();
 V['pel-day'] = () => plUi().dayPage();
 V['pel-avail'] = () => plUi().availPage();
@@ -1914,7 +1923,7 @@ V['staff-quality'] = () => {
 let RM;
 V['staff-roadmap'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">The roadmap uses operational records only.</p></div>`;
-  return (RM ||= roadmapUi({ S, esc, tag, banner })).page(today(), { reports: S.reports, scrims: S.scrims, cycle: S.cycle, briefs: S.briefs || [], matches: S.wecMatches, cards: S.oppCards },
+  return (RM ||= roadmapUi({ S, esc, tag, banner })).page(today(), { reports: S.reports, scrims: S.scrims, cycle: S.cycle, briefs: S.briefs || [], matches: S.wecMatches, cards: S.oppCards, reviews: S.reviews || [] },
     { broken: S.scrimLoad === 'error' || S.reportLoad === 'error' });
 };
 // V1.33: proposals the hub draws from the Dota 2 club data (were on the Dota Team page), next to the review queue.
@@ -2818,6 +2827,7 @@ async function onClick(e) {
   if (FEAT.coachAi && Object.keys(t.dataset).some((k) => /^co[A-Z]/.test(k)) && await coUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^pl[A-Z]/.test(k)) && await plUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^cp[A-Z]/.test(k)) && await cpUi().onClick(t)) return;
+  if (Object.keys(t.dataset).some((k) => /^rv[A-Z]/.test(k)) && await rvUi().onClick(t)) return;
   if (t.dataset.guideJump) { document.getElementById(`guide-${t.dataset.guideJump}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); return; }
   if (t.dataset.rdMode) { S.rd.mode = t.dataset.rdMode; S.rd.key = null; render(); return; }
   const id = t.id;
@@ -3655,7 +3665,7 @@ document.addEventListener('click', async (e) => {
   try { await onClick(e); } finally { KEEP_FORMS = true; }
 });
 document.addEventListener('pointerover', (e) => showDay(e.target));   // mouse and touch: the caption of a chart follows the day
-for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(e.target); supUi().onInput(e.target); });
+for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(e.target); supUi().onInput(e.target); rvUi().onInput(e.target); });
 
 // V1.47 Ask AI: screenshots are read by the hub's screenshot reader first (result screen, or draft screen), then go
 // with the next question as S1, S2… The AI answers from what was read, not from the picture itself.
@@ -3674,6 +3684,7 @@ document.addEventListener('change', async (e) => {
   render(); setMsg(`brMsg-${fid}`, `${files.length} screenshot(s) read. Ask your question.`, 'ok');
 });
 document.addEventListener('change', (e) => {
+  if (rvUi().onChange(e.target)) return;
   // V1.27 Brainstorm purpose and opponent.
   if (e.target.dataset?.brPurpose || e.target.dataset?.brNation) {
     const b = brainState(e.target.dataset.brPurpose || e.target.dataset.brNation);

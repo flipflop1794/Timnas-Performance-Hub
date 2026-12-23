@@ -1,12 +1,13 @@
 // V1.63 the product roadmap: 20 checks that say whether the hub does its job, and the features that would pass them.
 // Each check says exactly when it passes: a page that exists but is not used, or not proven, is "under way", not passed.
-// Six checks are counted from the hub's own records each time the page opens (`live`). The others are looked at by a
+// Some checks are counted from the hub's own records each time the page opens (`live`). The others are looked at by a
 // person; CHECKED_ON says when. To change one, edit it here with the evidence in the commit, move CHECKED_ON, and run
 // `node tools/milestones_doc.mjs` (docs/MILESTONES.md is made from this file).
 // This file is part of the public website bundle: no usage numbers, no names of athletes, nothing about their health.
 import { practiceQuality } from './practice_quality.js';
-import { nextEvent, daysUntil } from './season.js';
-import { shiftDay } from './dates.js';
+import { nextEvent, daysUntil, playedEvents } from './season.js';
+import { reviewBoard, REVIEW_DAYS } from './event_review.js';
+import { shiftDay, niceDay } from './dates.js';
 
 const L = (en, id) => ({ en, id });
 export const CHECKED_ON = '2026-12-22';
@@ -71,7 +72,13 @@ const LIVE = {
     const pub = s.briefs.filter((b) => b.status === 'published'); const n = weeksBack(asOf).filter((w) => pub.some((b) => b.weekEnding >= w.from && b.weekEnding <= w.to)).length;
     return { status: n === WEEKS ? 'done' : 'part', now: L(`Published in ${n} of the last ${WEEKS} weeks.`, `Terbit di ${n} dari ${WEEKS} minggu terakhir.`) };
   },
+  20: (s, asOf) => {
+    const e = playedEvents(asOf)[0]; if (!e) return { status: 'none', now: L('No event has been played yet.', 'Belum ada event yang selesai.') };
+    const B = reviewBoard(e, s.reviews, e.titles, asOf); const onTime = B.rows.filter((r) => r.state === 'done' && String(r.rec.doneAt || '').slice(0, 10) <= B.due).length;
+    return { status: onTime === B.total ? 'done' : 'part', now: L(`${e.name}: ${B.done} of ${B.total} teams have written theirs, due ${niceDay(B.due, 'en', asOf)}.`, `${e.name}: ${B.done} dari ${B.total} tim sudah menulis, batas ${niceDay(B.due, 'id', asOf)}.`) };
+  },
 };
+export const LIVE_CHECKS = Object.keys(LIVE).map(Number);
 
 // ---------- the 20 checks ----------
 // base: where a check stands when it is not counted live: 'done' | 'part' | 'none'; now: the evidence in one line.
@@ -131,19 +138,20 @@ export const MILESTONES = [
     now: L('Pages fit. The first visit takes about 4 seconds on slow 4G and 1 second on normal 4G (simulated). Reports are not timed yet.', 'Halaman sudah muat. Kunjungan pertama sekitar 4 detik di 4G lambat dan 1 detik di 4G biasa (simulasi). Laporan belum diukur waktunya.') },
   { n: 19, g: 'event', name: L('One page a week for leadership', 'Satu halaman seminggu untuk pimpinan'),
     test: L(`The weekly summary is published ${WEEKS} weeks in a row.`, `Ringkasan mingguan terbit ${WEEKS} minggu berturut-turut.`) },
-  { n: 20, g: 'event', base: 'none', name: L('Every event reviewed', 'Setiap event dievaluasi'),
-    test: L('A written review within 14 days of each event: the result, what worked, what changes.', 'Evaluasi tertulis dalam 14 hari setelah tiap event: hasil, yang berhasil, yang diubah.'),
-    now: L('There is no page for it yet. The review of WEC 2026 is due on 3 January 2027.', 'Belum ada halamannya. Evaluasi WEC 2026 jatuh tempo 3 Januari 2027.') },
+  { n: 20, g: 'event', base: 'part', name: L('Every event reviewed', 'Setiap event dievaluasi'),
+    test: L(`Every team's written review within ${REVIEW_DAYS} days of each event: the result, what worked, what changes.`, `Evaluasi tertulis tiap tim dalam ${REVIEW_DAYS} hari setelah tiap event: hasil, yang berhasil, yang diubah.`),
+    now: L('Counted from the reviews in the hub.', 'Dihitung dari evaluasi di hub.') },
 ];
 
 // ---------- the features that would pass them ----------
 // size: S = one page or button, M = a page and a database change, L = several pages, new accounts or outside approval.
+// built: the version that brought it; it stays on the list so the page shows what is done.
 // from: the football or basketball hub the pattern comes from (docs/HUB_V1_63.md has the links); empty = our own need.
 export const STAGES = { first: L('First', 'Pertama'), then: L('Then', 'Berikutnya'), sea: L('Before SEA Games 2027', 'Sebelum SEA Games 2027') };
 export const SIZES = { S: L('Small', 'Kecil'), M: L('Medium', 'Sedang'), L: L('Large', 'Besar') };
 export const FEATURES = [
   { when: 'first', size: 'S', checks: [2], name: L('Backup you can see', 'Cadangan yang terlihat'), what: L('Admins see the date of the last good backup, and a warning when a night is missed. One timed restore.', 'Admin melihat tanggal cadangan terakhir yang berhasil, dan peringatan saat satu malam terlewat. Satu pemulihan yang dicatat waktunya.') },
-  { when: 'first', size: 'S', checks: [20], name: L('Event review page', 'Halaman evaluasi event'), what: L('Result, three things that worked, three that change, with an owner and a date. WEC 2026 is the first.', 'Hasil, tiga hal yang berhasil, tiga yang diubah, dengan penanggung jawab dan tanggal. WEC 2026 yang pertama.') },
+  { when: 'first', size: 'S', checks: [20], built: 'V1.64', name: L('Event review page', 'Halaman evaluasi event'), what: L('Result, three things that worked, three that change, with an owner and a date. WEC 2026 is the first.', 'Hasil, tiga hal yang berhasil, tiga yang diubah, dengan penanggung jawab dan tanggal. WEC 2026 yang pertama.') },
   { when: 'first', size: 'S', checks: [6], name: L('"Roster is right" button', 'Tombol "Roster sudah benar"'), what: L('The coach taps it once a month, or corrects the list. The page shows who confirmed and when.', 'Pelatih mengetuknya sebulan sekali, atau memperbaiki daftarnya. Halaman menampilkan siapa yang mengonfirmasi dan kapan.') },
   { when: 'first', size: 'S', checks: [12, 16], from: 'Catapult, KINEXON', name: L('Effort inside the scrim report', 'Tingkat usaha di laporan scrim'), what: L('Two taps at the end of the report (minutes, effort 1 to 10) replace the separate load form.', 'Dua ketukan di akhir laporan (menit, usaha 1 sampai 10) menggantikan formulir beban yang terpisah.') },
   { when: 'first', size: 'M', checks: [7, 13, 19], name: L('Weekly reminder', 'Pengingat mingguan'), what: L('A message on Sunday evening with what is still open per title. It names no one.', 'Pesan di Minggu malam berisi yang masih terbuka per title. Tidak menyebut nama siapa pun.') },
@@ -160,9 +168,9 @@ export const FEATURES = [
   { when: 'sea', size: 'M', checks: [13, 15], from: 'Synergy, Hudl', name: L('Clips linked to a report', 'Klip yang terhubung ke laporan'), what: L('A video link with a time on each finding, so a player sees the moment and not only the note.', 'Tautan video dengan menitnya di tiap temuan, supaya pemain melihat momennya, bukan hanya catatannya.') },
 ];
 
-// The roadmap for a day. state: { reports, scrims, cycle, briefs, matches, cards }, the hub's own records.
+// The roadmap for a day. state: { reports, scrims, cycle, briefs, matches, cards, reviews }, the hub's own records.
 export function roadmap(state = {}, asOf) {
-  const s = { reports: [], scrims: [], cycle: [], briefs: [], matches: [], cards: {}, ...state };
+  const s = { reports: [], scrims: [], cycle: [], briefs: [], matches: [], reviews: [], cards: {}, ...state };
   const items = MILESTONES.map((m) => (LIVE[m.n] ? { ...m, live: true, ...LIVE[m.n](s, asOf) } : { ...m, live: false, status: m.base }));
   const count = (k) => items.filter((m) => m.status === k).length;
   return { items, done: count('done'), part: count('part'), none: count('none'), total: items.length };

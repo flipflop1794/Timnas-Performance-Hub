@@ -2,7 +2,7 @@
 // cannot say different things. `node tools/milestones_doc.mjs` writes it; tests/milestones.test.js checks it is current.
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { GROUPS, FEATURES, STAGES, SIZES, CHECKED_ON, SEA_EVENTS, roadmap } from '../src/core/milestones.js';
+import { GROUPS, FEATURES, STAGES, SIZES, CHECKED_ON, SEA_EVENTS, LIVE_CHECKS, roadmap } from '../src/core/milestones.js';
 
 const WORD = { done: 'Passed', part: 'Under way', none: 'Not started' };
 const cell = (s) => String(s).replace(/\|/g, '\\|');
@@ -21,8 +21,8 @@ Each check says exactly when it passes. It passes on evidence, never because a p
 - **Under way:** the tool is there, the test is not met yet.
 - **Not started:** there is nothing to use yet, or a decision is missing.
 
-On ${CHECKED_ON}: **${R.done} passed, ${R.part} under way, ${R.none} not started.** Checks 1, 5, 7, 13, 15 and 19 are counted from the hub's
-own records each time the page opens; a person looks at the others.
+On ${CHECKED_ON}: **${R.done} passed, ${R.part} under way, ${R.none} not started.** Checks ${LIVE_CHECKS.slice(0, -1).join(', ')} and ${LIVE_CHECKS.at(-1)} are counted from the
+hub's own records each time the page opens; a person looks at the others.
 
 ${GROUPS.map((g) => `## ${g.name.en}
 
@@ -42,7 +42,7 @@ ${Object.entries(STAGES).map(([k, name]) => `### ${name.en}
 
 | Feature | What it does | Size | Checks | Pattern from |
 |---|---|---|---|---|
-${FEATURES.filter((f) => f.when === k).map((f) => `| ${cell(f.name.en)} | ${cell(f.what.en)} | ${SIZES[f.size].en} | ${f.checks.join(', ')} | ${f.from || ''} |`).join('\n')}`).join('\n\n')}
+${FEATURES.filter((f) => f.when === k).map((f) => `| ${cell(f.name.en)}${f.built ? ` (built, ${f.built})` : ''} | ${cell(f.what.en)} | ${SIZES[f.size].en} | ${f.checks.join(', ')} | ${f.from || ''} |`).join('\n')}`).join('\n\n')}
 
 ## Decisions that are not features
 

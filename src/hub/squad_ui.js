@@ -37,7 +37,7 @@ export function weekOf(title, { reports = [], scrims = [] }, asOf) {
   return Array.from({ length: 7 }, (_, i) => shiftDay(asOf, i - 6)).map((day) => ({ day, n: days.filter((d) => d === day).length }));
 }
 
-export function squadUi({ S, esc, tag }) {
+export function squadUi({ S, esc, tag, reviewLine = () => '' }) {
   const T = (en, id) => (S.lang === 'id' ? id : en);
   const day = (iso) => niceDay(iso, S.lang);
   const place = (e) => esc(T(e.place.en, e.place.id));
@@ -51,7 +51,7 @@ export function squadUi({ S, esc, tag }) {
     const MEDAL = ['gold', 'silver', 'bronze']; const shown = l ? l.results.filter(([, f]) => titles || MEDAL.includes(f)) : [];
     const fin = ([title, f]) => `<span class="tag${MEDAL.includes(f) ? ` medal ${f}` : ' v-none'}">${esc(title)}: ${esc(T(FINISH[f].en, FINISH[f].id))}</span>`;
     if (!l && !soon.length) return '';
-    return `<div class="sn-last">${l ? `<div><span>${T('Last event', 'Event terakhir')}: <b>${esc(l.event.name)}</b>${!titles ? `, ${esc(T(l.event.overall.en, l.event.overall.id))}` : ''}</span>${shown.map(fin).join('')}</div>` : ''}
+    return `<div class="sn-last">${l ? `<div><span>${T('Last event', 'Event terakhir')}: <b>${esc(l.event.name)}</b>${!titles ? `, ${esc(T(l.event.overall.en, l.event.overall.id))}` : ''}</span>${shown.map(fin).join('')}${reviewLine(titles)}</div>` : ''}
       ${soon.length ? `<span class="note">${T('Announced, no dates yet', 'Sudah diumumkan, belum bertanggal')}: ${soon.map((e) => `${esc(e.name)} (${place(e)})`).join(', ')}</span>` : ''}</div>`;
   }
   // The season: the next event with its countdown, and every event after it on one line, spaced by real time.

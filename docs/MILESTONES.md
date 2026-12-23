@@ -9,8 +9,8 @@ Each check says exactly when it passes. It passes on evidence, never because a p
 - **Under way:** the tool is there, the test is not met yet.
 - **Not started:** there is nothing to use yet, or a decision is missing.
 
-On 2026-12-22: **1 passed, 14 under way, 5 not started.** Checks 1, 5, 7, 13, 15 and 19 are counted from the hub's
-own records each time the page opens; a person looks at the others.
+On 2026-12-22: **1 passed, 15 under way, 4 not started.** Checks 1, 5, 7, 13, 15, 19 and 20 are counted from the
+hub's own records each time the page opens; a person looks at the others.
 
 ## Foundation
 
@@ -65,7 +65,7 @@ Does it hold up when it matters most?
 | 17 | Match day without internet | Runbook, opponent card and notes open and save in flight mode for a whole match, and send themselves afterwards. | Under way | Drafts and live-scouting notes wait on the device. The hub itself still needs a connection to open. |
 | 18 | Fast on any phone | Every page fits a 360 px phone, the hub opens within 3 seconds on slow 4G, and a scrim report takes under 2 minutes. | Under way | Pages fit. The first visit takes about 4 seconds on slow 4G and 1 second on normal 4G (simulated). Reports are not timed yet. |
 | 19 | One page a week for leadership | The weekly summary is published 4 weeks in a row. | Under way | Counted live on the Roadmap page. |
-| 20 | Every event reviewed | A written review within 14 days of each event: the result, what worked, what changes. | Not started | There is no page for it yet. The review of WEC 2026 is due on 3 January 2027. |
+| 20 | Every event reviewed | Every team's written review within 14 days of each event: the result, what worked, what changes. | Under way | Counted live on the Roadmap page. |
 
 ## What to build
 
@@ -78,7 +78,7 @@ basketball platform the idea is taken from (links in [HUB_V1_63.md](HUB_V1_63.md
 | Feature | What it does | Size | Checks | Pattern from |
 |---|---|---|---|---|
 | Backup you can see | Admins see the date of the last good backup, and a warning when a night is missed. One timed restore. | Small | 2 |  |
-| Event review page | Result, three things that worked, three that change, with an owner and a date. WEC 2026 is the first. | Small | 20 |  |
+| Event review page (built, V1.64) | Result, three things that worked, three that change, with an owner and a date. WEC 2026 is the first. | Small | 20 |  |
 | "Roster is right" button | The coach taps it once a month, or corrects the list. The page shows who confirmed and when. | Small | 6 |  |
 | Effort inside the scrim report | Two taps at the end of the report (minutes, effort 1 to 10) replace the separate load form. | Small | 12, 16 | Catapult, KINEXON |
 | Weekly reminder | A message on Sunday evening with what is still open per title. It names no one. | Medium | 7, 13, 19 |  |
