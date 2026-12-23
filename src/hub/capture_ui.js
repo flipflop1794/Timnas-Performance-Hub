@@ -332,6 +332,7 @@ export function captureUi(ctx) {
       ${log ? '<p class="warn-line" role="status" data-cap-dup></p>' : ''}
       <p class="note">Highlighted cells are ones the AI was unsure of or that failed a check: hover or tap for the reason. Empty = not shown on the screen. On a phone, swipe the table sideways for the numbers.</p>
       ${draftHtml}
+      ${ctx.moments ? ctx.moments().field(title, `cg-${fid}-m`, g.moments) : ''}
       ${log ? `<div class="form"><label class="field wide" for="cg-${fid}-gnotes">Game notes (optional)<textarea rows="2" id="cg-${fid}-gnotes" maxlength="${NOTES_MAX}" placeholder="e.g. Lord fight telat, vision kurang di sisi kiri">${esc(g.notes || '')}</textarea></label>
         <label class="field wide" for="cg-${fid}-vod">VOD link (optional)<input type="url" id="cg-${fid}-vod" value="${esc(g.vod || '')}" placeholder="https://"></label></div>` : ''}
       <div class="toolbar">${block ? '' : `<button class="btn primary" type="button" data-cap-confirm="${esc(title)}">${pend.fix ? 'Save the fix' : 'Confirm game'}</button>`}
@@ -351,6 +352,7 @@ export function captureUi(ctx) {
     edited.mapSide = game === 'mlbb' ? val(`cg-${fid}-map`) : edited.ourSide;
     edited.players = edited.players.map((p, i) => ({ ...p, side: val(`cg-${fid}-${i}-side`), nameSeen: val(`cg-${fid}-${i}-name`).trim(), player: val(`cg-${fid}-${i}-player`), hero: val(`cg-${fid}-${i}-hero`).trim(),
       stats: Object.fromEntries(defs.map((d) => [d.key, val(`cg-${fid}-${i}-${d.key}`)])) }));
+    if (ctx.moments) edited.moments = ctx.moments().read(`cg-${fid}-m`);   // V1.65 the key moments
     if (isScrimLog(title)) {
       // Match typed player names to the roster's spelling ("aran" → "Aran").
       const names = rosterOf(title);
@@ -387,6 +389,7 @@ export function captureUi(ctx) {
     const bansTxt = (g) => (g.draft || []).filter((x) => x.action === 'ban').map((x) => x.hero).join(',');
     if (bansTxt(a) !== bansTxt(b)) out.push('bans changed');
     if ((a.notes || '') !== (b.notes || '')) out.push('game notes changed');
+    if (JSON.stringify(a.moments || {}) !== JSON.stringify(b.moments || {})) out.push('key moments changed');
     b.players.forEach((p, i) => { const q = a.players[i]; if (!q) return; const who = p.player || p.nameSeen || `row ${i + 1}`;
       if (q.hero !== p.hero) out.push(`${who} hero ${q.hero || '—'} → ${p.hero || '—'}`);
       if (q.player !== p.player) out.push(`row ${i + 1} player ${q.player || '—'} → ${p.player || '—'}`);
@@ -402,10 +405,11 @@ export function captureUi(ctx) {
     const kda = (p) => (p.stats?.kills == null ? '' : ` <span class="note">${p.stats.kills}/${p.stats.deaths ?? '—'}/${p.stats.assists ?? '—'}</span>`);
     const ourPicks = (g) => { const d = (g.draft || []).filter((a) => a.team === 'ours' && a.action === 'pick'); const rows = g.players.filter((p) => p.team === 'ours'); return d.length ? d.map((a) => rows.find((p) => p.hero === a.hero)).filter(Boolean) : rows; };
     const bans = (g, team) => (g.draft || []).filter((a) => a.team === team && a.action === 'ban').map((a) => esc(a.hero)).join(', ');
+    const km = ctx.moments ? ctx.moments().onReport(r.title, gs.map((g) => ({ label: `Game ${g.gameNo}`, m: g.moments }))) : '';
     if (isScrimLog(r.title)) {
-      return `<div class="tw"><table class="repgames"><thead><tr><th>Game</th><th>Side</th><th>Map</th><th>Result</th><th>Time</th><th>Our picks (P1–P5)</th><th>Bans: ours / theirs</th><th>Notes</th>${S.mode === 'demo' ? '' : '<th><span class="vh">Action</span></th>'}</tr></thead><tbody>${gs.map((g) => `<tr><td>${g.gameNo}</td><td>${esc(g.pickOrder || '—')}</td><td>${esc(g.mapVariant || '—')}</td><td>${g.result === 'win' ? 'W' : 'L'}</td><td>${esc(durationText(g.durationS))}</td><td>${ourPicks(g).map((p) => `${esc(p.hero)} <span class="note" data-no-tr>(${esc(p.player || '—')})</span>${kda(p)}`).join(', ')}</td><td class="note">${bans(g, 'ours') || '—'} / ${bans(g, 'partner') || '—'}</td><td class="note">${esc(g.notes || '')}${g.vod ? ` <a href="${esc(g.vod)}" target="_blank" rel="noopener noreferrer">VOD</a>` : ''}</td>${S.mode === 'demo' ? '' : `<td><button type="button" class="linkbtn" data-cap-fix="${esc(`${g.title}|${g.id}`)}">Fix</button></td>`}</tr>`).join('')}</tbody></table></div>${fixed ? `<p class="note">${fixed} game version(s) corrected; earlier versions are kept in the history.</p>` : ''}`;
+      return `<div class="tw"><table class="repgames"><thead><tr><th>Game</th><th>Side</th><th>Map</th><th>Result</th><th>Time</th><th>Our picks (P1–P5)</th><th>Bans: ours / theirs</th><th>Notes</th>${S.mode === 'demo' ? '' : '<th><span class="vh">Action</span></th>'}</tr></thead><tbody>${gs.map((g) => `<tr><td>${g.gameNo}</td><td>${esc(g.pickOrder || '—')}</td><td>${esc(g.mapVariant || '—')}</td><td>${g.result === 'win' ? 'W' : 'L'}</td><td>${esc(durationText(g.durationS))}</td><td>${ourPicks(g).map((p) => `${esc(p.hero)} <span class="note" data-no-tr>(${esc(p.player || '—')})</span>${kda(p)}`).join(', ')}</td><td class="note">${bans(g, 'ours') || '—'} / ${bans(g, 'partner') || '—'}</td><td class="note">${esc(g.notes || '')}${g.vod ? ` <a href="${esc(g.vod)}" target="_blank" rel="noopener noreferrer">VOD</a>` : ''}</td>${S.mode === 'demo' ? '' : `<td><button type="button" class="linkbtn" data-cap-fix="${esc(`${g.title}|${g.id}`)}">Fix</button></td>`}</tr>`).join('')}</tbody></table></div>${km}${fixed ? `<p class="note">${fixed} game version(s) corrected; earlier versions are kept in the history.</p>` : ''}`;
     }
-    return `<div class="tw"><table class="repgames"><thead><tr><th>Game</th><th>Result</th><th>Time</th><th>Our heroes (K/D/A)</th>${S.mode === 'demo' ? '' : '<th><span class="vh">Action</span></th>'}</tr></thead><tbody>${gs.map((g) => `<tr><td>${g.gameNo}${g.mapSide ? ` <span class="note">${esc(g.mapSide)}</span>` : ''}</td><td>${g.result === 'win' ? 'W' : 'L'}</td><td>${esc(durationText(g.durationS))}</td><td>${g.players.filter((p) => p.team === 'ours').map((p) => `${esc(p.hero)}${kda(p)}`).join(', ')}</td>${S.mode === 'demo' ? '' : `<td><button type="button" class="linkbtn" data-cap-fix="${esc(`${g.title}|${g.id}`)}">Fix</button></td>`}</tr>`).join('')}</tbody></table></div>${fixed ? `<p class="note">${fixed} game version(s) corrected; earlier versions are kept in the history.</p>` : ''}`;
+    return `<div class="tw"><table class="repgames"><thead><tr><th>Game</th><th>Result</th><th>Time</th><th>Our heroes (K/D/A)</th>${S.mode === 'demo' ? '' : '<th><span class="vh">Action</span></th>'}</tr></thead><tbody>${gs.map((g) => `<tr><td>${g.gameNo}${g.mapSide ? ` <span class="note">${esc(g.mapSide)}</span>` : ''}</td><td>${g.result === 'win' ? 'W' : 'L'}</td><td>${esc(durationText(g.durationS))}</td><td>${g.players.filter((p) => p.team === 'ours').map((p) => `${esc(p.hero)}${kda(p)}`).join(', ')}</td>${S.mode === 'demo' ? '' : `<td><button type="button" class="linkbtn" data-cap-fix="${esc(`${g.title}|${g.id}`)}">Fix</button></td>`}</tr>`).join('')}</tbody></table></div>${km}${fixed ? `<p class="note">${fixed} game version(s) corrected; earlier versions are kept in the history.</p>` : ''}`;
   }
 
   // ---------------------------------------------------------------- debrief dump

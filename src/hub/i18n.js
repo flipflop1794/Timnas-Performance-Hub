@@ -186,7 +186,7 @@ const EXACT = {
 
   'Edit scrim report': 'Ubah laporan scrim', 'Captain': 'Kapten', 'Assistant coach': 'Asisten pelatih', Coach: 'Pelatih',
   'Did we fix it?': 'Sudah teratasi?', Fixed: 'Teratasi', 'Better, not fixed yet': 'Membaik, belum teratasi', 'No change': 'Tidak ada perubahan', 'Not practised today': 'Tidak dilatih hari ini',
-  "Make it today's focus": 'Jadikan fokus hari ini', Focus: 'Fokus', Detail: 'Detail', 'Player notes': 'Catatan pemain', 'Per map / match / game': 'Per map / pertandingan / game',
+  "Make it today's focus": 'Jadikan fokus hari ini', Focus: 'Fokus', Detail: 'Detail', 'Player notes': 'Catatan pemain', 'Per map / match / game': 'Per map / pertandingan / game', 'Key moments': 'Momen kunci',
   'e.g. Score was 2-0, not 2-1': 'mis. Skornya 2-0, bukan 2-1', 'Athlete readiness': 'Kesiapan atlet',
   // V1.37 physio pain map
   'Pain map': 'Peta nyeri', 'Tap the painful spots on the front or back, then give each a pain score (0–10).': 'Ketuk titik yang nyeri di tubuh depan atau belakang, lalu beri skor nyeri (0–10) untuk masing-masing.',
@@ -793,9 +793,9 @@ const RULES = [
   [/^(\d+) (map|maps|match|matches|game|games): (\d+) won, (\d+) lost(?:, (\d+) drawn)?(?: · (Ties .+))?$/, (m, n, u, w, l, d, t) => `${n} ${u.replace(/(es|s)$/, '')}: ${w} menang, ${l} kalah${d ? `, ${d} seri` : ''}${t ? ` · ${tr(t) ?? t}` : ''}`],
   [/^Ties \(best of 3\): (\d+) won, (\d+) lost(?:, (\d+) drawn)?( \(last tie unfinished\))?$/, (m, w, l, d, o) => `Tie (best of 3): ${w} menang, ${l} kalah${d ? `, ${d} seri` : ''}${o ? ' (tie terakhir belum selesai)' : ''}`],
   [/^(\d+) match(?:es)?: (\d+) pts \(placement (\d+) \+ eliminations (\d+)\) · average place ([\d.]+) · (\d+) chicken dinners?$/, '$1 match: $2 poin (peringkat $3 + eliminasi $4) · rata-rata peringkat $5 · $6 chicken dinner'],
-  [/^(Map|Match|Game) (\d+): (.+)$/, (m, u, n, x) => `${u} ${n}: ${x.replace('pick a map from the Active Duty pool.', 'pilih map dari map pool Active Duty.').replace('pick win or loss.', 'pilih menang atau kalah.')
+  [/^(Map|Match|Game) (\d+): (.+)$/, (m, u, n, x) => { const y = x.replace('pick a map from the Active Duty pool.', 'pilih map dari map pool Active Duty.').replace('pick win or loss.', 'pilih menang atau kalah.')
     .replace('penalties only after a draw.', 'penalti hanya setelah hasil seri.').replace('a shoot-out has a winner.', 'adu penalti harus ada pemenangnya.')
-    .replace(/^(rounds won|rounds lost|CT rounds won|placement|eliminations|goals for|goals against|penalties scored|penalties conceded) must be a whole number from (\d+) to (\d+)\.$/, (mm, f, a, b) => `${({ 'rounds won': 'ronde menang', 'rounds lost': 'ronde kalah', 'CT rounds won': 'ronde CT menang', placement: 'peringkat', eliminations: 'eliminasi', 'goals for': 'gol dicetak', 'goals against': 'gol kemasukan', 'penalties scored': 'penalti masuk', 'penalties conceded': 'penalti kebobolan' })[f]} harus bilangan bulat dari ${a} sampai ${b}.`)}`],
+    .replace(/^(rounds won|rounds lost|CT rounds won|placement|eliminations|goals for|goals against|penalties scored|penalties conceded) must be a whole number from (\d+) to (\d+)\.$/, (mm, f, a, b) => `${({ 'rounds won': 'ronde menang', 'rounds lost': 'ronde kalah', 'CT rounds won': 'ronde CT menang', placement: 'peringkat', eliminations: 'eliminasi', 'goals for': 'gol dicetak', 'goals against': 'gol kemasukan', 'penalties scored': 'penalti masuk', 'penalties conceded': 'penalti kebobolan' })[f]} harus bilangan bulat dari ${a} sampai ${b}.`); return `${u} ${n}: ${y === x ? tr(x) ?? x : y}`; }],
   [/^"(.+)" is not in the Active Duty map pool: pick the map\.$/, '"$1" tidak ada di map pool Active Duty: pilih map.'],
   [/^From the per-map results in the scrim reports, (\S+) to (\S+)\. Few maps are a small sample: read win-loss as a hint\.$/, 'Dari hasil per map di laporan scrim, $1 sampai $2. Sedikit map berarti sampel kecil: baca menang-kalah sebagai petunjuk.'],
   // V1.30 screenshots

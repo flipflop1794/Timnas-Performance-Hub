@@ -33,7 +33,7 @@ const PUBGM = [
   { k: 'car', at: 3, kind: 'flag', good: 'yes', opts: YES, name: L('Vehicle by 3:00', 'Kendaraan sebelum 3:00') },
   { k: 'zone', at: 10, kind: 'flag', good: 'early', opts: [['early', L('Early', 'Cepat')], ['late', L('Late', 'Terlambat')]], name: L('Into the zone', 'Masuk zona') },
   { k: 'four', at: 15, kind: 'flag', good: 'yes', opts: YES, name: L('All four alive at zone 4', 'Berempat masih hidup di zona 4') },
-  { k: 'third', at: 16, kind: 'flag', good: 'no', opts: [['no', L('No', 'Tidak')], ['yes', L('Yes', 'Ya')]], name: L('Hit by a third team', 'Diserang tim ketiga') },
+  { k: 'third', at: 16, kind: 'flag', good: 'no', opts: YES, name: L('Hit by a third team', 'Diserang tim ketiga') },
 ];
 const FOOT = [
   { k: 'g1', at: 1, kind: 'who', opts: WHO_OR_NONE, name: L('First goal', 'Gol pertama') },

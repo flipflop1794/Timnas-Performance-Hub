@@ -3,6 +3,7 @@
 import { resultText } from './reports.js';
 import { rowsText } from './comp_rows.js';
 import { painText } from './painmap.js';
+import { momentsOf } from './moments.js';
 
 const s = (v) => (v == null ? '' : typeof v === 'boolean' ? (v ? 'Yes' : '') : String(v).trim());
 const push = (out, field, a, b) => { const x = s(a); const y = s(b); if (x !== y) out.push({ field, before: x, after: y }); };
@@ -26,11 +27,14 @@ export function supportDiff(a = {}, b = {}) {
 
 const SCRIM = [['date', 'Date'], ['partner', 'Sparring partner'], ['focus', 'Focus'], ['progress', 'Plan followed'], ['minutes', 'Minutes'], ['effort', 'Effort'], ['worked', 'What worked'], ['failed', 'What failed'],
   ['adjust', 'Adjustment for the next session'], ['detail', 'Detail'], ['playerNotes', 'Player notes'], ['fixCheck', 'Did we fix it?'], ['vod', 'VOD'], ['format', 'Format'], ['partnerLevel', 'Partner level']];
+// V1.65 "1: First lord Us, Gold at 8:00 Behind; 2: …"
+const momentsText = (r) => (r.rows || []).map((x, i) => { const has = momentsOf(r.title).filter((d) => x.m?.[d.k] != null); return has.length ? `${i + 1}: ${has.map((d) => `${d.name.en} ${d.opts?.find(([v]) => v === x.m[d.k])?.[1].en ?? x.m[d.k]}`).join(', ')}` : ''; }).filter(Boolean).join('; ');
 export function scrimDiff(a = {}, b = {}) {
   const out = [];
   for (const [k, l] of SCRIM) push(out, l, a[k], b[k]);
   push(out, 'Result', a.result ? resultText(a.result) : '', b.result ? resultText(b.result) : '');
   push(out, 'Per map / match / game', rowsText(a.title, a.rows), rowsText(b.title, b.rows));
+  push(out, 'Key moments', momentsText(a), momentsText(b));
   return out;
 }
 // History rows for one record, oldest first, each with its changed fields.

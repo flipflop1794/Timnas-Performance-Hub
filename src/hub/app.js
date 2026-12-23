@@ -103,11 +103,12 @@ import { reviewUi } from './review_ui.js';
 import { rosterUi } from './roster_ui.js';
 import { newTeamUi } from './new_team_ui.js';
 import { loadUi } from './load_ui.js';
+import { momentsUi } from './moments_ui.js';
+import { momentsOf } from '../core/moments.js';
 import { weekUi } from './week_ui.js';
 import { summaryUi } from './summary_ui.js';
 import { backupUi } from './backup_ui.js';
 import { campPlanUi } from './camp_plan_ui.js';
-import { guidePage } from './guide.js';
 import { dailySessionsUi, dailyLink } from './daily_sessions_ui.js';
 import { dailyText } from './daily_sessions_strings.js';
 import { canAddDailyReport, canWriteSession, sessionFromReport } from '../core/daily_sessions.js';
@@ -153,9 +154,9 @@ const S = {
 // V1.13 AI capture, debrief, patterns and trails (src/hub/capture_ui.js). Created on first use, once
 // every helper below exists.
 let CAP = null;
-const capUiReal = () => (CAP ||= captureUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, fillReport, localToday: localDay, shiftDay, PLATFORM: PLATFORM && !FEAT.ai ? { ...PLATFORM, ai: null } : PLATFORM, reportNote,
+const capUiReal = () => (CAP ||= captureUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, fillReport, moments: () => kmUi(), localToday: localDay, shiftDay, PLATFORM: PLATFORM && !FEAT.ai ? { ...PLATFORM, ai: null } : PLATFORM, reportNote,
   // V1.52: the recap reader fills the result rows too (the form is redrawn with the rows, then the totals follow).
-  recapOn: () => FEAT.recapAi, applyRows: (fid, title, raw) => { storeDraft(fid, { ...rpDraft(fid), rows: JSON.stringify(raw), at: new Date().toISOString() }); render(); rrApply(fid, title, raw); },
+  recapOn: () => FEAT.recapAi, applyRows: (fid, title, read) => { const was = rrCollect(fid, title); const raw = read.map((x, i) => ({ ...x, m: was[i]?.m || '' })); storeDraft(fid, { ...rpDraft(fid), rows: JSON.stringify(raw), at: new Date().toISOString() }); render(); rrApply(fid, title, raw); },
   staffObservation, recommendationRecord, propose, saveObj, owner, rulesFor: (title) => snapshot(S.rules, title === 'PUBG Mobile' ? ['pubgm-scoring'] : title === 'Dota 2' ? ['dota-patch'] : []) }));
 // Scrim capture switched off (its tables are not in the database yet): the hub works as V1.12 did.
 const CAP_OFF = { gamesSection: () => '', reportGames: () => '', debriefSection: () => '', beforeSave: () => null, afterSave: async () => {}, trailPanel: () => '', goalStatNote: () => '', goalStatFields: () => '', standInLine: () => '', waitingCount: () => 0, onChange: () => false, onClick: async () => false, subscribe: () => {},
@@ -176,6 +177,9 @@ const ntUi = () => (NT ||= newTeamUi({ S, esc, tag, canWrite: (t) => S.mode !== 
 // V1.64 minutes and effort of a session (src/hub/load_ui.js).
 let LD = null;
 const ldUi = () => (LD ||= loadUi({ S, esc, today: () => localDay(), trendSvg: (x) => trendSvg(x), fill: (fid, v) => fillReport(fid, v) }));
+// V1.65 the taps for the key moments of a game (src/hub/moments_ui.js).
+let KM = null;
+const kmUi = () => (KM ||= momentsUi({ S, esc }));
 // V1.64 this week per team, with a message ready for the team's group (src/hub/week_ui.js).
 let WK = null;
 const wkUi = () => (WK ||= weekUi({ S, esc, setMsg, today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), reportTab: (t) => REPORT_TAB[t], teamTab: (t) => TEAM_TAB[t], base: PLATFORM ? `${location.origin}/` : '',
@@ -207,7 +211,9 @@ let SU = null;
 let WR = null;
 // V1.64 Coach Donny's system loads when it is opened; until then a page says that it is loading.
 const DN = lazyPart(() => import('../readiness/donny/part.ts'), () => render());
-const lazyNote = () => (DN.failed() ? banner('block', `<div>${esc(LOST)} <button type="button" class="btn small" data-reload>Reload the page</button></div>`) : '<p class="note" role="status">Loading…</p>');
+// V1.65 the guide too: long texts, opened now and then.
+const GD = lazyPart(() => import('./guide.js'), () => render());
+const lazyNote = (part = DN) => (part.failed() ? banner('block', `<div>${esc(LOST)} <button type="button" class="btn small" data-reload>Reload the page</button></div>`) : '<p class="note" role="status">Loading…</p>');
 // V1.62 Coach Donny's athlete panel (his screen, src/readiness/donny/wearables.tsx): made once, moved into the page.
 let WP = null;
 const wrUi = () => (WR ||= wearableUi({ S, esc, tag, setMsg, render, PLATFORM, today: () => localDay(), panelMount: () => (WP ||= DN.now()?.mountWearPanel() || null), panelWait: () => lazyNote() }));
@@ -1000,7 +1006,7 @@ function reportCard(r) {
   const spec = GAME_SPEC[r.title];
   const pl = PROGRESS.find(([n]) => n === r.progress)?.[1] || '';
   return `<div class="obj"><header><div><span class="note">${esc(r.date)}${r.time ? ` ${esc(r.time)}` : ''}${r.format ? ` · ${esc(r.format)}` : ''} · ${esc(r.roster)} · written by ${esc(r.by)}${r._entered?.by && r._entered.by !== r.by ? ` (entered by ${esc(r._entered.by)}, ${esc(new Date(r._entered.at).toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }))} WIB)` : ''}</span><h3>vs ${esc(r.partner)}${r.partnerLevel ? ` <span class="note">(${esc(r.partnerLevel)})</span>` : ''}</h3></div>${r.progress != null ? tag(r.progress >= 4 ? 'c-Verified' : r.progress <= 2 ? 'c-Blocked' : 'c-Low', `Plan ${r.progress}/5`) : ''}</header>
-    <p><b>${esc(resultText(r.result))}</b>${r.minutes || r.effort ? ` · <span data-no-tr>${esc(ldUi().short(r))}</span>` : ''}${r.focus || pl ? ` · <span class="note">${[r.focus ? `Practised: ${esc(r.focus)}` : '', pl ? esc(pl) : ''].filter(Boolean).join(' · ')}</span>` : ''}</p>${r.rows?.length ? `<p class="note" data-no-tr>${esc(rowsText(r.title, r.rows))}</p>` : ''}${r.ties ? `<p class="note">${esc(tiesText(r.ties))}</p>` : ''}${r.comp ? `<p class="note">${esc(r.comp === 'yes' ? 'Played on competitive settings.' : 'Not played on competitive settings.')}</p>` : ''}
+    <p><b>${esc(resultText(r.result))}</b>${r.minutes || r.effort ? ` · <span data-no-tr>${esc(ldUi().short(r))}</span>` : ''}${r.focus || pl ? ` · <span class="note">${[r.focus ? `Practised: ${esc(r.focus)}` : '', pl ? esc(pl) : ''].filter(Boolean).join(' · ')}</span>` : ''}</p>${r.rows?.length ? `<p class="note" data-no-tr>${esc(rowsText(r.title, r.rows))}</p>${kmUi().onReport(r.title, r.rows.map((x, i) => ({ label: `${RR_LABEL[rowKind(r.title)]} ${i + 1}`, m: x.m })))}` : ''}${r.ties ? `<p class="note">${esc(tiesText(r.ties))}</p>` : ''}${r.comp ? `<p class="note">${esc(r.comp === 'yes' ? 'Played on competitive settings.' : 'Not played on competitive settings.')}</p>` : ''}
     ${r.worked ? `<p><b>Worked:</b> ${esc(r.worked)}</p>` : ''}${r.failed ? `<p><b>Failed:</b> ${esc(r.failed)}</p>` : ''}
     ${r.detail ? `<p><b>${esc(spec.detail)}:</b> ${esc(r.detail)}</p>` : ''}${r.playerNotes ? `<p><b>Player notes:</b> ${esc(r.playerNotes)}</p>` : ''}
     ${r.prevAdjust ? `<p class="note"><b>Last adjustment</b> (${esc(r.prevAdjust)}): ${esc(r.fixCheck || 'not checked')}</p>` : ''}
@@ -1374,7 +1380,7 @@ function rowsSection(title, fid, dv) {
     else if (kind === 'foot') cells = `${numIn(i, 'us', 'Goals for', x.us, 30)}${numIn(i, 'them', 'Goals against', x.them, 30)}${selIn(i, 'extra', 'Extra time / penalties', x.extra, [['', 'No'], ['et', 'Extra time'], ['pk', 'Penalties']])}${numIn(i, 'penUs', 'Penalties scored', x.penUs, 30)}${numIn(i, 'penThem', 'Penalties conceded', x.penThem, 30)}`;
     else cells = `${selIn(i, 'side', 'Side', x.side, [['', ''], ...MOBA_SIDES[title].map((s) => [s, cap(s)])])}${selIn(i, 'res', 'Result', x.res, [['', ''], ['win', 'Win'], ['loss', 'Loss']])}`;
     const pts = kind === 'br' && Number(x.place) >= 1 && Number(x.place) <= 16 && x.kills !== '' && x.kills != null ? `= ${placementPoints(Number(x.place)) + Number(x.kills)} pts` : '';
-    return `<div class="rrow"><b class="rrn">${RR_LABEL[kind]} ${i + 1}</b><div class="form">${cells}</div>${kind === 'br' ? `<span class="note" id="${id(i, 'pts')}">${pts}</span>` : ''}${n > 1 || kind === 'moba' ? `<button type="button" class="linkbtn" data-rr-del="${esc(JSON.stringify({ fid, i }))}">Remove</button>` : ''}</div>`;
+    return `<div class="rrow"><b class="rrn">${RR_LABEL[kind]} ${i + 1}</b><div class="form">${cells}</div>${kind === 'br' ? `<span class="note" id="${id(i, 'pts')}">${pts}</span>` : ''}${n > 1 || kind === 'moba' ? `<button type="button" class="linkbtn" data-rr-del="${esc(JSON.stringify({ fid, i }))}">Remove</button>` : ''}${kmUi().field(title, id(i, 'm'), x.m, { open: i === n - 1 })}</div>`;
   };
   const head = kind === 'cs' ? 'Per map (Active Duty pool)' : kind === 'br' ? 'Per match: placement and eliminations' : kind === 'foot' ? 'Per match' : 'Per game (optional): side and result';
   const hint = kind === 'br' ? `<span class="note">Scoring: ${PUBGM_POINTS.join('-')} for places 1 to 8, then 0; +1 per elimination.</span>` : '';
@@ -1388,8 +1394,8 @@ function rowsSection(title, fid, dv) {
 }
 const RR_FIELDS = { cs: ['map', 'us', 'them', 'ct'], br: ['map', 'place', 'kills'], foot: ['us', 'them', 'extra', 'penUs', 'penThem'], moba: ['side', 'res'] };
 function rrCollect(fid, title) {
-  const kind = rowKind(title); const out = [];
-  for (let i = 0; i < 12 && document.getElementById(`rpr-${fid}-${i}-${RR_FIELDS[kind][0]}`); i++) out.push(Object.fromEntries(RR_FIELDS[kind].map((k) => [k, val(`rpr-${fid}-${i}-${k}`)])));
+  const kind = rowKind(title); const out = []; const keys = [...RR_FIELDS[kind], ...(momentsOf(title).length ? ['m'] : [])];   // m: the key moments (V1.65)
+  for (let i = 0; i < 12 && document.getElementById(`rpr-${fid}-${i}-${RR_FIELDS[kind][0]}`); i++) out.push(Object.fromEntries(keys.map((k) => [k, val(`rpr-${fid}-${i}-${k}`)])));
   return out;
 }
 function rrApply(fid, title, raw) {
@@ -1644,7 +1650,7 @@ for (const h of GAME_HUBS) {
 V['dota-scrims'] = () => scrimsPanel('Dota 2') + partnerPlanPanel('Dota 2');
 V['dota-reports'] = () => reportsPanel('Dota 2');
 V['dota-patterns'] = () => capUi().patternsPage('Dota 2') + breakdownPanel('Dota 2');
-V.guide = () => guidePage({ lang: S.lang, feat: PLATFORM?.features ? FEAT : {}, isAdmin: HUB_USER ? HUB_USER.isAdmin : true, esc, tag });
+V.guide = () => (GD.now() ? GD.now().guidePage : () => `<div class="panel">${lazyNote(GD)}</div>`)({ lang: S.lang, feat: PLATFORM?.features ? FEAT : {}, isAdmin: HUB_USER ? HUB_USER.isAdmin : true, esc, tag });
 V['pubgm-scrims'] = () => scrimsPanel('PUBG Mobile') + partnerPlanPanel('PUBG Mobile');
 V['pubgm-reports'] = () => reportsPanel('PUBG Mobile');
 V['pubgm-rivals'] = () => competitorsPanel('PUBG Mobile');
@@ -2834,7 +2840,7 @@ function restoreForms(st) {
     else if (el.value !== x.v && !(el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === x.v))) el.value = x.v;
   }
   for (const b of m.querySelectorAll('[data-rp-prog]')) { const h = document.getElementById(`rp-${b.dataset.rpProg}-progress`); if (h) b.setAttribute('aria-pressed', String(h.value === b.dataset.v)); }
-  ldUi().sync(m);
+  ldUi().sync(m); kmUi().sync(m);
   const ds = m.querySelectorAll('details'); if (ds.length === st.open.length) ds.forEach((d, i) => { d.open = st.open[i]; });
   if (st.focus) { const el = document.getElementById(st.focus.id); if (el) { el.focus({ preventScroll: true }); try { if (st.focus.s != null) el.setSelectionRange(st.focus.s, st.focus.e); } catch { /* not a text field */ } } }
 }
@@ -3566,6 +3572,7 @@ async function onClick(e) {
   }
   if (t.dataset.rpProg) { fillReport(t.dataset.rpProg, { progress: t.dataset.v }); return; }
   if (ldUi().onClick(t)) return;
+  if (t.dataset.km) { rowsInput(kmUi().onClick(t)); return; }
   if (t.dataset.rpClear) { storeDraft(t.dataset.rpClear, {}); render(); return; }
   if (t.dataset.rpEdit) {
     const r = S.reports.find((x) => x.id === t.dataset.rpEdit); if (!r) return;
@@ -3816,7 +3823,7 @@ document.addEventListener('click', async (e) => {
   try { await onClick(e); } finally { KEEP_FORMS = true; PRESSED = null; }
 });
 document.addEventListener('pointerover', (e) => showDay(e.target));   // mouse and touch: the caption of a chart follows the day
-for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(e.target); supUi().onInput(e.target); rvUi().onInput(e.target); wsUi().onInput(e.target); if (e.target?.closest?.('.ld')) ldUi().sync(); });
+for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(kmUi().onInput(e.target) || e.target); supUi().onInput(e.target); rvUi().onInput(e.target); wsUi().onInput(e.target); if (e.target?.closest?.('.ld')) ldUi().sync(); });
 
 // V1.47 Ask AI: screenshots are read by the hub's screenshot reader first (result screen, or draft screen), then go
 // with the next question as S1, S2… The AI answers from what was read, not from the picture itself.
@@ -3909,4 +3916,5 @@ initCaps();
 if (PLATFORM?.warm && !navigator.connection?.saveData) setTimeout(() => {
   if (FEAT.donny && HUB_USER?.canWellbeing) DN.warm();
   if (TITLE_COACH && HUB_USER?.titles.some(isScrimLog)) capUi().warm?.();
+  GD.warm();
 }, 20000);
