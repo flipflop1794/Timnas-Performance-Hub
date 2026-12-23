@@ -5,6 +5,7 @@ import * as C from '../core/camp_plan.js';
 import { SEASON, eventOn, daysUntil } from '../core/season.js';
 import { niceRange } from '../core/dates.js';
 import { TITLES as WEC_TITLES } from '../core/staff.js';
+import { sessionLoad } from '../core/load.js';
 
 const DECK_CAMP = { start: '2026-11-16', end: '2026-12-12' }; // the example camp in the periodisation deck
 const MARK = { 'as-planned': '✓', partly: '½', 'not-run': '✗' };
@@ -16,7 +17,9 @@ export function campPlanUi(ctx) {
   const titles = () => WEC_TITLES.map((t) => t.id).filter(titleVisible);
   const planOf = (title) => S.camp_plans.find((p) => p.title === title) || null;
   const sessionsOf = (title) => (S.scrims || []).filter((s) => s.title === title);
-  const loadsOf = (title) => (loadsVisible() ? (S.well?.loads || []).filter((x) => x.title === title) : null);
+  // The athletes' own session ratings where this person may see them; otherwise (V1.64) the team's load from the scrim reports.
+  const ownLoads = (title) => (loadsVisible() ? (S.well?.loads || []).filter((x) => x.title === title) : []);
+  const loadsOf = (title) => { const own = ownLoads(title); if (own.length) return own; const team = S.reports.filter((r) => r.title === title && sessionLoad(r) != null).map((r) => ({ date: r.date, load: sessionLoad(r) })); return team.length ? team : loadsVisible() ? own : null; };
   const pct = (x) => (x == null ? '—' : `${x}%`);
 
   async function save(plan) {
@@ -98,7 +101,7 @@ export function campPlanUi(ctx) {
         <td class="n">${edit ? `<input id="cpTg-${w.i}" type="number" min="0" max="120" value="${w.target}" aria-label="Target load %, week ${w.n}" style="width:5em"> % <button class="btn small" type="button" data-cp-saveweek="${w.i}">Save</button>` : `${w.target}%`}</td>
         <td class="n">${w.hours}</td><td class="n">${w.marked} / ${w.past}</td><td class="n">${pct(w.adherence)}</td><td class="n">${w.logged}</td>${loadsOn ? `<td class="n">${pct(w.actual)}</td>` : ''}<td>${bar(w)}</td></tr>`).join('')}
       </tbody></table></div><span class="msg" id="msg-cp-week" role="status"></span>
-      <p class="note">Target load is a % of the peak week (the deck: 74 → 100 → 89 → 54). ${loadsOn ? 'Actual load comes from the session-RPE records (minutes × RPE) for this title, put on the same scale: 100 % is the load that matches the weeks already finished, on average. Grey bar planned, blue bar actual.' : 'Actual load appears here for staff who can see the session-RPE records (readiness owner, admins). Grey bar: planned.'}</p>
+      <p class="note">Target load is a % of the peak week (the deck: 74 → 100 → 89 → 54). ${loadsOn ? `Actual load comes from ${ownLoads(title).length ? 'the session-RPE records (minutes × RPE) for this title' : 'the scrim reports (minutes × effort)'}, put on the same scale: 100 % is the load that matches the weeks already finished, on average. Grey bar planned, blue bar actual.` : 'Actual load appears here as soon as scrim reports carry their minutes and effort. Grey bar: planned.'}</p>
       <div class="cp-phases">${C.PHASES.map((p) => `<div class="obj"><h3>${esc(p.label)} <span class="note">≈${p.target}%</span></h3><p class="note">${esc(p.hint)}</p></div>`).join('')}</div></div>`;
   }
 

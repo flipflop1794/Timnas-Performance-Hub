@@ -96,6 +96,7 @@ import { squadUi } from './squad_ui.js';
 import { roadmapUi } from './roadmap_ui.js';
 import { reviewUi } from './review_ui.js';
 import { rosterUi } from './roster_ui.js';
+import { loadUi } from './load_ui.js';
 import { campPlanUi } from './camp_plan_ui.js';
 import { guidePage } from './guide.js';
 import { dailySessionsUi, dailyLink } from './daily_sessions_ui.js';
@@ -161,6 +162,9 @@ const sqUi = () => (SQ ||= squadUi({ S, esc, tag, reviewLine: (titles) => (S.mod
 // V1.64 "this roster is right" under every squad (src/hub/roster_ui.js). Rosters are saved by the Head Coach, admins and Coach Donny.
 let RC = null;
 const rcUi = () => (RC ||= rosterUi({ S, esc, tag, setMsg, render, meName, today: () => localDay(), canWrite: (t) => S.mode !== 'demo' && (!HUB_USER || canWriteSession(HUB_USER, t)), canApply: () => !HUB_USER || HUB_USER.roles.some((r) => ['admin', 'head_coach', 'readiness_owner'].includes(r)) }));
+// V1.64 minutes and effort of a session (src/hub/load_ui.js).
+let LD = null;
+const ldUi = () => (LD ||= loadUi({ S, esc, today: () => localDay(), trendSvg: (x) => trendSvg(x), fill: (fid, v) => fillReport(fid, v) }));
 let RV = null;
 // V1.64 the review of an event, one per team (src/hub/review_ui.js).
 const rvUi = () => (RV ||= reviewUi({ S, esc, tag, banner, setMsg, render, meName, today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), canWrite: (t) => S.mode !== 'demo' && (!HUB_USER || canWriteSession(HUB_USER, t)), stored: () => !!FEAT.reviews }));
@@ -936,13 +940,13 @@ function reportDraft(r) {
   return { date: r.date, time: r.time || '', by: r.by, partner: r.partner, level: r.partnerLevel || '', format: r.format || '', roster: r.roster || '', scrim: r.scrimId || '',
     won: pts ? '' : String(R.won ?? ''), lost: pts ? '' : String(R.lost ?? ''), drawn: pts ? '' : (R.drawn ? String(R.drawn) : ''), played: pts ? String(R.played ?? '') : '', points: pts ? String(R.points ?? '') : '',
     avg: pts && R.avgPlacement != null ? String(R.avgPlacement) : '', chicken: pts && R.wins ? String(R.wins) : '', focus: r.focus, progress: String(r.progress || ''), worked: r.worked || '', failed: r.failed || '',
-    detail: r.detail || '', players: r.playerNotes || '', adjust: r.adjust || '', vod: r.vod || '', fix: r.fixCheck || '', rows: JSON.stringify(r.rows || []), comp: r.comp || '', at: new Date().toISOString() };
+    min: String(r.minutes || ''), eff: String(r.effort || ''), detail: r.detail || '', players: r.playerNotes || '', adjust: r.adjust || '', vod: r.vod || '', fix: r.fixCheck || '', rows: JSON.stringify(r.rows || []), comp: r.comp || '', at: new Date().toISOString() };
 }
 function reportCard(r) {
   const spec = GAME_SPEC[r.title];
   const pl = PROGRESS.find(([n]) => n === r.progress)?.[1] || '';
   return `<div class="obj"><header><div><span class="note">${esc(r.date)}${r.time ? ` ${esc(r.time)}` : ''}${r.format ? ` · ${esc(r.format)}` : ''} · ${esc(r.roster)} · written by ${esc(r.by)}${r._entered?.by && r._entered.by !== r.by ? ` (entered by ${esc(r._entered.by)}, ${esc(new Date(r._entered.at).toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }))} WIB)` : ''}</span><h3>vs ${esc(r.partner)}${r.partnerLevel ? ` <span class="note">(${esc(r.partnerLevel)})</span>` : ''}</h3></div>${r.progress != null ? tag(r.progress >= 4 ? 'c-Verified' : r.progress <= 2 ? 'c-Blocked' : 'c-Low', `Plan ${r.progress}/5`) : ''}</header>
-    <p><b>${esc(resultText(r.result))}</b>${r.focus || pl ? ` · <span class="note">${[r.focus ? `Practised: ${esc(r.focus)}` : '', pl ? esc(pl) : ''].filter(Boolean).join(' · ')}</span>` : ''}</p>${r.rows?.length ? `<p class="note" data-no-tr>${esc(rowsText(r.title, r.rows))}</p>` : ''}${r.ties ? `<p class="note">${esc(tiesText(r.ties))}</p>` : ''}${r.comp ? `<p class="note">${esc(r.comp === 'yes' ? 'Played on competitive settings.' : 'Not played on competitive settings.')}</p>` : ''}
+    <p><b>${esc(resultText(r.result))}</b>${r.minutes || r.effort ? ` · <span data-no-tr>${esc(ldUi().short(r))}</span>` : ''}${r.focus || pl ? ` · <span class="note">${[r.focus ? `Practised: ${esc(r.focus)}` : '', pl ? esc(pl) : ''].filter(Boolean).join(' · ')}</span>` : ''}</p>${r.rows?.length ? `<p class="note" data-no-tr>${esc(rowsText(r.title, r.rows))}</p>` : ''}${r.ties ? `<p class="note">${esc(tiesText(r.ties))}</p>` : ''}${r.comp ? `<p class="note">${esc(r.comp === 'yes' ? 'Played on competitive settings.' : 'Not played on competitive settings.')}</p>` : ''}
     ${r.worked ? `<p><b>Worked:</b> ${esc(r.worked)}</p>` : ''}${r.failed ? `<p><b>Failed:</b> ${esc(r.failed)}</p>` : ''}
     ${r.detail ? `<p><b>${esc(spec.detail)}:</b> ${esc(r.detail)}</p>` : ''}${r.playerNotes ? `<p><b>Player notes:</b> ${esc(r.playerNotes)}</p>` : ''}
     ${r.prevAdjust ? `<p class="note"><b>Last adjustment</b> (${esc(r.prevAdjust)}): ${esc(r.fixCheck || 'not checked')}</p>` : ''}
@@ -996,7 +1000,7 @@ function reportTrends(title) {
   return `<div class="panel"><h2>Last 14 days</h2><div class="trends">
     ${trendSvg({ days, values: res, kind: 'bar', max: pts ? step * 2 : 100, ticks: pts ? [0, step, step * 2] : [0, 50, 100], fmt: (v) => (pts ? `${v}` : `${v}%`), label: pts ? 'Points by day' : `Win rate by day (${GAME_SPEC[title].unit} won)`, tip: tipRes })}
     ${trendSvg({ days, values: prog, kind: 'line', min: 1, max: 5, ticks: [1, 3, 5], fmt: (v) => `${v}`, label: 'Plan followed by day (1–5)', tip: (i) => `${days[i]}: plan followed ${prog[i]}/5 (average of ${byDate[days[i]].n} report(s))` })}
-    </div><p class="note">Point at or tap a day for its numbers. Days without a report are left empty.</p></div>`;
+    ${ldUi().dayChart(title, days)}</div><p class="note">Point at or tap a day for its numbers. Days without a report are left empty.</p></div>`;
 }
 
 // ---------- V1.16 Trends (src/core/trends.js): weekly, team and players, with a fair "is it moving?" verdict ----------
@@ -1040,6 +1044,7 @@ function trendsPage(title) {
     <details class="howto"><summary>How to read this</summary><p class="note">"Better" or "Worse" only when this period differs from the period before by more than chance (95% interval), with at least ${TR_MIN} games or reports on each side. Partner strength changes week to week: read a change against who you played (Scrim reports). It shows a change in practice numbers, not in tournament chances.</p></details></div>
   ${team.length ? `<div class="panel"><h2>Team</h2><div class="trendgrid">${team.map((m) => `<div class="trendrow">${trendChart(m, W)}${versus(m)}</div>`).join('')}</div></div>`
     : `<div class="panel"><h2>Team</h2><p class="empty">No scrim reports in this period yet. File reports under Scrim reports and the lines appear here.</p></div>`}
+  ${ldUi().panel(title)}
   ${rowKind(title) === 'cs' ? mapPoolPanel(title, W) : ''}
   ${perPlayer ? `<div class="panel"><h2>Players</h2>${players.length ? `<div class="tw"><table><thead><tr><th>Player</th><th>Per game</th>${W.map((w) => `<th class="n">${esc(w.to)}</th>`).join('')}<th>Change</th></tr></thead><tbody>
       ${players.flatMap((p) => p.measures.map((m, i) => `<tr>${i ? '<td></td>' : `<td><b data-no-tr>${esc(nameLabel(title, p.player))}</b><br><span class="note">${p.games} game${p.games === 1 ? '' : 's'}</span></td>`}<td>${esc(m.label)}${m.better === 'down' ? ' <span class="note">(lower is better)</span>' : ''}</td>${m.values.map((v, k) => `<td class="n" title="${m.counts[k]} game(s)">${trFmt(m, v)}</td>`).join('')}<td>${verdictTag(m.verdict)}</td></tr>`)).join('')}</tbody></table></div>
@@ -1145,7 +1150,7 @@ V['reports-all'] = () => {
 
 // ---------- fast report entry: drafts, quick picks, progress buttons ----------
 // Drafts are a per-device convenience (this browser only). The saved report is what counts.
-const RP_KEYS = ['rows', 'comp', 'ob0', 'ob1', 'ob2', 'ob3', 'obv0', 'obv1', 'obv2', 'obv3', 'date', 'time', 'by', 'partner', 'level', 'format', 'roster', 'scrim', 'won', 'lost', 'drawn', 'played', 'points', 'avg', 'chicken', 'focus', 'progress', 'worked', 'failed', 'detail', 'players', 'adjust', 'vod', 'fix', 'dr0', 'dr1', 'dr2', 'dr3'];
+const RP_KEYS = ['rows', 'comp', 'ob0', 'ob1', 'ob2', 'ob3', 'obv0', 'obv1', 'obv2', 'obv3', 'date', 'time', 'by', 'partner', 'level', 'format', 'roster', 'scrim', 'won', 'lost', 'drawn', 'played', 'points', 'avg', 'chicken', 'focus', 'progress', 'worked', 'failed', 'detail', 'players', 'adjust', 'vod', 'fix', 'dr0', 'dr1', 'dr2', 'dr3', 'min', 'eff'];
 const RP_RE = new RegExp(`^rp-(.+)-(${RP_KEYS.join('|')})$`);
 const RP_KEEP_AFTER_SAVE = ['time', 'by', 'level', 'format', 'roster', 'focus', 'comp'];
 const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
@@ -1174,7 +1179,7 @@ function fillReport(fid, values) {
     if (RP_OPTIONAL.includes(k) && v && !(k === 'roster' && v === ROSTER_PLAYED[0])) { const det = el.closest('details'); if (det) det.open = true; }
   }
 }
-const ERR_FIELD = [[/future|Date/, 'date'], [/Who wrote/, 'by'], [/sparring partner/, 'partner'], [/Matches played/, 'played'], [/Total points|points is required/i, 'points'], [/^Wins \(/, 'chicken'], [/placement/, 'avg'], [/Won|Lost|Drawn|at least one|whole number/, 'won'], [/practise/, 'focus'], [/1 to 5/, 'progress'], [/worked or what failed/, 'worked'], [/adjustment|change for the next/, 'adjust'], [/Player notes/, 'players']];
+const ERR_FIELD = [[/future|Date/, 'date'], [/Who wrote/, 'by'], [/sparring partner/, 'partner'], [/Matches played/, 'played'], [/Total points|points is required/i, 'points'], [/^Wins \(/, 'chicken'], [/placement/, 'avg'], [/Won|Lost|Drawn|at least one|whole number/, 'won'], [/practise/, 'focus'], [/1 to 5/, 'progress'], [/^Length/, 'min'], [/worked or what failed/, 'worked'], [/adjustment|change for the next/, 'adjust'], [/Player notes/, 'players']];
 function markInvalid(fid, message) {
   const key = ERR_FIELD.find(([re]) => re.test(message))?.[1]; if (!key) return;
   const el = key === 'progress' ? document.querySelector(`[data-rp-prog="${fid}"]`) : document.getElementById(`rp-${fid}-${key}`); if (!el) return;
@@ -1185,7 +1190,7 @@ function markInvalid(fid, message) {
 // V1.29 frictionless report: a planned session fills the setup; the form says live what is still needed.
 const plannedFocus = (x) => (x.objectives || []).map((id) => S.cycle.find((o) => o.id === id)?.rec?.problem).filter(Boolean).join('; ');
 function scrimValues(x) {
-  const v = { partner: x.partner, scrim: x.id, format: x.format, level: x.partnerLevel, focus: x.focus || plannedFocus(x) };
+  const v = { partner: x.partner, scrim: x.id, format: x.format, level: x.partnerLevel, focus: x.focus || plannedFocus(x), min: String(blocksMinutes(x.blocks) || '') };
   return Object.fromEntries(Object.entries(v).filter(([, y]) => y));
 }
 // V1.42 two-minute report: three things are needed; focus, what worked or failed and the plan rating are optional.
@@ -1438,6 +1443,7 @@ function reportForm(title, { fid, spec, pts, unit, planned, t0 }) {
     ${step(3, 'Check and save', '')}
     <div class="field"><span id="rp-${fid}-proglabel">How closely did the team follow the plan? (optional)</span><input type="hidden" id="rp-${fid}-progress" value="${esc(prog)}">
       <div class="seg" role="group" aria-labelledby="rp-${fid}-proglabel">${PROGRESS.map(([n, l]) => `<button type="button" data-rp-prog="${esc(fid)}" data-v="${n}" aria-pressed="${String(prog) === String(n)}" title="${esc(l)}"><b>${n}</b> ${esc(PROG_SHORT[n])}</button>`).join('')}</div></div>
+    ${ldUi().field(fid, dv)}
     <details class="more"${optOpen}><summary>More details (optional)</summary><div class="form">
       ${log ? '' : `<label class="field" for="rp-${fid}-time">Time<input type="text" id="rp-${fid}-time" placeholder="19:00 WIB" value="${esc(dv('time'))}"></label>`}
       ${sel('level', 'Partner level', [['', ''], ...['Tier 1 international', 'Tier 1 domestic', 'Tier 2', 'Academy / amateur'].map((x) => [x, x])])}
@@ -1559,7 +1565,7 @@ function teamPage(title) {
     <div class="panel"><h2>Objectives</h2>${objs.length ? `<ul class="plain">${objs.map((o) => `<li>${tag(`s-${o.status}`, o.status)} ${esc(o.rec.problem)} <span class="note">— ${esc(nextStep(o, S.rules))}</span></li>`).join('')}</ul>` : '<p class="empty">No objectives yet.</p>'}
     <p class="note">What staff see in VOD or scrims enters the coaching cycle as a staff observation.</p>
     ${S.mode === 'demo' ? '' : `<details><summary class="btn">Add a staff observation</summary>${observationForm(title)}</details>`}</div>`,
-    `<div class="panel"><h2>Scrim reports, last 7 days</h2>${Sm.sessions ? `<p><b>${spec.mode === 'points' ? `${Sm.points} points in ${Sm.matches} matches` : `${Sm.won}-${Sm.lost}${Sm.drawn ? `-${Sm.drawn}` : ''}`}</b> over ${Sm.sessions} session${Sm.sessions > 1 ? 's' : ''}${Sm.progress != null ? ` · plan followed ${Sm.progress}/5` : ''} ${trendTag(Sm.trend)}</p>` : '<p class="empty">No report in the last 7 days.</p>'}
+    `<div class="panel"><h2>Scrim reports, last 7 days</h2>${Sm.sessions ? `<p><b>${spec.mode === 'points' ? `${Sm.points} points in ${Sm.matches} matches` : `${Sm.won}-${Sm.lost}${Sm.drawn ? `-${Sm.drawn}` : ''}`}</b> over ${Sm.sessions} session${Sm.sessions > 1 ? 's' : ''}${Sm.progress != null ? ` · plan followed ${Sm.progress}/5` : ''} ${trendTag(Sm.trend)}</p>${ldUi().line(title)}` : '<p class="empty">No report in the last 7 days.</p>'}
       ${Sm.carryOver ? `<p class="note">Next session starts from: ${esc(Sm.carryOver.adjust)} (${esc(Sm.carryOver.by)}, ${esc(Sm.carryOver.date)})</p>` : ''}<div class="toolbar"><a class="btn" href="#${base}-reports">${S.mode === 'demo' ? 'Open reports' : 'File or read reports'}</a></div></div>
     ${matches.length ? `<div class="panel"><h2>Matches coming up</h2><ul class="plain rows days">${matches.map((m) => matchRow(m, '<a href="#tour-runbook">Runbook</a>')).join('')}</ul></div>` : ''}`)}`;
 }
@@ -2721,6 +2727,7 @@ function restoreForms(st) {
     else if (el.value !== x.v && !(el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === x.v))) el.value = x.v;
   }
   for (const b of m.querySelectorAll('[data-rp-prog]')) { const h = document.getElementById(`rp-${b.dataset.rpProg}-progress`); if (h) b.setAttribute('aria-pressed', String(h.value === b.dataset.v)); }
+  ldUi().sync(m);
   const ds = m.querySelectorAll('details'); if (ds.length === st.open.length) ds.forEach((d, i) => { d.open = st.open[i]; });
   if (st.focus) { const el = document.getElementById(st.focus.id); if (el) { el.focus({ preventScroll: true }); try { if (st.focus.s != null) el.setSelectionRange(st.focus.s, st.focus.e); } catch { /* not a text field */ } } }
 }
@@ -3424,6 +3431,7 @@ async function onClick(e) {
     return;
   }
   if (t.dataset.rpProg) { fillReport(t.dataset.rpProg, { progress: t.dataset.v }); return; }
+  if (ldUi().onClick(t)) return;
   if (t.dataset.rpClear) { storeDraft(t.dataset.rpClear, {}); render(); return; }
   if (t.dataset.rpEdit) {
     const r = S.reports.find((x) => x.id === t.dataset.rpEdit); if (!r) return;
@@ -3464,7 +3472,7 @@ async function onClick(e) {
       if (ed) {
         const made = scrimReport({ title, date: g('date'), time: g('time'), by: ed.by, partner: g('partner'), partnerLevel: g('level'), format: g('format'), roster: g('roster'), scrimId: ed.scrimId,
           won: g('won'), lost: g('lost'), drawn: g('drawn'), played: g('played'), points: g('points'), avgPlacement: g('avg'), chicken: g('chicken'),
-          focus: g('focus'), progress: g('progress'), worked: g('worked'), failed: g('failed'), detail: g('detail'), playerNotes: g('players'), adjust: g('adjust'), vod: g('vod'), prevAdjust: ed.prevAdjust, fixCheck: g('fix'), asOf: localToday(),
+          focus: g('focus'), progress: g('progress'), worked: g('worked'), failed: g('failed'), detail: g('detail'), playerNotes: g('players'), adjust: g('adjust'), vod: g('vod'), minutes: g('min'), effort: g('eff'), prevAdjust: ed.prevAdjust, fixCheck: g('fix'), asOf: localToday(),
           drills: ed.drills || [], rows: rrRows(g('rows')), comp: g('comp') });
         const r = { ...made, id: ed.id, createdAt: ed.createdAt, notes: ed.notes || [], editedAt: new Date().toISOString() };
         if (S.db) await S.db.collection('scrim_reports').doc(r.id).set({ ...r, _edit: true });
@@ -3484,7 +3492,7 @@ async function onClick(e) {
       const newSession = asDaily && !g('scrim') ? `SC-${String(g('date')).replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6)}` : '';
       const r = scrimReport({ title, date: g('date'), time: g('time'), by: g('by'), partner: g('partner'), partnerLevel: g('level'), format: g('format'), roster: g('roster'), scrimId: g('scrim') || newSession,
         won: g('won'), lost: g('lost'), drawn: g('drawn'), played: g('played'), points: g('points'), avgPlacement: g('avg'), chicken: g('chicken'),
-        focus: g('focus'), progress: g('progress'), worked: g('worked'), failed: g('failed'), detail: g('detail'), playerNotes: g('players'), adjust: g('adjust'), vod: g('vod'), prevAdjust: g('prevadj'), fixCheck: g('fix'), asOf: localToday(),
+        focus: g('focus'), progress: g('progress'), worked: g('worked'), failed: g('failed'), detail: g('detail'), playerNotes: g('players'), adjust: g('adjust'), vod: g('vod'), minutes: g('min'), effort: g('eff'), prevAdjust: g('prevadj'), fixCheck: g('fix'), asOf: localToday(),
         drills: drillResults(blocksOfScrim(g('scrim')), [0, 1, 2, 3].map((i) => g(`dr${i}`))), rows: rrRows(g('rows')), comp: g('comp') });
       const hadBadges = titleBadges(title);   // V1.59: what this report earns
       // Closing a planned session here avoids typing the same result twice.
@@ -3673,7 +3681,7 @@ document.addEventListener('click', async (e) => {
   try { await onClick(e); } finally { KEEP_FORMS = true; }
 });
 document.addEventListener('pointerover', (e) => showDay(e.target));   // mouse and touch: the caption of a chart follows the day
-for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(e.target); supUi().onInput(e.target); rvUi().onInput(e.target); });
+for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(e.target); supUi().onInput(e.target); rvUi().onInput(e.target); if (e.target?.closest?.('.ld')) ldUi().sync(); });
 
 // V1.47 Ask AI: screenshots are read by the hub's screenshot reader first (result screen, or draft screen), then go
 // with the next question as S1, S2… The AI answers from what was read, not from the picture itself.

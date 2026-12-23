@@ -66,3 +66,31 @@ test('My day: scrim reports near the top, the title without a report first; Baha
   const id = await open(B, 'today', 'id');
   assert.ok([...id.d.querySelectorAll('h2')].some((h) => h.textContent === 'Laporan scrim hari ini: 1 dari 2 sudah masuk'));
 });
+
+test('V1.64 length and effort: two taps, a second tap takes it back, saved with the report and shown as load', async () => {
+  const B = backend(); B.addUser(coach);
+  const c = await open(B, 'dota-reports'); const box = c.d.querySelector('.ld'); const eff = (n) => box.querySelector(`[data-ld-eff="${n}"]`); const min = (n) => box.querySelector(`[data-ld-min="${n}"]`);
+  assert.equal(box.querySelectorAll('[data-ld-eff]').length, 10); assert.match(box.textContent, /1 is very easy, 5 is hard, 10 is maximal/);
+  eff(7).click(); await sleep(20); assert.equal(eff(7).getAttribute('aria-pressed'), 'true'); assert.match(box.textContent, /7: very hard\./); assert.doesNotMatch(box.textContent, /Load/);
+  min(120).click(); await sleep(20); assert.equal(c.d.getElementById('rp-Dota_2-min').value, '120'); assert.match(box.textContent, /Load 840\./);
+  min(120).click(); await sleep(20); assert.equal(c.d.getElementById('rp-Dota_2-min').value, ''); assert.equal(min(120).getAttribute('aria-pressed'), 'false');
+  // Typed by hand: the quick picks follow, and the draft survives a redraw.
+  c.set('rp-Dota_2-min', '150'); assert.equal(min(150).getAttribute('aria-pressed'), 'true'); assert.match(box.textContent, /Load 1,050\./);
+  c.set('rp-Dota_2-partner', 'Team X'); c.set('rp-Dota_2-won', '1'); c.set('rp-Dota_2-adjust', 'Faster smoke');
+  c.d.querySelector('[data-report-save="Dota 2"]').click();
+  for (let i = 0; i < 60 && !B.tables.scrim_reports.length; i++) await sleep(50);
+  const r = B.tables.scrim_reports[0].data; assert.deepEqual([r.minutes, r.effort], [150, 7]); await sleep(400);
+  assert.match(c.d.getElementById('main').textContent, /150 min, effort 7\/10/); assert.match(c.d.getElementById('main').textContent, /Load by day \(minutes × effort\)/);
+  assert.equal(c.d.getElementById('rp-Dota_2-min').value, '', 'the next session starts empty'); assert.equal(c.d.querySelector('.ld [aria-pressed="true"]'), null);
+  // A length that cannot be right is refused, and says why.
+  c.set('rp-Dota_2-partner', 'Team Y'); c.set('rp-Dota_2-won', '1'); c.set('rp-Dota_2-adjust', 'x'); c.set('rp-Dota_2-min', '5'); c.d.querySelector('[data-report-save="Dota 2"]').click(); await sleep(150);
+  assert.match(c.d.getElementById('rpMsg-Dota_2').textContent, /Length: write whole minutes/); assert.equal(c.d.getElementById('rp-Dota_2-min').getAttribute('aria-invalid'), 'true'); assert.equal(B.tables.scrim_reports.length, 1);
+  const t = await open(B, 'dota-trends'); assert.match(t.d.getElementById('main').textContent, /Training load[\s\S]*This week: 150 minutes at effort 7 on average/);
+});
+
+test('V1.64 a planned session with drills fills the length by itself', async () => {
+  const B = backend(); B.addUser(coach); const { localDay } = await import('../../src/core/dates.js'); const day = localDay();
+  B.tables.scrim_sessions.push({ id: 'SC-1', title: 'Dota 2', created_by: coach.id, created_at: `${day}T01:00:00.000Z`, data: { id: 'SC-1', origin: 'operational', title: 'Dota 2', date: day, time: '19:00', kind: 'scrim', partner: 'Team Z', status: 'planned', objectives: [], blocks: [{ name: 'Smoke', minutes: 40, objective: 'o', criterion: 'c' }, { name: 'Late', minutes: 50, objective: 'o', criterion: 'c' }] } });
+  const c = await open(B, 'dota-scrims'); c.d.querySelector('[data-rp-from-scrim="SC-1"]').click(); await sleep(60); c.w.dispatchEvent(new c.w.HashChangeEvent('hashchange')); await sleep(200);
+  assert.equal(c.d.getElementById('rp-Dota_2-partner').value, 'Team Z'); assert.equal(c.d.getElementById('rp-Dota_2-min').value, '90'); assert.equal(c.d.querySelector('[data-ld-min="90"]').getAttribute('aria-pressed'), 'true');
+});

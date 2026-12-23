@@ -8,6 +8,7 @@ import { practiceQuality } from './practice_quality.js';
 import { nextEvent, daysUntil, playedEvents } from './season.js';
 import { reviewBoard, REVIEW_DAYS } from './event_review.js';
 import { rosterState, ROSTER_DAYS } from './roster_check.js';
+import { loadBetween } from './load.js';
 import { shiftDay, niceDay } from './dates.js';
 
 const L = (en, id) => ({ en, id });
@@ -15,6 +16,7 @@ export const CHECKED_ON = '2026-12-22';
 export const PQ_TARGET = 70;          // proposed; the Head Coach confirms it (check 13)
 export const REPORTS_A_WEEK = 4;
 export const WEEKS = 4;
+export const LOAD_SHARE = 0.9;        // share of the sessions whose report has minutes and effort (check 12)
 export const CARD_DAYS = 7;           // an opponent card is on time when it is approved this many days before the match
 
 // The 13 esports events of SEA Games 2027 (SEAGF programme), and the hub title that covers each one.
@@ -61,6 +63,11 @@ const LIVE = {
   7: (s, asOf) => {
     const W = weeksBack(asOf); const rows = SEA_TITLES.map((title) => ({ title, weeks: W.filter((w) => s.reports.filter((r) => r.title === title && r.date >= w.from && r.date <= w.to).length >= REPORTS_A_WEEK).length }));
     return { status: rows.every((r) => r.weeks === WEEKS) ? 'done' : 'part', now: L(`Weeks reached, of the last ${WEEKS}: ${perTitle(rows)}.`, `Minggu yang tercapai, dari ${WEEKS} minggu terakhir: ${perTitle(rows)}.`) };
+  },
+  12: (s, asOf) => {
+    const W = weeksBack(asOf).map((w) => { const xs = HUB_TITLES.map((t) => loadBetween(t, s, w.from, w.to)); const n = xs.reduce((a, x) => a + x.sessions, 0); return { n, rated: xs.reduce((a, x) => a + x.rated, 0) }; });
+    const ok = W.filter((w) => w.n && w.rated / w.n >= LOAD_SHARE).length; const now = W[0]; const pc = now.n ? Math.round((now.rated / now.n) * 100) : 0;
+    return { status: ok === WEEKS ? 'done' : 'part', now: L(`Weeks reached, of the last ${WEEKS}: ${ok}. ${now.n ? `Last 7 days: ${pc}% of the sessions.` : 'No session in the last 7 days.'}`, `Minggu yang tercapai, dari ${WEEKS} minggu terakhir: ${ok}. ${now.n ? `7 hari terakhir: ${pc}% dari semua sesi.` : 'Belum ada sesi dalam 7 hari terakhir.'}`) };
   },
   13: (s, asOf) => {
     const W = weeksBack(asOf).map((w) => practiceQuality(SEA_TITLES, s, w.to, 7));
@@ -123,7 +130,7 @@ export const MILESTONES = [
     now: L('The connection is live. Coach Donny sends each athlete a link.', 'Koneksinya sudah aktif. Coach Donny mengirim tautan ke tiap atlet.') },
   { n: 12, g: 'ready', base: 'part', name: L('The load of every session', 'Beban setiap sesi'),
     test: L(`Minutes and effort (1 to 10) for at least 90% of sessions, ${WEEKS} weeks in a row.`, `Menit dan tingkat usaha (1 sampai 10) untuk minimal 90% sesi, ${WEEKS} minggu berturut-turut.`),
-    now: L('There is a separate form for it. It belongs in the scrim report.', 'Formulirnya terpisah. Seharusnya menyatu dengan laporan scrim.') },
+    now: L('Counted from the scrim reports.', 'Dihitung dari laporan scrim.') },
 
   { n: 13, g: 'decide', name: L(`Practice quality of ${PQ_TARGET} or more`, `Kualitas latihan ${PQ_TARGET} atau lebih`),
     test: L(`Every SEA Games title in the hub scores ${PQ_TARGET} or more, ${WEEKS} weeks in a row. The Head Coach confirms the target.`, `Setiap title SEA Games di hub mendapat nilai ${PQ_TARGET} atau lebih, ${WEEKS} minggu berturut-turut. Pelatih Kepala mengonfirmasi targetnya.`) },
@@ -159,7 +166,7 @@ export const FEATURES = [
   { when: 'first', size: 'S', checks: [2], name: L('Backup you can see', 'Cadangan yang terlihat'), what: L('Admins see the date of the last good backup, and a warning when a night is missed. One timed restore.', 'Admin melihat tanggal cadangan terakhir yang berhasil, dan peringatan saat satu malam terlewat. Satu pemulihan yang dicatat waktunya.') },
   { when: 'first', size: 'S', checks: [20], built: 'V1.64', name: L('Event review page', 'Halaman evaluasi event'), what: L('Result, three things that worked, three that change, with an owner and a date. WEC 2026 is the first.', 'Hasil, tiga hal yang berhasil, tiga yang diubah, dengan penanggung jawab dan tanggal. WEC 2026 yang pertama.') },
   { when: 'first', size: 'S', checks: [6], built: 'V1.64', name: L('"Roster is right" button', 'Tombol "Roster sudah benar"'), what: L('The coach taps it once a month, or corrects the list. The page shows who confirmed and when.', 'Pelatih mengetuknya sebulan sekali, atau memperbaiki daftarnya. Halaman menampilkan siapa yang mengonfirmasi dan kapan.') },
-  { when: 'first', size: 'S', checks: [12, 16], from: 'Catapult, KINEXON', name: L('Effort inside the scrim report', 'Tingkat usaha di laporan scrim'), what: L('Two taps at the end of the report (minutes, effort 1 to 10) replace the separate load form.', 'Dua ketukan di akhir laporan (menit, usaha 1 sampai 10) menggantikan formulir beban yang terpisah.') },
+  { when: 'first', size: 'S', checks: [12, 16], built: 'V1.64', from: 'Catapult, KINEXON', name: L('Effort inside the scrim report', 'Tingkat usaha di laporan scrim'), what: L('Two taps at the end of the report (minutes, effort 1 to 10) replace the separate load form.', 'Dua ketukan di akhir laporan (menit, usaha 1 sampai 10) menggantikan formulir beban yang terpisah.') },
   { when: 'first', size: 'M', checks: [7, 13, 19], name: L('Weekly reminder', 'Pengingat mingguan'), what: L('A message on Sunday evening with what is still open per title. It names no one.', 'Pesan di Minggu malam berisi yang masih terbuka per title. Tidak menyebut nama siapa pun.') },
   { when: 'first', size: 'S', checks: [14], name: L('Screenshot test', 'Uji screenshot'), what: L('An analyst marks 50 real screenshots once. The score decides what coaches still have to check by hand.', 'Analis memeriksa 50 screenshot asli sekali. Nilainya menentukan apa yang masih harus dicek pelatih.') },
   { when: 'then', size: 'M', checks: [9], from: 'Kitman Labs, Teamworks', name: L('Squad availability board', 'Papan ketersediaan skuad'), what: L('Available, limited or out for everyone, set by the support staff each morning. Coaches see the status, never the reason.', 'Bisa, terbatas, atau absen untuk semua orang, diisi tim pendukung tiap pagi. Pelatih melihat statusnya, bukan alasannya.') },

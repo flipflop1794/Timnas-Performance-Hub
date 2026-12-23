@@ -2,6 +2,7 @@ import { hasContactNumber } from './pii.js';
 import { localDay } from './dates.js';
 import { cleanRows, rowsFields, rowsText, tiesOf } from './comp_rows.js';
 import { SCRIM_LOG_HEAD, scrimLogRows, isScrimLog } from './scrim_log.js';
+import { MIN_MINUTES, MAX_MINUTES } from './load.js';
 // Daily scrim reports: what a coach writes after a scrim session. One report = one session
 // (one sparring partner). The daily roll-up groups the day's sessions. Reports are not deleted; since
 // V1.36 the author (or the Head Coach, an assistant coach, an admin) can edit one, and the database keeps
@@ -47,6 +48,9 @@ export function scrimReport(x) {
   const progress = x.progress === '' || x.progress == null ? null : Number(x.progress);
   need(progress == null || (Number.isInteger(progress) && progress >= 1 && progress <= 5), 'Rate how closely the team followed the plan (1 to 5), or leave it empty.');
   need(x.adjust && x.adjust.trim(), 'Write the one change for the next session.');
+  // V1.64 how long it was and how hard it was for the team, both optional: the coach's own call, two taps (src/core/load.js).
+  const minutes = num(x.minutes); need(minutes == null || (Number.isInteger(minutes) && minutes >= MIN_MINUTES && minutes <= MAX_MINUTES), `Length: write whole minutes, from ${MIN_MINUTES} to ${MAX_MINUTES}, or leave it empty.`);
+  const effort = num(x.effort); need(effort == null || (Number.isInteger(effort) && effort >= 1 && effort <= 10), 'Effort: choose 1 to 10, or leave it empty.');
   // V1.31: rows per map / match / game on competitive settings; when given, they decide the result.
   const rows = cleanRows(x.title, x.rows);
   const rf = rowsFields(x.title, rows);
@@ -69,7 +73,7 @@ export function scrimReport(x) {
     id: `RP-${x.date.replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6)}`,
     title: x.title, date: x.date, time: (x.time || '').trim(), by: x.by.trim(), partner: x.partner.trim(),
     partnerLevel: x.partnerLevel || '', format: x.format || '', roster: ROSTER_PLAYED.includes(x.roster) ? x.roster : 'Not applicable',
-    result, focus: plain(x.focus), progress,
+    result, focus: plain(x.focus), progress, ...(minutes == null ? {} : { minutes }), ...(effort == null ? {} : { effort }),
     detail: plain(x.detail), worked: plain(x.worked), failed: plain(x.failed),
     playerNotes: clean(x.playerNotes, 'Player notes'), adjust: plain(x.adjust),
     prevAdjust: plain(x.prevAdjust).slice(0, 400), fixCheck: FIX_CHECK.includes(x.fixCheck) ? x.fixCheck : '',
@@ -151,10 +155,10 @@ const noteDay = (at) => { const d = new Date(at); return Number.isNaN(d.getTime(
 // The byte-order mark tells Excel the file is UTF-8, so names like "Türkiye" and dashes are not garbled.
 export const CSV_BOM = '﻿';
 export function reportsCsv(reports, { bom = false } = {}) {
-  const head = ['id', 'date', 'time', 'title', 'coach', 'partner', 'partner_level', 'format', 'roster', 'won', 'lost', 'drawn', 'matches_played', 'points', 'avg_placement', 'plan_followed_1_5', 'focus', 'detail', 'worked', 'failed', 'player_notes', 'next_adjustment', 'previous_adjustment', 'previous_adjustment_check', 'vod', 'corrections', 'drills', 'per_map_or_match', 'competitive_settings'];
+  const head = ['id', 'date', 'time', 'title', 'coach', 'partner', 'partner_level', 'format', 'roster', 'won', 'lost', 'drawn', 'matches_played', 'points', 'avg_placement', 'plan_followed_1_5', 'minutes', 'effort_1_10', 'focus', 'detail', 'worked', 'failed', 'player_notes', 'next_adjustment', 'previous_adjustment', 'previous_adjustment_check', 'vod', 'corrections', 'drills', 'per_map_or_match', 'competitive_settings'];
   const rows = [...reports].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)).map((r) => {
     const p = r.result.mode === 'points';
-    return [r.id, r.date, r.time, r.title, r.by, r.partner, r.partnerLevel, r.format, r.roster, p ? '' : r.result.won, p ? '' : r.result.lost, p ? '' : r.result.drawn, p ? r.result.played : '', p ? r.result.points : '', p ? (r.result.avgPlacement ?? '') : '', r.progress ?? '', r.focus, r.detail, r.worked, r.failed, r.playerNotes, r.adjust, r.prevAdjust || '', r.fixCheck || '', r.vod, (r.notes || []).map((n) => `${noteDay(n.at)} ${n.by}: ${n.text}`).join(' | '), (r.drills || []).map((d) => `${d.name}: ${d.met}`).join(' | '), rowsText(r.title, r.rows), r.comp || ''];
+    return [r.id, r.date, r.time, r.title, r.by, r.partner, r.partnerLevel, r.format, r.roster, p ? '' : r.result.won, p ? '' : r.result.lost, p ? '' : r.result.drawn, p ? r.result.played : '', p ? r.result.points : '', p ? (r.result.avgPlacement ?? '') : '', r.progress ?? '', r.minutes ?? '', r.effort ?? '', r.focus, r.detail, r.worked, r.failed, r.playerNotes, r.adjust, r.prevAdjust || '', r.fixCheck || '', r.vod, (r.notes || []).map((n) => `${noteDay(n.at)} ${n.by}: ${n.text}`).join(' | '), (r.drills || []).map((d) => `${d.name}: ${d.met}`).join(' | '), rowsText(r.title, r.rows), r.comp || ''];
   });
   // CRLF line ends: what Excel on Windows expects; other tools read it too.
   return (bom ? CSV_BOM : '') + [head, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
@@ -169,8 +173,8 @@ export { isScrimLog };
 
 // V1.42: the saved report as a message for the team's WhatsApp group (the same habit as the support staff report).
 const WA = {
-  en: { head: 'Scrim report', vs: 'vs', result: 'Result', focus: 'Focus', worked: 'Worked', failed: 'Failed', next: 'Next session', plan: 'Plan followed', fix: 'Last change' },
-  id: { head: 'Laporan scrim', vs: 'vs', result: 'Hasil', focus: 'Fokus', worked: 'Berhasil', failed: 'Gagal', next: 'Sesi berikutnya', plan: 'Rencana dijalankan', fix: 'Perubahan terakhir' },
+  en: { head: 'Scrim report', vs: 'vs', result: 'Result', focus: 'Focus', worked: 'Worked', failed: 'Failed', next: 'Next session', plan: 'Plan followed', fix: 'Last change', load: 'Length and effort', min: 'min' },
+  id: { head: 'Laporan scrim', vs: 'vs', result: 'Hasil', focus: 'Fokus', worked: 'Berhasil', failed: 'Gagal', next: 'Sesi berikutnya', plan: 'Rencana dijalankan', fix: 'Perubahan terakhir', load: 'Durasi dan beratnya', min: 'menit' },
 };
 const FIX_ID = { Fixed: 'Sudah beres', 'Better, not fixed yet': 'Membaik, belum beres', 'No change': 'Belum berubah', 'Not practised today': 'Tidak dilatih hari ini' };
 export function reportWhatsApp(r, lang = 'id') {
@@ -183,6 +187,7 @@ export function reportWhatsApp(r, lang = 'id') {
     r.worked && `${L.worked}: ${r.worked}`,
     r.failed && `${L.failed}: ${r.failed}`,
     r.progress != null && `${L.plan}: ${r.progress}/5`,
+    (r.minutes || r.effort) && `${L.load}: ${[r.minutes && `${r.minutes} ${L.min}`, r.effort && `${r.effort}/10`].filter(Boolean).join(', ')}`,
     `*${L.next}:* ${r.adjust}`,
   ].filter(Boolean);
   return [`*${L.head} — ${r.title}*`, `${r.date}${r.time ? ` ${r.time}` : ''} · ${L.vs} ${r.partner} · ${r.by}`, '', ...body].join('\n');
@@ -214,14 +219,14 @@ export function reportsSheets(reports, { titles = REPORT_TITLES, asOf = localDay
     const columns = [{ header: 'Date', width: 11 }, { header: 'Time', width: 10 }, { header: 'Sparring partner', width: 20 }, { header: 'Partner level', width: 16 }, { header: 'Format', width: 10 },
       { header: 'Result', width: 14 }, ...result,
       { header: 'Practised (focus)', width: 30, wrap: true }, { header: 'What worked', width: 36, wrap: true }, { header: 'What failed', width: 36, wrap: true },
-      { header: 'Next session: the one change', width: 36, wrap: true }, { header: 'Last change: fixed?', width: 13 }, { header: 'Plan followed (1–5)', width: 10 },
+      { header: 'Next session: the one change', width: 36, wrap: true }, { header: 'Last change: fixed?', width: 13 }, { header: 'Plan followed (1–5)', width: 10 }, { header: 'Minutes', width: 9 }, { header: 'Effort (1–10)', width: 9 },
       { header: spec.detail, width: 30, wrap: true }, { header: 'Per map / match / game', width: 30, wrap: true }, { header: 'Player notes', width: 30, wrap: true },
       { header: 'Who played', width: 16 }, { header: 'Competitive settings', width: 11 }, { header: 'VOD', width: 24 }, { header: 'Written by', width: 18 }, { header: 'Corrections', width: 30, wrap: true }, { header: 'Report ID', width: 18 }];
     const rows = mine.map((r) => {
       const R = r.result || {};
       const res = pts ? [num0(R.played), num0(R.points), num0(R.avgPlacement), R.wins ? R.wins : ''] : [num0(R.won), num0(R.lost), ...(t === 'eFootball' ? [num0(R.drawn)] : [])];
       return [r.date, r.time || '', r.partner, r.partnerLevel || '', r.format || '', r.result ? resultText(r.result) : '', ...res,
-        r.focus || '', r.worked || '', r.failed || '', r.adjust || '', FIX_SHORT[r.fixCheck] || '', r.progress ?? '',
+        r.focus || '', r.worked || '', r.failed || '', r.adjust || '', FIX_SHORT[r.fixCheck] || '', r.progress ?? '', r.minutes ?? '', r.effort ?? '',
         r.detail || '', rowsText(r.title, r.rows) || '', r.playerNotes || '', r.roster && r.roster !== 'Not applicable' ? r.roster : '', r.comp === 'yes' ? 'Yes' : r.comp === 'no' ? 'No' : '', r.vod || '', r.by, noteText(r), r.id];
     });
     sheets.push({ name: t, columns, rows });

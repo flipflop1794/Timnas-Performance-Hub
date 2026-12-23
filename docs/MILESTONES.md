@@ -9,7 +9,7 @@ Each check says exactly when it passes. It passes on evidence, never because a p
 - **Under way:** the tool is there, the test is not met yet.
 - **Not started:** there is nothing to use yet, or a decision is missing.
 
-On 2026-12-22: **1 passed, 16 under way, 3 not started.** Checks 1, 5, 6, 7, 13, 15, 19 and 20 are counted from the
+On 2026-12-22: **1 passed, 16 under way, 3 not started.** Checks 1, 5, 6, 7, 12, 13, 15, 19 and 20 are counted from the
 hub's own records each time the page opens; a person looks at the others.
 
 ## Foundation
@@ -43,7 +43,7 @@ Does it know who can train, and how hard?
 | 9 | Who can train today | Available, limited or out for every athlete by 10:00 on every training day, with no medical detail. | Under way | Camp availability and attendance exist. There is no status for the day. |
 | 10 | Athletes check in themselves | At least 80% of athletes answer the morning check on their own phone by 10:00, 14 days in a row. | Not started | Athletes have no account yet, so staff type it for them. |
 | 11 | Whoop data every day | At least 10 athletes linked with their consent on record, and nothing older than 24 hours for 14 days. | Under way | The connection is live. Coach Donny sends each athlete a link. |
-| 12 | The load of every session | Minutes and effort (1 to 10) for at least 90% of sessions, 4 weeks in a row. | Under way | There is a separate form for it. It belongs in the scrim report. |
+| 12 | The load of every session | Minutes and effort (1 to 10) for at least 90% of sessions, 4 weeks in a row. | Under way | Counted live on the Roadmap page. |
 
 ## Better decisions
 
@@ -80,7 +80,7 @@ basketball platform the idea is taken from (links in [HUB_V1_63.md](HUB_V1_63.md
 | Backup you can see | Admins see the date of the last good backup, and a warning when a night is missed. One timed restore. | Small | 2 |  |
 | Event review page (built, V1.64) | Result, three things that worked, three that change, with an owner and a date. WEC 2026 is the first. | Small | 20 |  |
 | "Roster is right" button (built, V1.64) | The coach taps it once a month, or corrects the list. The page shows who confirmed and when. | Small | 6 |  |
-| Effort inside the scrim report | Two taps at the end of the report (minutes, effort 1 to 10) replace the separate load form. | Small | 12, 16 | Catapult, KINEXON |
+| Effort inside the scrim report (built, V1.64) | Two taps at the end of the report (minutes, effort 1 to 10) replace the separate load form. | Small | 12, 16 | Catapult, KINEXON |
 | Weekly reminder | A message on Sunday evening with what is still open per title. It names no one. | Medium | 7, 13, 19 |  |
 | Screenshot test | An analyst marks 50 real screenshots once. The score decides what coaches still have to check by hand. | Small | 14 |  |
 

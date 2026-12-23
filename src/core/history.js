@@ -24,7 +24,7 @@ export function supportDiff(a = {}, b = {}) {
   return out;
 }
 
-const SCRIM = [['date', 'Date'], ['partner', 'Sparring partner'], ['focus', 'Focus'], ['progress', 'Plan followed'], ['worked', 'What worked'], ['failed', 'What failed'],
+const SCRIM = [['date', 'Date'], ['partner', 'Sparring partner'], ['focus', 'Focus'], ['progress', 'Plan followed'], ['minutes', 'Minutes'], ['effort', 'Effort'], ['worked', 'What worked'], ['failed', 'What failed'],
   ['adjust', 'Adjustment for the next session'], ['detail', 'Detail'], ['playerNotes', 'Player notes'], ['fixCheck', 'Did we fix it?'], ['vod', 'VOD'], ['format', 'Format'], ['partnerLevel', 'Partner level']];
 export function scrimDiff(a = {}, b = {}) {
   const out = [];
