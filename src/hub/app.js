@@ -213,6 +213,13 @@ let WR = null;
 const DN = lazyPart(() => import('../readiness/donny/part.ts'), () => render());
 // V1.65 the guide too: long texts, opened now and then.
 const GD = lazyPart(() => import('./guide.js'), () => render());
+// V1.65 the game models: their page, their numbers and their drills (src/hub/model_ui.js).
+const MD = lazyPart(() => import('./model_ui.js'), () => render());
+let MU = null;
+const mdUi = () => { const p = MD.now(); return p ? (MU ||= p.modelUi({ S, esc, tag, setMsg, render, meName: () => meName(), today: () => localDay(), moments: () => kmUi(), data: (t) => modelData(t),
+  canWrite: (t) => S.mode !== 'demo' && !LEADERSHIP_ONLY && (!HUB_USER || canWriteSession(HUB_USER, t)), reportTab: (t) => REPORT_TAB[t], modelTab: (t) => MODEL_TAB(t), saveNote: (r) => saveMeta(r), addDrill: (t, b) => addDrill(t, b) })) : null; };
+const modelPart = (draw) => { const ui = mdUi(); return ui ? draw(ui) : `<div class="panel">${lazyNote(MD)}</div>`; };
+const hasModel = (t) => momentsOf(t).length > 0;
 const lazyNote = (part = DN) => (part.failed() ? banner('block', `<div>${esc(LOST)} <button type="button" class="btn small" data-reload>Reload the page</button></div>`) : '<p class="note" role="status">Loading…</p>');
 // V1.62 Coach Donny's athlete panel (his screen, src/readiness/donny/wearables.tsx): made once, moved into the page.
 let WP = null;
@@ -426,15 +433,15 @@ const GAME_HUBS = [
   // V1.64: the SEA Games titles. Their pages exist from the start; the menu shows a team once it is open (follow, below).
   ...EXTRA.map((t) => ({ id: t.view, label: t.id, title: t.id, team: t.view, extra: true })),
 ];
-const hubTabs = (h) => [[h.team, 'Team'], [`${h.team}-scrims`, 'Scrims & practice'], [`${h.team}-reports`, 'Scrim reports'], [`${h.team}-trends`, 'Analysis'], ...(FEAT.coachAi && tagsOf(h.title).length ? [[`${h.team}-weak`, 'Weaknesses']] : []), ...(gameOf(h.title) && FEAT.capture ? [[`${h.team}-patterns`, 'Patterns']] : []), [`${h.team}-rivals`, 'Competitors'], [`${h.team}-meta`, 'Meta'], ...(FEAT.brainAi ? [[`${h.team}-brain`, 'Brainstorm']] : []), ...(h.draftRoom && FEAT.draftRoom ? [[`${h.team}-draft`, 'Draft Room']] : [])];
+const hubTabs = (h) => [[h.team, 'Team'], [`${h.team}-scrims`, 'Scrims & practice'], [`${h.team}-reports`, 'Scrim reports'], ...(hasModel(h.title) ? [[`${h.team}-model`, 'AI model']] : []), [`${h.team}-trends`, 'Analysis'], ...(FEAT.coachAi && tagsOf(h.title).length ? [[`${h.team}-weak`, 'Weaknesses']] : []), ...(gameOf(h.title) && FEAT.capture ? [[`${h.team}-patterns`, 'Patterns']] : []), [`${h.team}-rivals`, 'Competitors'], [`${h.team}-meta`, 'Meta'], ...(FEAT.brainAi ? [[`${h.team}-brain`, 'Brainstorm']] : []), ...(h.draftRoom && FEAT.draftRoom ? [[`${h.team}-draft`, 'Draft Room']] : [])];
 const hubNav = (h) => ({ id: h.id, label: h.label, tabs: hubTabs(h) });
 const TITLES = follow([
-  { id: 'home', label: 'Today', tabs: [['today', 'My day'], ['overview', 'Main dashboard'], ...(HUB_USER ? [['daily-sessions', 'Daily sessions']] : []), ['board', 'Juara Umum board'], ['reports-all', 'Scrim reports'], ['brief', 'Weekly summary']] },
+  { id: 'home', label: 'Today', tabs: [['today', 'My day'], ['overview', 'Main dashboard'], ...(HUB_USER ? [['daily-sessions', 'Daily sessions']] : []), ['board', 'Juara Umum board'], ['reports-all', 'Scrim reports'], ['models', 'AI models'], ['brief', 'Weekly summary']] },
   ...(FEAT.pelatnas ? [{ id: 'pelatnas', label: 'Pelatnas', tabs: [['pel-plan', 'Camp plan'], ['pel-day', 'Schedule & attendance'], ['pel-avail', 'Availability']] }] : []),
   { id: 'comp', label: 'Competitors', tabs: [['comp-overview', 'All nations'], ['comp-nation', 'Nation profile'], ['comp-rosters', 'Rosters & players'], ['comp-card', 'Opponent card'], ['comp-coverage', 'Scouting coverage'], ['comp-title', 'Notes per title']] },
   { id: 'tour', label: 'Tournament', tabs: [['tour-scout', 'Live scouting'], ['tour-runbook', 'Match-day runbook'], ...(FEAT.coachAi ? [['tour-prep', 'Preparation packs']] : []), ['tour-series', 'Between games'], ['tour-review', 'Event review'], ['tour-season', 'Season calendar']] },
-  { id: 'dota', label: 'Dota 2', tabs: [['dota-team', 'Team'], ['dota-scrims', 'Scrims & practice'], ['dota-reports', 'Scrim reports'], ['dota-trends', 'Analysis'], ...(FEAT.coachAi ? [['dota-weak', 'Weaknesses']] : []), ...(FEAT.capture ? [['dota-patterns', 'Patterns']] : []), ['dota-post', 'Post-match'], ['dota-scout', 'Competitors'], ['dota-meta', 'Meta'], ...(FEAT.brainAi ? [['dota-brain', 'Brainstorm']] : []), ['dota-draft', 'Draft room'], ['dota-review', 'Series review']] },
-  { id: 'pubgm', label: 'PUBG Mobile', tabs: [['pubgm-team', 'Team'], ['pubgm-scrims', 'Scrims & practice'], ['pubgm-reports', 'Scrim reports'], ['pubgm-trends', 'Analysis'], ...(FEAT.coachAi ? [['pubgm-weak', 'Weaknesses']] : []), ['pubgm-log', 'Log & import'], ['pubgm-rivals', 'Competitors'], ['pubgm-meta', 'Meta'], ...(FEAT.brainAi ? [['pubgm-brain', 'Brainstorm']] : []), ['pubgm-sim', 'Strategy sim']] },
+  { id: 'dota', label: 'Dota 2', tabs: [['dota-team', 'Team'], ['dota-scrims', 'Scrims & practice'], ['dota-reports', 'Scrim reports'], ['dota-model', 'AI model'], ['dota-trends', 'Analysis'], ...(FEAT.coachAi ? [['dota-weak', 'Weaknesses']] : []), ...(FEAT.capture ? [['dota-patterns', 'Patterns']] : []), ['dota-post', 'Post-match'], ['dota-scout', 'Competitors'], ['dota-meta', 'Meta'], ...(FEAT.brainAi ? [['dota-brain', 'Brainstorm']] : []), ['dota-draft', 'Draft room'], ['dota-review', 'Series review']] },
+  { id: 'pubgm', label: 'PUBG Mobile', tabs: [['pubgm-team', 'Team'], ['pubgm-scrims', 'Scrims & practice'], ['pubgm-reports', 'Scrim reports'], ['pubgm-model', 'AI model'], ['pubgm-trends', 'Analysis'], ...(FEAT.coachAi ? [['pubgm-weak', 'Weaknesses']] : []), ['pubgm-log', 'Log & import'], ['pubgm-rivals', 'Competitors'], ['pubgm-meta', 'Meta'], ...(FEAT.brainAi ? [['pubgm-brain', 'Brainstorm']] : []), ['pubgm-sim', 'Strategy sim']] },
   ...GAME_HUBS.filter((h) => !h.extra).map(hubNav),
   { id: 'well', label: 'Performance', tabs: [['readiness', 'Athlete readiness'], ['support', SUPPORT_WRITER ? 'Daily report' : 'Support staff'], ...(SUPPORT_WRITER ? [['support-week', 'Weekly progress']] : []), ['players', 'Player plans'], ['well-day', 'Wellbeing check'], ['well-log', 'Log check-in & load']] },
   { id: 'guide', label: 'Guide', tabs: [['guide', 'How to use the hub']] },
@@ -446,7 +453,7 @@ const viewParams = () => new URLSearchParams(location.hash.split('?')[1]);
 // patterns, roster, practice) keep "My team" lit.
 function wsTabs(t) {
   const rp = REPORT_TAB[t]; if (!rp) return null; const team = rp.replace(/-reports$/, '');
-  return { team, tabs: [[rp, 'My team'], ['comp-card', 'Opponents'], [`${team}-meta`, 'Meta'], [`${team}-brain`, 'Ask AI'], ['tour-runbook', 'Match prep']],
+  return { team, tabs: [[rp, 'My team'], ...(hasModel(t) ? [[`${team}-model`, 'AI model']] : []), ['comp-card', 'Opponents'], [`${team}-meta`, 'Meta'], [`${team}-brain`, 'Ask AI'], ['tour-runbook', 'Match prep']],
     mine: [`${team}-trends`, `${team}-weak`, `${team}-patterns`, TEAM_TAB[t], `${team}-scrims`, `${team}-draft`, 'tour-review', 'tour-season'] };
 }
 function coachNav() {
@@ -928,9 +935,9 @@ function blockRows(fid) {
       <label class="field" for="spBn${i}-${fid}">Drill ${i + 1}<input type="text" id="spBn${i}-${fid}" maxlength="80" value="${esc(b.name || '')}"></label>
       <label class="field" for="spBm${i}-${fid}">Minutes<input type="number" inputmode="numeric" min="5" max="180" id="spBm${i}-${fid}" value="${esc(b.minutes || '')}"></label>
       <label class="field" for="spBo${i}-${fid}">Objective<input type="text" id="spBo${i}-${fid}" maxlength="200" value="${esc(b.objective || '')}"></label>
-      <label class="field" for="spBc${i}-${fid}">Success criterion<input type="text" id="spBc${i}-${fid}" maxlength="200" value="${esc(b.criterion || '')}"></label></div>`; }).join('')}</details>`;
+      <label class="field" for="spBc${i}-${fid}">Success criterion<input type="text" id="spBc${i}-${fid}" maxlength="200" value="${esc(b.criterion || '')}"></label><input type="hidden" id="spBf${i}-${fid}" value="${esc(b.factor || '')}"></div>`; }).join('')}</details>`;
 }
-const readBlocks = (fid) => sessionBlocks([0, 1, 2, 3].map((i) => ({ name: val(`spBn${i}-${fid}`), minutes: val(`spBm${i}-${fid}`), objective: val(`spBo${i}-${fid}`), criterion: val(`spBc${i}-${fid}`) })));
+const readBlocks = (fid) => sessionBlocks([0, 1, 2, 3].map((i) => ({ name: val(`spBn${i}-${fid}`), minutes: val(`spBm${i}-${fid}`), objective: val(`spBo${i}-${fid}`), criterion: val(`spBc${i}-${fid}`), factor: val(`spBf${i}-${fid}`) })));
 // In the scrim report: the planned drills of the selected session, a call per drill, and what came back.
 function drillsSection(title, fid, dv) {
   const blocks = blocksOfScrim(dv('scrim'));
@@ -1637,7 +1644,31 @@ function teamPage(title) {
       ${Sm.carryOver ? `<p class="note">Next session starts from: ${esc(Sm.carryOver.adjust)} (${esc(Sm.carryOver.by)}, ${esc(Sm.carryOver.date)})</p>` : ''}<div class="toolbar"><a class="btn" href="#${base}-reports">${S.mode === 'demo' ? 'Open reports' : 'File or read reports'}</a></div></div>
     ${matches.length ? `<div class="panel"><h2>Matches coming up</h2><ul class="plain rows days">${matches.map((m) => matchRow(m, '<a href="#tour-runbook">Runbook</a>')).join('')}</ul></div>` : ''}`)}`;
 }
+// V1.65 the game models: one page per team, one overview of all seven for the people who see every team.
+const MODEL_TAB = (t) => TEAM_TAB[t] + '-model';
+V.models = () => modelPart((ui) => ui.overview(PQ_ORDER.filter(titleVisible)));
+V['dota-model'] = () => modelPart((ui) => ui.page('Dota 2'));
+V['pubgm-model'] = () => modelPart((ui) => ui.page('PUBG Mobile'));
+// What a model may read: the hub's own records of its game. Shipped or fetched public Dota 2 matches count as other teams'.
+const modelData = (t) => ({ reports: S.reports, games: S.games || [], notes: S.rivals, partners: S.partners,
+  ...(t === 'PUBG Mobile' ? (() => { const d = pubgmData(); return { pubgm: { rows: d.rows, team: d.team, points: (r) => d.sc.total(r) } }; })() : {}),
+  ...(t === 'Dota 2' ? { dota: { matches: Object.values(S.matches).map((x) => x.m), accounts: new Set(accounts()) } } : {}) });
+// A drill of the model goes into the next planned session of the coming week; without one it opens the plan form, filled in.
+async function addDrill(title, block) {
+  const t0 = localDay(); const day = (x) => `${niceDay(x.date, S.lang)}${x.partner ? ` ${S.lang === 'id' ? 'lawan' : 'vs'} ${x.partner}` : ''}`; const up = scrimSummary(S.scrims, title, t0).upcoming.filter((x) => x.date <= shiftDay(t0, 7));
+  const has = up.find((x) => (x.blocks || []).some((b) => b.name === block.name)); if (has) return L2(`Already in the session of ${day(has)}.`, `Sudah ada di sesi ${day(has)}.`);
+  const next = up.find((x) => (x.blocks || []).length < MAX_BLOCKS);
+  if (next) {
+    const rec = { ...next, blocks: [...(next.blocks || []), ...sessionBlocks([block])], focus: next.focus || block.objective };
+    if (S.db) await S.db.collection('scrims').doc(rec.id).set(rec); else Object.assign(next, rec);
+    return L2(`In the session of ${day(next)}. It comes back in that scrim report: met or not met.`, `Masuk ke sesi ${day(next)}. Drill ini muncul lagi di laporan scrim-nya: tercapai atau belum.`);
+  }
+  const fid = sid(title); S.planBlocks = { ...(S.planBlocks || {}), [fid]: [...(S.planBlocks?.[fid] || []).filter((b) => b.name !== block.name), block].slice(-MAX_BLOCKS) }; S.planPrefill = { ...(S.planPrefill || {}), [title]: { focus: block.objective, drill: '' } };
+  setTimeout(() => { location.hash = `${TEAM_TAB[title]}-scrims`; setTimeout(() => { document.getElementById(`spD-${fid}`)?.scrollIntoView?.({ block: 'center' }); setMsg(`spMsg-${fid}`, 'No session is planned for the coming week: the drill is in this plan. Pick the date and partner, then "Add to plan".', 'ok'); }, 120); }, 0);
+  return L2('No session is planned for the coming week. Opening the plan…', 'Belum ada sesi yang direncanakan pekan ini. Membuka rencana…');
+}
 for (const h of GAME_HUBS) {
+  if (hasModel(h.title)) V[`${h.team}-model`] = () => modelPart((ui) => ui.page(h.title));
   V[h.team] = () => wsTeamNav(h.title, 'team') + teamPage(h.title);
   V[`${h.team}-scrims`] = () => scrimsPanel(h.title) + partnerPlanPanel(h.title);
   V[`${h.team}-reports`] = () => reportsPanel(h.title);
@@ -3573,6 +3604,7 @@ async function onClick(e) {
   if (t.dataset.rpProg) { fillReport(t.dataset.rpProg, { progress: t.dataset.v }); return; }
   if (ldUi().onClick(t)) return;
   if (t.dataset.km) { rowsInput(kmUi().onClick(t)); return; }
+  if (t.dataset.mdGo || t.dataset.mdDrill || t.dataset.mdLater) { const ui = mdUi(); if (ui) await ui.onClick(t); return; }
   if (t.dataset.rpClear) { storeDraft(t.dataset.rpClear, {}); render(); return; }
   if (t.dataset.rpEdit) {
     const r = S.reports.find((x) => x.id === t.dataset.rpEdit); if (!r) return;
@@ -3916,5 +3948,5 @@ initCaps();
 if (PLATFORM?.warm && !navigator.connection?.saveData) setTimeout(() => {
   if (FEAT.donny && HUB_USER?.canWellbeing) DN.warm();
   if (TITLE_COACH && HUB_USER?.titles.some(isScrimLog)) capUi().warm?.();
-  GD.warm();
+  if (!SUPPORT_ONLY) MD.warm(); GD.warm();
 }, 20000);

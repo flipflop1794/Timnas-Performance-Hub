@@ -87,7 +87,7 @@ export function scrimReport(x) {
     vod: (x.vod || '').trim(), scrimId: x.scrimId || '', notes: [], origin: 'operational', createdAt: new Date().toISOString(),
     // V1.26: the coach's call per planned drill: met yes / no / not tried.
     drills: (Array.isArray(x.drills) ? x.drills : []).filter((d) => d && d.name && ['yes', 'no', 'not tried'].includes(d.met)).slice(0, 4)
-      .map((d) => ({ name: String(d.name).slice(0, 80), criterion: String(d.criterion || '').slice(0, 200), met: d.met })),
+      .map((d) => ({ name: String(d.name).slice(0, 80), criterion: String(d.criterion || '').slice(0, 200), met: d.met, ...(d.factor ? { factor: String(d.factor).slice(0, 12) } : {}) })),
   };
 }
 

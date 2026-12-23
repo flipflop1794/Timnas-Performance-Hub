@@ -81,3 +81,52 @@ test('MLBB: the check screen keeps the taps with the game, and a correction keep
   await p.tap('cg-MLBB-m', 'gold8', 'even'); await p.click('[data-cap-confirm="MLBB"]'); await until(() => B.tables.scrim_games.length > 1);
   assert.deepEqual(plain(B.tables.scrim_games[1].data.moments), { gold8: 'even', lord1: 'us' }); await until(() => B.tables.scrim_report_corrections.length); assert.match(JSON.stringify(B.tables.scrim_report_corrections[0]), /key moments changed/);
 });
+
+// ---------------------------------------------------------------- the page of a model and the overview
+import { mlbbSessions, csSessions } from '../helpers/model_games.js';
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+const shift = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+const put = (B, t, rec) => { B.tables[t].push({ id: rec.id, title: rec.title, data: rec, created_by: 'u-x', created_at: rec.createdAt || '2026-12-01T10:00:00Z', updated_at: rec.createdAt || '2026-12-01T10:00:00Z' }); };
+function season(B, s) { for (const r of s.reports) put(B, 'scrim_reports', r); for (const g of s.games) put(B, 'scrim_games', { ...g, origin: 'operational' }); }
+
+test('model page on day one: it says where to start, what a champion does, and invites the first report', async () => {
+  const B = backend(); B.addUser(coach); const p = await open(B, 'mlbb-model'); await until(() => /AI model/.test(p.text()) && /Start here/.test(p.text())); const s = p.text();
+  assert.match(s, /MLBB: AI model/); assert.match(s, /Start here: Gold lead at 8:00/); assert.match(s, /The model has not seen our team yet/); assert.match(s, /0 games with key moments, 0 with a result/); assert.match(s, /What champions do/); assert.ok(!/undefined|NaN|null/.test(s));
+  assert.equal(p.d.querySelectorAll('.mrow').length, 5); assert.ok(p.d.querySelector('.md a[href="#mlbb-reports"]')); assert.equal(p.d.querySelector('[data-md-later]'), null, 'nothing to teach yet');
+  for (const a of p.d.querySelectorAll('.md a[target="_blank"]')) assert.match(a.href, /^https:\/\//);
+});
+
+test('a drill goes into the next planned session, comes back in its report, and the page says whether it worked', async () => {
+  const B = backend(); B.addUser(coach); season(B, mlbbSessions({ sessions: 8, end: shift(today(), -1), get: { lord1: 0.2 } }));
+  const plan = { id: 'SC-1', title: 'MLBB', date: shift(today(), 1), partner: 'Partner Next', partnerLevel: 'Tier 2', focus: 'Draft', status: 'planned', matches: '4', by: 'Coach Rio', origin: 'operational', blocks: [], createdAt: '2026-12-01T10:00:00Z' }; put(B, 'scrim_sessions', plan);
+  const p = await open(B, 'mlbb-model'); await until(() => /Practise first/.test(p.text())); assert.match(p.text(), /Practise first: First lord/); assert.match(p.text(), /24 games with key moments, 24 with a result/);
+  const btn = p.d.querySelector('[data-md-drill^="MLBB|lord1|0"]'); btn.click(); await until(() => B.tables.scrim_sessions[0].data.blocks.length); const b = B.tables.scrim_sessions[0].data.blocks[0];
+  assert.deepEqual(plain({ name: b.name, minutes: b.minutes, factor: b.factor }), { name: 'First lord, played four times', minutes: 45, factor: 'lord1' }); await until(() => /In the session of/.test(p.text())); assert.match(p.text(), /In the session of .* vs Partner Next\. It comes back in that scrim report/);
+  p.d.querySelector('[data-md-drill^="MLBB|lord1|0"]').click(); await until(() => /Already in the session/.test(p.text())); assert.equal(B.tables.scrim_sessions[0].data.blocks.length, 1, 'not twice');
+  assert.equal(B.tables.scrim_sessions[0].data.focus, 'Draft', 'the coach\'s own focus stays');
+});
+
+test('without a planned session the drill opens the plan, filled in, and the point it trains is saved with it', async () => {
+  const B = backend(); B.addUser(coach); season(B, csSessions({ sessions: 6, end: shift(today(), -1), conv: 0.55 })); const p = await open(B, 't-cs2-model'); await until(() => /Practise first/.test(p.text()));
+  const btn = p.d.querySelector('[data-md-drill]'); const name = btn.closest('.mdr').querySelector('b').textContent; const f = btn.dataset.mdDrill.split('|')[1]; btn.click(); await until(() => /t-cs2-scrims/.test(p.w.location.hash)); await until(() => p.d.getElementById('spBn0-CS2')?.value);
+  assert.equal(p.d.getElementById('spBn0-CS2').value, name); assert.equal(p.d.getElementById('spBf0-CS2').value, f); await until(() => /the drill is in this plan/.test(p.d.getElementById('spMsg-CS2')?.textContent || ''));
+  p.set('spD-CS2', shift(today(), 2)); p.set('spP-CS2', 'Partner Y'); await p.click('[data-scrim-plan="CS2"]'); await until(() => B.tables.scrim_sessions.length); assert.equal(B.tables.scrim_sessions[0].data.blocks[0].factor, f, p.d.getElementById('spMsg-CS2')?.textContent);
+});
+
+test('games saved without key moments teach the model later, once', async () => {
+  const B = backend(); B.addUser(coach); const s = mlbbSessions({ sessions: 3, per: 2, end: shift(today(), -1), moments: false }); season(B, s); const p = await open(B, 'mlbb-model', 'id'); await until(() => /Ajari model/.test(p.text()));
+  assert.match(p.text(), /6 game tersimpan tanpa momen kunci/); assert.match(p.text(), /Model sudah melihat hasil kita, tapi belum tahu jalannya game/); await p.click('[data-md-later="MLBB"]'); await until(() => /Ketuk minimal satu momen kunci/.test(p.text())); assert.equal(B.tables.scouting_notes.length, 0);
+  await p.tap('mdL-MLBB-0', 'lord1', 'us'); await p.tap('mdL-MLBB-0', 'gold8', 'ahead'); await p.tap('mdL-MLBB-2', 'lord1', 'them'); await p.click('[data-md-later="MLBB"]'); await until(() => B.tables.scouting_notes.length === 2);
+  assert.deepEqual(B.tables.scouting_notes.map((x) => plain(x.data.moments)), [{ gold8: 'ahead', lord1: 'us' }, { lord1: 'them' }]); assert.ok(B.tables.scouting_notes.every((x) => x.data.kind === 'moments' && s.games.some((g) => g.id === x.data.ref)));
+  await until(() => /4 game tersimpan tanpa momen kunci/.test(p.text())); assert.match(p.text(), /2 game dengan momen kunci, 6 dengan hasil/); assert.match(p.text(), /Tersimpan: model sudah belajar dari 2 lagi/);
+  assert.equal([...p.d.querySelectorAll('.mlat [aria-pressed="true"]')].length, 0, 'the next three games start empty');
+});
+
+test('the overview shows a head coach all seven and a coach only their own; readers get no buttons; the sandbox shows nothing', async () => {
+  const hc = { id: 'u-hc', email: 'hc@example.test', password: 'pw', name: 'Head Coach', roles: ['head_coach'], titles: [] }; const boss = { id: 'u-boss', email: 'boss@example.test', password: 'pw', name: 'Leader', roles: ['leadership'], titles: [] };
+  const B = backend(); [coach, hc, boss].forEach((u) => B.addUser(u)); season(B, mlbbSessions({ sessions: 6, end: shift(today(), -1), get: { lord1: 0.2 } }));
+  let p = await open(B, 'models', 'en', hc.id); await until(() => /Seven games/.test(p.text())); assert.equal(p.d.querySelectorAll('.mo>li').length, 7); assert.match(p.text(), /MLBB Practise first: First lord/i); assert.match(p.text(), /18\s*of 25 games it needs/); assert.match(p.d.querySelector('.mo-p').getAttribute('aria-label'), /at champion level/);
+  p = await open(B, 'models'); await until(() => p.d.querySelector('.mo')); assert.deepEqual([...p.d.querySelectorAll('.mo-n')].map((x) => x.textContent), ['MLBB', 'PUBG Mobile', 'eFootball', 'CS2']);
+  p = await open(B, 'mlbb-model', 'en', boss.id); await until(() => /Practise first/.test(p.text())); assert.equal(p.d.querySelector('[data-md-drill]'), null); assert.equal(p.d.querySelector('[data-md-later]'), null);
+  p = await open(B, 'mlbb-model', 'en', hc.id); await until(() => /Practise first/.test(p.text())); await p.click('#modeBtn'); await until(() => /learn from real records only/.test(p.text())); assert.ok(!/First lord/.test(p.text()));
+});

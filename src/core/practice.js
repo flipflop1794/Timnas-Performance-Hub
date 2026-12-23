@@ -16,7 +16,7 @@ export const WEEK_MIN = 5;   // fewer reports than this in a fortnight = early s
 export function sessionBlocks(rows = []) {
   const out = [];
   for (const r of rows.slice(0, MAX_BLOCKS)) {
-    const b = { name: norm(r.name).slice(0, 80), minutes: Number(r.minutes) || 0, objective: norm(r.objective).slice(0, 200), criterion: norm(r.criterion).slice(0, 200) };
+    const b = { name: norm(r.name).slice(0, 80), minutes: Number(r.minutes) || 0, objective: norm(r.objective).slice(0, 200), criterion: norm(r.criterion).slice(0, 200), ...(r.factor ? { factor: norm(r.factor).slice(0, 12) } : {}) };   // factor: what the game model wanted trained (V1.65)
     if (!b.name && !b.objective && !b.criterion && !b.minutes) continue;
     need(b.name, 'Each drill needs a name.');
     need(Number.isInteger(b.minutes) && b.minutes >= 5 && b.minutes <= 180, `"${b.name}": minutes must be a whole number from 5 to 180.`);
@@ -31,7 +31,7 @@ export const blocksMinutes = (blocks) => (blocks || []).reduce((a, b) => a + (b.
 
 // The coach's call per drill, kept with the scrim report.
 export function drillResults(blocks = [], marks = []) {
-  return blocks.map((b, i) => ({ name: b.name, criterion: b.criterion, met: DRILL_MET.includes(marks[i]) ? marks[i] : '' })).filter((d) => d.met);
+  return blocks.map((b, i) => ({ name: b.name, criterion: b.criterion, met: DRILL_MET.includes(marks[i]) ? marks[i] : '', ...(b.factor ? { factor: b.factor } : {}) })).filter((d) => d.met);
 }
 
 // What the plan should start from: unfixed adjustments, recurring weaknesses, recurring VOD themes.

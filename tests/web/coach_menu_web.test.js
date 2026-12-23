@@ -1,5 +1,5 @@
-// V1.46–V1.47 on the website: the MLBB title coach (the template category) gets the category workspace: five tabs —
-// My team, Opponents, Meta, Ask AI, Match prep — and nothing from other games. "More" shows everything else.
+// V1.46–V1.47 on the website: the MLBB title coach (the template category) gets the category workspace: six tabs (the AI model since V1.65) —
+// My team, AI model (V1.65), Opponents, Meta, Ask AI, Match prep — and nothing from other games. "More" shows everything else.
 // Other title coaches keep the full menu until their workspace switches on; removed screens still open by link.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,18 +35,18 @@ async function open(who, hash = '', lang = 'en', B = null) {
   return { B, d, w: dom.window, groups, tabs, current, text: () => d.getElementById('main').textContent,
     go: async (h) => { dom.window.location.hash = h; dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange')); await sleep(80); } };
 }
-const FIVE = ['My team', 'Opponents', 'Meta', 'Ask AI', 'Match prep'];
+const TABS = ['My team', 'AI model', 'Opponents', 'Meta', 'Ask AI', 'Match prep'];
 
 const opponents = (c) => [...c.d.querySelectorAll('#ocN option')].map((o) => o.value);
 const pickOpp = async (c, n) => { const s = c.d.getElementById('ocN'); s.value = n; s.dispatchEvent(new c.w.Event('change', { bubbles: true })); await sleep(60); };
 
-test('MLBB coach: one workspace, five tabs, lands on My team; every tab stays inside MLBB', async () => {
+test('MLBB coach: one workspace, six tabs, lands on My team; every tab stays inside MLBB', async () => {
   const c = await open('indra');
-  assert.deepEqual(c.groups(), ['MLBB']); assert.deepEqual(c.tabs(), FIVE);
+  assert.deepEqual(c.groups(), ['MLBB']); assert.deepEqual(c.tabs(), TABS);
   assert.equal(c.w.location.hash, '#mlbb-reports'); assert.equal(c.current(), 'My team');
   assert.equal(c.d.getElementById('modeBtn'), null, 'no demo sandbox button in the workspace');
   assert.match(c.text(), /Scrim reports — MLBB/); assert.ok(c.d.querySelector('nav.subnav[aria-label="My team"]'));
-  await c.go('mlbb-trends'); assert.equal(c.current(), 'My team', 'trends belong to My team'); assert.deepEqual(c.tabs(), FIVE);
+  await c.go('mlbb-trends'); assert.equal(c.current(), 'My team', 'trends belong to My team'); assert.deepEqual(c.tabs(), TABS);
   await c.go('comp-card'); assert.equal(c.current(), 'Opponents'); assert.equal(c.d.getElementById('ocT'), null, 'no title picker: the coach has one category');
   // V1.64: the opponents follow the season calendar, one group per event; only nations of the MLBB Men lists.
   await pickOpp(c, 'Malaysia'); assert.match(c.text(), /Indonesia vs Malaysia/); assert.match(c.text(), /Draft plan/);
@@ -82,7 +82,7 @@ test('"More" brings the full menu back and the workspace returns; Bahasa labels'
   assert.ok(c.groups().includes('Competitors')); assert.equal(btn().textContent, 'Short menu');
   btn().click(); await sleep(60); assert.deepEqual(c.groups(), ['MLBB']);
   const id = await open('indra', 'mlbb-reports', 'id');
-  assert.deepEqual(id.tabs(), ['Tim saya', 'Lawan', 'Meta', 'Tanya AI', 'Persiapan laga']); assert.equal(id.d.getElementById('focusBtn').textContent, 'Lainnya');
+  assert.deepEqual(id.tabs(), ['Tim saya', 'Model AI', 'Lawan', 'Meta', 'Tanya AI', 'Persiapan laga']); assert.equal(id.d.getElementById('focusBtn').textContent, 'Lainnya');
 });
 
 test('other coaches keep the full menu; removed screens are off the menus but open by link; the Head Coach keeps the board', async () => {
@@ -116,11 +116,11 @@ test('Ask AI: a starter question about Malaysia sends the workspace, the opponen
   assert.equal(calls[1].purpose, 'plan'); assert.match(calls[1].material.PURPOSE, /^answer the coach's question$/);
 });
 
-// V1.48 MLBB Women: the same five tabs with the women's own data. Nothing from the men's side shows up.
+// V1.48 MLBB Women: the same tabs with the women's own data. Nothing from the men's side shows up.
 test('MLBB Women coach: own workspace, own opponents, "little public data", women\'s meta note, women\'s starters', async () => {
   people.ilyas = { id: 'u-ilyas', email: 'ilyas@example.test', password: 'pw', name: 'Coach Ilyas', roles: ['title_coach'], titles: ['MLBB Women'] };
   const c = await open('ilyas');
-  assert.deepEqual(c.groups(), ['MLBB W']); assert.deepEqual(c.tabs(), FIVE); assert.equal(c.w.location.hash, '#t-mlbbw-reports'); assert.match(c.text(), /Scrim reports — MLBB Women/);
+  assert.deepEqual(c.groups(), ['MLBB W']); assert.deepEqual(c.tabs(), TABS); assert.equal(c.w.location.hash, '#t-mlbbw-reports'); assert.match(c.text(), /Scrim reports — MLBB Women/);
   await c.go('comp-card');
   for (const n of ['Philippines', 'Egypt', 'Argentina', 'Türkiye']) assert.ok(opponents(c).includes(n), n);
   assert.ok(!opponents(c).includes('Nepal'), 'only the women\'s lists'); await pickOpp(c, 'Egypt');

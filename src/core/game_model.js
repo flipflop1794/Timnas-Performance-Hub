@@ -115,6 +115,25 @@ function shareOf(f, obs) {
   return { ...r, k, n, raw: n ? k / n : null, games: maps };
 }
 
+// Our level on one factor over a set of games: { v (estimate), lo, hi, raw, k, n, games } and, on the scale it was
+// estimated on, its middle m and how unsure it is s.
+export function levelOf(title, f, obs) {
+  if (f.type === 'share') { const r = shareOf(f, obs); return { v: r.p, lo: r.lo, hi: r.hi, raw: r.raw, k: r.k, n: r.n, games: r.games, m: r.m, s: r.s }; }
+  if (f.type === 'avg') { const a = average(obs.filter((o) => !o.bare).map((o) => valueOf(f, o)).filter((v) => v != null), { mean: f.avg, sd: f.spread, strength: 4 }); return { v: a.v, lo: a.lo, hi: a.hi, raw: a.raw, n: a.n, games: a.n, m: a.v, s: a.s }; }
+  const def = momentsOf(title).find((d) => d.k === f.k);
+  // "Even" counts half for a state (gold level at 8:00); a goal nobody scored is left out.
+  const v = obs.map((o) => momentValue(def, o.m[f.k])).filter((z) => z != null && !(def.kind === 'who' && z === 0)); const k = v.reduce((a, z) => a + (def.kind === 'flag' ? z : (z + 1) / 2), 0);
+  const r = rate(k, v.length, { mean: 0.5, strength: 4 }); return { v: r.p, lo: r.lo, hi: r.hi, raw: r.raw, k, n: v.length, games: v.length, m: r.m, s: r.s };
+}
+// Before and after a drill: the games of the 60 days before the first one against all games since. "Early" until both
+// sides have five measured games; "better" or "worse" from nine chances in ten.
+export function beforeAfter(model, k, since, days = 60) {
+  const f = model.factors.find((x) => x.k === k); if (!f) return null; const from = shiftDay(since, -days);
+  const b = levelOf(model.title, f, model.ours.filter((o) => o.date >= from && o.date < since)); const a = levelOf(model.title, f, model.ours.filter((o) => o.date >= since));
+  const up = f.type === 'avg' && f.better === 'down' ? -1 : 1; const min = f.type === 'share' ? 3 : MIN_OWN; const enough = a.games >= min && b.games >= min; const sure = phi((up * (a.m - b.m)) / Math.hypot(a.s, b.s));
+  return { k, f, since, before: b, after: a, sure, verdict: !enough ? 'early' : sure >= 0.9 ? 'better' : sure <= 0.1 ? 'worse' : 'same' };
+}
+
 // ---------------------------------------------------------------- what a moment is worth
 const own = (obs) => obs.filter((o) => o.who === 'us');
 const line = (o) => [o.who === 'us' ? 1 : 0, o.lv, o.side];
@@ -169,12 +188,10 @@ export function gameModel(title, data, { asOf = localDay(), obs = null } = {}) {
       }
     } else {
       const def = defs.find((d) => d.k === f.k); const seen = ours.filter((o) => momentValue(def, o.m[f.k]) != null).slice(-RECENT);
-      // "Even" games are half a game each way for a state (gold level at 8:00); a goal nobody scored is left out.
-      const v = seen.map((o) => momentValue(def, o.m[f.k])).filter((z) => !(def.kind === 'who' && z === 0)); const k = v.reduce((a, z) => a + (def.kind === 'flag' ? z : (z + 1) / 2), 0);
-      const r = rate(k, v.length, { mean: 0.5, strength: 4 }); x.learned = learnMoment(title, f, all); x.counts = counts(title, f, ours); x.others = counts(title, f, all.filter((o) => o.who !== 'us'));
-      x.us = { v: r.p, lo: r.lo, hi: r.hi, raw: r.raw, k, n: v.length, games: v.length }; x.measured = v.length >= MIN_OWN; x.sure = 1 - above(r, f.champ.v);
+      const r = levelOf(title, f, seen); x.learned = learnMoment(title, f, all); x.counts = counts(title, f, ours); x.others = counts(title, f, all.filter((o) => o.who !== 'us'));
+      x.us = r; x.measured = r.n >= MIN_OWN; x.sure = 1 - above(r, f.champ.v);
       const swing = w.engine === 'points' ? x.learned.b : winsFor(2 * x.learned.p - 1); x.swing = swing;
-      x.gain = x.measured ? Math.max(0, (f.champ.v - r.p) * swing) : null; x.top = Math.max(0, (f.champ.v - 0.5) * swing);
+      x.gain = x.measured ? Math.max(0, (f.champ.v - r.v) * swing) : null; x.top = Math.max(0, (f.champ.v - 0.5) * swing);
     }
     // Where we stand: at the champion's level, close to it (the range reaches it), or below it.
     const up = f.type === 'avg' && f.better === 'down' ? -1 : 1;
@@ -182,9 +199,12 @@ export function gameModel(title, data, { asOf = localDay(), obs = null } = {}) {
     factors.push(x);
   }
   const measured = factors.filter((f) => f.measured); const order = [...factors].filter((f) => !f.late).sort((a, b) => (b.gain ?? -1) - (a.gain ?? -1) || b.top - a.top);
+  // What to practise first: the largest gain. When every gain is small, a late sign far from the champion (deaths) comes first.
+  const [some, plenty] = w.engine === 'points' ? [0.15, 0.3] : [0.5, 2]; const first = order.filter((f) => f.gain != null && f.gain > some);
+  if (!(first[0]?.gain >= plenty)) first.unshift(...factors.filter((f) => f.late && f.state === 'below'));
   return {
     title, asOf, engine: w.engine, name: w.name, how: w.how, unit: w.unit, world: w, factors, order, obs: all, ours,
-    first: order.filter((f) => f.gain != null && f.gain > (w.engine === 'points' ? 0.15 : 0.5)), unknown: order.filter((f) => !f.measured),
+    first, unknown: order.filter((f) => !f.measured),
     at: { champion: measured.filter((f) => f.state === 'champion').length, close: measured.filter((f) => f.state === 'close').length, of: factors.length, measured: measured.length },
     own: { games: ours.length, noted: noted.length, need: w.need, ready: Math.min(1, noted.length / w.need), won: ours.reduce((a, o) => a + (o.y ?? 0), 0), pts: ours.length && w.engine === 'points' ? ours.reduce((a, o) => a + (o.pts || 0), 0) / ours.length : null, last: ours.at(-1)?.date || null },
     rivals: all.filter((o) => o.who !== 'us' && o.who !== 'other').length, others: all.filter((o) => o.who === 'other').length,

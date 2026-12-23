@@ -186,7 +186,7 @@ const EXACT = {
 
   'Edit scrim report': 'Ubah laporan scrim', 'Captain': 'Kapten', 'Assistant coach': 'Asisten pelatih', Coach: 'Pelatih',
   'Did we fix it?': 'Sudah teratasi?', Fixed: 'Teratasi', 'Better, not fixed yet': 'Membaik, belum teratasi', 'No change': 'Tidak ada perubahan', 'Not practised today': 'Tidak dilatih hari ini',
-  "Make it today's focus": 'Jadikan fokus hari ini', Focus: 'Fokus', Detail: 'Detail', 'Player notes': 'Catatan pemain', 'Per map / match / game': 'Per map / pertandingan / game', 'Key moments': 'Momen kunci',
+  "Make it today's focus": 'Jadikan fokus hari ini', Focus: 'Fokus', Detail: 'Detail', 'Player notes': 'Catatan pemain', 'Per map / match / game': 'Per map / pertandingan / game', 'Key moments': 'Momen kunci', 'AI model': 'Model AI', 'AI models': 'Model AI',
   'e.g. Score was 2-0, not 2-1': 'mis. Skornya 2-0, bukan 2-1', 'Athlete readiness': 'Kesiapan atlet',
   // V1.37 physio pain map
   'Pain map': 'Peta nyeri', 'Tap the painful spots on the front or back, then give each a pain score (0–10).': 'Ketuk titik yang nyeri di tubuh depan atau belakang, lalu beri skor nyeri (0–10) untuk masing-masing.',
