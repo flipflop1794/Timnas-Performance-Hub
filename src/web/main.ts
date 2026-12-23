@@ -61,12 +61,32 @@ function showSetPassword(client: SupabaseClient, userId: string) {
   };
 }
 
+// V1.64 no connection: said as such, with a way on. The session stays.
+function showRetry() {
+  shell(`<h2>${T('No connection to the hub')}</h2><p>${T('Check your connection, then try again. You stay signed in.')}</p>
+    <div class="toolbar"><button class="btn primary" type="button" id="retryBtn">${T('Try again')}</button></div>`);
+  $('#retryBtn').onclick = () => location.reload();
+}
+
+// V1.64 the hub's own code is fetched while a person is still signing in (tools/build.mjs lists its files in the page).
+let fetching = false;
+function fetchHub() {
+  const files = document.querySelector<HTMLMetaElement>('meta[name="hub-files"]')?.content.split(' ').filter(Boolean) || [];
+  if (fetching || !files.length) return; fetching = true;
+  const early = document.createElement('link').relList?.supports?.('modulepreload');
+  for (const href of files) {
+    if (!early) { fetch(href).catch(() => {}); continue; }   // older Safari: at least into its cache
+    const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l);
+  }
+}
+
 export async function loadMe(client: SupabaseClient, id: string): Promise<HubUser> {
   const [p, r, t] = await Promise.all([
     client.from('profiles').select('*').eq('id', id).maybeSingle(),
     client.from('user_roles').select('role').eq('user_id', id),
     client.from('user_titles').select('title').eq('user_id', id),
   ]);
+  if (r.error) throw new Error(r.error.message);   // no answer is not the same as no role
   const roles = ((r.data || []) as { role: Role }[]).map((x) => x.role);
   const prof = (p.data || {}) as Record<string, string>;
   return {
@@ -240,6 +260,25 @@ function checkinApi(client: SupabaseClient) {
 // readAi (V1.30): the deployed scrim-ai function reads eFootball and CS2 screenshots (match_result).
 // practiceAi (V1.26): the deployed scrim-ai function has the weekly / meta_extract / meta_fit actions.
 export type Features = { capture: boolean; draftRoom: boolean; donny: boolean; pelatnas: boolean; ai: boolean; aiPlan: boolean; coachAi: boolean; coachAiFn: boolean; practiceAi: boolean; brainAi: boolean; readAi: boolean; support: boolean; supportAi: boolean; recapAi: boolean; reviews: boolean };   // recapAi (V1.52): the deployed function has recap / after
+// V1.64 what the deployed scrim-ai function can do. A function that has been asleep answers after a second or more, so the
+// last answer is kept on this device: the hub starts with it and asks again meanwhile, for the next start. Without a kept
+// answer (first visit, or the last question failed) it waits.
+type AiAnswer = { ai: boolean; actions: string[] };
+const AI_KEY = 'hub-ai-answer', AI_KEPT_MS = 7 * 864e5;
+async function aiAnswer(client: SupabaseClient): Promise<AiAnswer> {
+  const keep = (a: AiAnswer | null) => { try { if (a) localStorage.setItem(AI_KEY, JSON.stringify({ at: Date.now(), ...a })); else localStorage.removeItem(AI_KEY); } catch { /* per device only */ } };
+  const ask = async (): Promise<AiAnswer> => {
+    try {
+      const { data, error } = await client.functions.invoke('scrim-ai', { body: { action: 'ping' } });
+      if (error) throw error;
+      const d = (data || {}) as Partial<AiAnswer>; const a = { ai: !!d.ai, actions: d.actions || [] }; keep(a); return a;
+    } catch { keep(null); return { ai: false, actions: [] }; }
+  };
+  let kept: (AiAnswer & { at: number }) | null = null;
+  try { kept = JSON.parse(localStorage.getItem(AI_KEY) || 'null'); } catch { /* nothing kept */ }
+  const asked = ask();
+  return kept && Array.isArray(kept.actions) && Date.now() - kept.at < AI_KEPT_MS ? kept : asked;
+}
 export async function probeFeatures(client: SupabaseClient): Promise<Features> {
   const has = async (table: string) => {
     try {
@@ -247,28 +286,29 @@ export async function probeFeatures(client: SupabaseClient): Promise<Features> {
       return !error || !(status === 404 || isAbsent(error));
     } catch { return false; }
   };
-  const ai = async () => {
-    try { const { data, error } = await client.functions.invoke('scrim-ai', { body: { action: 'ping' } }); const d = (data || {}) as { ai?: boolean; actions?: string[] }; return { on: !error && !!d.ai, plan: !error && !!d.ai && (d.actions || []).includes('plan'), coach: !error && !!d.ai && (d.actions || []).includes('prep'), practice: !error && !!d.ai && (d.actions || []).includes('meta_fit'), brain: !error && !!d.ai && (d.actions || []).includes('brainstorm'), read: !error && !!d.ai && (d.actions || []).includes('match_result'), sup: !error && !!d.ai && (d.actions || []).includes('support_parse'), recap: !error && !!d.ai && (d.actions || []).includes('after') }; } catch { return { on: false, plan: false, coach: false, practice: false, brain: false, read: false, sup: false, recap: false }; }
-  };
-  const [capture, draftRoom, donny, pelatnas, coachAi, aiOn, support, reviews] = await Promise.all([has('scrim_games'), has('draft_books'), has('readiness_store'), has('pelatnas_availability'), has('prep_packs'), ai(), has('support_reports'), has('event_reviews')]);
-  return { capture, draftRoom, donny, pelatnas, ai: aiOn.on, aiPlan: aiOn.plan, coachAi, coachAiFn: aiOn.coach, practiceAi: aiOn.practice, brainAi: aiOn.brain, readAi: aiOn.read, support, supportAi: aiOn.sup, recapAi: aiOn.recap, reviews };
+  const [capture, draftRoom, donny, pelatnas, coachAi, support, reviews, able] = await Promise.all([has('scrim_games'), has('draft_books'), has('readiness_store'), has('pelatnas_availability'), has('prep_packs'), has('support_reports'), has('event_reviews'), aiAnswer(client)]);
+  const can = (action: string) => able.ai && able.actions.includes(action);
+  return { capture, draftRoom, donny, pelatnas, ai: able.ai, aiPlan: can('plan'), coachAi, coachAiFn: can('prep'), practiceAi: can('meta_fit'), brainAi: can('brainstorm'), readAi: can('match_result'), support, supportAi: can('support_parse'), recapAi: can('after'), reviews };
 }
 
 async function start(client: SupabaseClient, userId: string) {
-  shell(`<p>${T('Loading the hub…')}</p>`);
+  shell(`<p>${T('Loading the hub…')}</p>`); fetchHub();
+  // V1.64 everything the start needs is asked at once: on a phone network every further round trip is felt.
+  const people3 = Promise.all([
+    client.from('profiles').select('id, display_name, support_job'),
+    client.from('user_roles').select('user_id, role'),
+    client.from('user_titles').select('user_id, title'),
+  ]);
+  const probe = probeFeatures(client);
   let me: HubUser;
-  try { me = await loadMe(client, userId); } catch { return showLogin(client, T('Could not reach the database. Check your connection and sign in again.')); }
+  try { me = await loadMe(client, userId); } catch { return showRetry(); }
   if (!me.roles.length) {
     shell(`<h2>${T('No access yet')}</h2><p>${T('Signed in as')} <b>${esc(me.email)}</b>. ${T('Your account has no role yet. Ask the admin to grant access, then reload this page.')}</p>
       <div class="toolbar"><button class="btn" type="button" id="noAccessOut">${T('Sign out')}</button></div>`);
     $('#noAccessOut').onclick = () => client.auth.signOut();
     return;
   }
-  const [{ data: people }, { data: roles }, { data: titles }] = await Promise.all([
-    client.from('profiles').select('id, display_name, support_job'),
-    client.from('user_roles').select('user_id, role'),
-    client.from('user_titles').select('user_id, title'),
-  ]);
+  const [{ data: people }, { data: roles }, { data: titles }] = await people3;
   const directory = (people || []).map((p) => ({
     id: p.id as string, name: (p.display_name || p.id) as string, supportJob: (p.support_job || null) as string | null,   // V1.46: who has not reported today
     roles: (roles || []).filter((r) => r.user_id === p.id).map((r) => r.role as Role),
@@ -279,10 +319,10 @@ async function start(client: SupabaseClient, userId: string) {
   const db = createHubDb(client, { canWellbeing: me.canWellbeing, names });
   W.claude = { use: async (n: string) => (n === 'db' ? db : n === 'downloads' ? { save: download } : null) };
   W.__HUB_USER__ = me;
-  const features = await probeFeatures(client);
-  W.__HUB_PLATFORM__ = { signOut: () => client.auth.signOut(), admin: me.isAdmin ? adminApi(client) : null, download, ai: aiApi(client), whoop: whoopApi(client), checkins: checkinApi(client), features, actionOwners };
+  const features = await probe;
+  W.__HUB_PLATFORM__ = { signOut: () => client.auth.signOut(), admin: me.isAdmin ? adminApi(client) : null, download, ai: aiApi(client), whoop: whoopApi(client), checkins: checkinApi(client), features, actionOwners, warm: !__TEST_HOOKS__ };
   // @ts-ignore -- the hub is plain JavaScript; importing it starts it.
-  await import('../hub/app.js');
+  try { await import('../hub/app.js'); } catch (e) { console.error(e); if (!document.getElementById('tabs')?.children.length) showRetry(); }
 }
 
 export async function boot() {
@@ -295,9 +335,10 @@ export async function boot() {
     if (event === 'SIGNED_OUT') { location.hash = ''; location.reload(); }
     if (event === 'PASSWORD_RECOVERY' && session && !started) { started = true; showSetPassword(client, session.user.id); }
   });
-  const { data } = await client.auth.getSession();
+  const { data, error } = await client.auth.getSession();
   if (started) return;
-  if (!data.session) return showLogin(client);
+  if (!data.session && error && /Retryable|fetch/i.test(`${error.name} ${error.message}`)) return showRetry();   // signed in, but the session could not be renewed without a connection
+  if (!data.session) { showLogin(client); setTimeout(fetchHub, 200); return; }
   started = true;
   if (linkType) return showSetPassword(client, data.session.user.id);   // invite or reset link: set a password first
   await start(client, data.session.user.id);

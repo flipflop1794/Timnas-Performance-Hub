@@ -149,7 +149,7 @@ export function wearableUi(ctx) {
   // After each hub redraw: put Coach Donny's panel (still running, so it keeps the day picked in it) into its slot.
   function attach() {
     const slot = document.getElementById('wrPanelMount'); if (!slot || !W.panel || !ctx.panelMount) return;
-    const m = ctx.panelMount(); const c = loadRecords(W.panel);
+    const c = loadRecords(W.panel); const m = ctx.panelMount(); if (!m) { slot.innerHTML = ctx.panelWait(); return; }
     m.show({ key: W.panel, athlete: W.panel.split('|').slice(1).join('|'), loading: c.busy, error: c.err, records: c.res?.records || null, historyDone: c.res ? !!c.res.history_done : true });
     if (m.node.parentNode !== slot) slot.appendChild(m.node);
   }

@@ -2,8 +2,11 @@
 
 ```
 Browser (phone / laptop)
-  index.html + assets/app-<hash>.js      ← Vercel (static, built from GitHub on every push)
-     src/web/main.ts   sign-in, set password, roles, then starts the hub
+  index.html + assets/                   ← Vercel (static, built from GitHub on every push)
+     start-<hash>.js   src/web/main.ts: sign-in, set password, roles, then starts the hub (all a first visit waits for)
+     app-<hash>.js     the hub, fetched while a person signs in (with its data and the Indonesian text as own files)
+     part-, scanner_part-<hash>.js   Coach Donny's screens and the scanner on the device: when they are opened (src/hub/lazy.js)
+     *.woff2           the two typefaces, from the hub's own address (src/web/fonts, with their licences)
      src/web/db.ts     the hub's document interface on top of Supabase (+ realtime refresh)
      src/hub/app.js    the V1.10 hub, unchanged logic (src/core, src/dota, src/pubgm, src/readiness)
         │  HTTPS (anon key + user's session token)

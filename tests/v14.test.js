@@ -120,9 +120,9 @@ test('page: runbook, WEC match, between-games, VOD, partner, player plan and bri
   await go('brief');
   assert.match(main(), /Whitemon: game goal at risk/);
   // An open question about a camp is listed for the weeks of that camp and drops off by itself once the camp is over.
-  const weekEnding = async (day) => { d.getElementById('brD').value = day; d.getElementById('brD').dispatchEvent(new dom.window.Event('change', { bubbles: true })); await wait(); };
-  await weekEnding('2026-12-10'); assert.match(main(), /Player availability for the pelatnas/); assert.match(main(), /Wellbeing record access/);
-  await weekEnding('2026-12-22'); assert.doesNotMatch(main(), /Player availability for the pelatnas/); assert.match(main(), /Wellbeing record access/, 'questions without an end date stay');
+  const weekEnding = async (sunday) => { const s = d.getElementById('wsWeek'); if (![...s.options].some((o) => o.value === sunday)) s.append(Object.assign(d.createElement('option'), { value: sunday })); s.value = sunday; s.dispatchEvent(new dom.window.Event('change', { bubbles: true })); await wait(); };
+  await weekEnding('2026-12-06'); assert.match(main(), /Player availability for the pelatnas/); assert.match(main(), /Wellbeing record access/);
+  await weekEnding('2026-12-27'); assert.doesNotMatch(main(), /Player availability for the pelatnas/); assert.match(main(), /Wellbeing record access/, 'questions without an end date stay');
   d.getElementById('brDl').click(); await wait();
   assert.match(saved.filename, /^timnas-brief-\d{4}-\d{2}-\d{2}\.md$/); assert.match(saved.data, /# Timnas weekly brief/);
 });

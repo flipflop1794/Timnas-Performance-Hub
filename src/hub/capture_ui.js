@@ -23,12 +23,8 @@ import { facts, checkFindings, findingRecord, markFinding, statTrail, digestPayl
 import { GAME_SIDES, LIMITS } from '../../supabase/functions/_shared/scrim_spec.js';
 import { isScrimLog, PICK_ORDER, PICK_ORDER_LABEL, MLBB_MAPS, MAX_BANS, NOTES_MAX } from '../core/scrim_log.js';
 import { scannerGame, applyLocalScan, sameReviewedResult } from '../core/scrim_log_ocr.js';
-import { normalizeScannerHeroKey, scanReplayDraft } from '../lib/localResultScanner.js';
 import { referenceSet } from '../core/hero_icons.js';
-import LocalResultScanner, { BatchLocalResultScanner } from '../components/LocalResultScanner.jsx';
-import { createRoot } from 'react-dom/client';
-import { createElement } from 'react';
-import scannerCss from './scrim_log_scanner.css';
+import { lazyPart } from './lazy.js';
 
 const HEROES = {
   mlbb: heroIndex(DATA.mlbbHeroes),
@@ -107,7 +103,9 @@ export function captureUi(ctx) {
   const ai = () => PLATFORM?.ai || null;
   const localOcr = (title) => isScrimLog(title) && !!PLATFORM;
   const replayInput = (title, label) => `<label class="btn filebtn">${label}<input type="file" accept="image/png,image/jpeg,image/webp" data-cap-replay="${esc(title)}" hidden></label>`;
-  const heroIcons = Object.fromEntries(DATA.mlbbHeroes.map(({ name }) => [normalizeScannerHeroKey(name), `/mlbb-icons/${normalizeScannerHeroKey(name)}.png`]));
+  // V1.64 the scanner on the device loads when it is opened.
+  const SC = lazyPart(() => import('./scanner_part.js'));
+  const heroIconsOf = ({ normalizeScannerHeroKey: key }) => Object.fromEntries(DATA.mlbbHeroes.map(({ name }) => [key(name), `/mlbb-icons/${key(name)}.png`]));
   const replayDraftReviews = new WeakMap();
   const replayIconKey = (title) => `hub-replay-icons:${S.me}:${title}`;
   function learnedReplayIcons(title) {
@@ -145,8 +143,10 @@ export function captureUi(ctx) {
     const slot = document.getElementById(`${localScanner.mode === 'batch' ? 'capLocalBatch' : 'capLocalPending'}-${localScanner.fid}`);
     if (slot && localScanner.node.parentNode !== slot) slot.appendChild(localScanner.node);
   }
-  function openLocalScanner(title, mode) {
-    const fid = sid(title); const s = st(fid);
+  async function openLocalScanner(title, mode) {
+    const fid = sid(title); let part;
+    try { if (!SC.ready()) setMsg(`capMsg-${fid}`, 'Loading the scanner…'); part = await SC.wait(); setMsg(`capMsg-${fid}`, ''); } catch (e) { setMsg(`capMsg-${fid}`, e.message, 'err'); return; }
+    const { LocalResultScanner, BatchLocalResultScanner, createRoot, createElement, scannerCss } = part; const heroIcons = heroIconsOf(part); const s = st(fid);
     if (mode === 'single') syncPending(title, fid);
     const games = mode === 'batch' ? s.ready.map((g) => scannerGame(gameToProposal(g), g.id)) : [];
     const game = mode === 'single' && s.pending ? scannerGame(s.pending.base, `pending-${fid}`) : null;
@@ -584,8 +584,9 @@ export function captureUi(ctx) {
       }, 30000);
       setMsg(`capMsg-${fid}`, 'Matching hero portraits locally…');
       try {
-        const review = await scanReplayDraft({
-          file: files[0], heroes: heroes.names, heroIcons,
+        const part = await SC.wait();
+        const review = await part.scanReplayDraft({
+          file: files[0], heroes: heroes.names, heroIcons: heroIconsOf(part),
           iconReferences: referenceSet(DATA.mlbbHeroIcons, learnedReplayIcons(title)),
           roster: rosterOf(title), signal: controller.signal,
         });
@@ -862,5 +863,5 @@ export function captureUi(ctx) {
     db.collection('player_aliases').onSnapshot((snap) => { S.aliases = Object.fromEntries(snap.docs.map((x) => x.data()).filter((x) => x?.origin === 'operational' && x.title).map((x) => [x.title, x])); }, () => {});
   }
 
-  return { gamesSection, reportGames, debriefSection, beforeSave, afterSave, patternsPage, trailPanel, goalStatNote, goalStatFields, standInLine, waitingCount, onChange, onClick, subscribe, prepImage, attachLocalScanner };
+  return { gamesSection, reportGames, debriefSection, beforeSave, afterSave, patternsPage, trailPanel, goalStatNote, goalStatFields, standInLine, waitingCount, onChange, onClick, subscribe, prepImage, attachLocalScanner, warm: () => SC.warm() };
 }

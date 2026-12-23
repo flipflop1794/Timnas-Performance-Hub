@@ -63,7 +63,7 @@ Does it hold up when it matters most?
 | # | Check | It passes when | Status | Where it stands |
 |---|---|---|---|---|
 | 17 | Match day without internet | Runbook, opponent card and notes open and save in flight mode for a whole match, and send themselves afterwards. | Under way | Drafts and live-scouting notes wait on the device. The hub itself still needs a connection to open. |
-| 18 | Fast on any phone | Every page fits a 360 px phone, the hub opens within 3 seconds on slow 4G, and a scrim report takes under 2 minutes. | Under way | Pages fit. The first visit takes about 4 seconds on slow 4G and 1 second on normal 4G (simulated). Reports are not timed yet. |
+| 18 | Fast on any phone | Every page fits a 360 px phone, the hub opens within 3 seconds on slow 4G, and a scrim report takes under 2 minutes. | Under way | Pages fit. Since V1.64 the first visit takes about 1 second on slow 4G (it was 4), and a return visit 1.3 seconds (simulated, on a slow phone). Reports are not timed yet. |
 | 19 | One page a week for leadership | The weekly summary is published 4 weeks in a row. | Under way | Counted live on the Roadmap page. |
 | 20 | Every event reviewed | Every team's written review within 14 days of each event: the result, what worked, what changes. | Under way | Counted live on the Roadmap page. |
 
@@ -93,7 +93,7 @@ basketball platform the idea is taken from (links in [HUB_V1_63.md](HUB_V1_63.md
 | Six more SEA Games titles | Honor of Kings, PUBG PC, Gran Turismo 7, E-Racing Track, Identity V and Arena of Valor, once PB ESI says which ones it enters. | Large | 5 |  |
 | Season calendar editor | Admins and the Head Coach add or move an event. Every countdown follows. | Small | 1, 5 |  |
 | Invites from the hub | Invite, choose the role and resend from Users & access, through our own email sender. | Medium | 3 |  |
-| Lighter first visit | Coach Donny's screens load only when someone opens them. They are a fifth of what every phone downloads today. | Small | 18 |  |
+| Lighter first visit (built, V1.64) | The sign-in page comes first, the hub follows while someone signs in, Coach Donny's screens and the scanner only when they are opened. | Small | 18 |  |
 | One-page PDF for leadership (built, V1.64) | The weekly summary as one printed A4 page: one sentence, seven teams, what needs attention and what comes next. | Small | 19 | Catapult |
 
 ### Before SEA Games 2027

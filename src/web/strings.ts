@@ -8,7 +8,7 @@ const ID: Record<string, string> = {
   'Set your password': 'Buat kata sandi Anda', 'At least 10 characters. You will use it to sign in from any device.': 'Minimal 10 karakter. Dipakai untuk masuk dari perangkat mana pun.',
   'New password': 'Kata sandi baru', 'Repeat password': 'Ulangi kata sandi', 'Save password': 'Simpan kata sandi', 'At least 10 characters.': 'Minimal 10 karakter.',
   'The two passwords are different.': 'Kedua kata sandi berbeda.', 'Loading the hub…': 'Memuat hub…',
-  'Could not reach the database. Check your connection and sign in again.': 'Database tidak dapat dihubungi. Periksa koneksi lalu masuk lagi.',
+  'No connection to the hub': 'Tidak ada koneksi ke hub', 'Check your connection, then try again. You stay signed in.': 'Periksa koneksi Anda, lalu coba lagi. Anda tetap masuk.', 'Try again': 'Coba lagi',
   'No access yet': 'Belum ada akses', 'Signed in as': 'Masuk sebagai',
   'Your account has no role yet. Ask the admin to grant access, then reload this page.': 'Akun Anda belum punya peran. Minta admin memberi akses, lalu muat ulang halaman ini.',
   'Sign out': 'Keluar',

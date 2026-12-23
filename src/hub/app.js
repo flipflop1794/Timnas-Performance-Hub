@@ -69,10 +69,7 @@ import { seedRosters, effective, editPlayers, recordCheck, checkStatus, dotaPool
 import { loadReadiness, READINESS_SLOT } from '../readiness/contract.js';
 import { mockProvider, MOCK_TITLES } from '../readiness/mockProvider.js';
 import { donnyProvider, httpSource, DONNY_REPO } from '../readiness/donnyProvider.js';
-import { mountDonny, staffActors, actorFor } from '../readiness/donny/mount.tsx';
-import { mountWearPanel } from '../readiness/donny/wearables.tsx';
-import { localSource } from '../readiness/donny/source.ts';
-import { SKOR_FORMULA_VERSION as DONNY_FORMULA } from '../../vendor/donny-monitoring/src/modules/skor.ts';
+import { LOST, lazyPart } from './lazy.js';
 import { readinessView } from '../readiness/view.js';
 import { translateDom, dateDom, tr as trId, plural, pluralDom } from './i18n.js';
 import { icon, MONO } from './icons.js';
@@ -193,9 +190,12 @@ let CP = null;
 let CO = null;
 let SU = null;
 let WR = null;
+// V1.64 Coach Donny's system loads when it is opened; until then a page says that it is loading.
+const DN = lazyPart(() => import('../readiness/donny/part.ts'), () => render());
+const lazyNote = () => (DN.failed() ? banner('block', `<div>${esc(LOST)} <button type="button" class="btn small" data-reload>Reload the page</button></div>`) : '<p class="note" role="status">Loading…</p>');
 // V1.62 Coach Donny's athlete panel (his screen, src/readiness/donny/wearables.tsx): made once, moved into the page.
 let WP = null;
-const wrUi = () => (WR ||= wearableUi({ S, esc, tag, setMsg, render, PLATFORM, today: () => localDay(), panelMount: () => (WP ||= mountWearPanel()) }));
+const wrUi = () => (WR ||= wearableUi({ S, esc, tag, setMsg, render, PLATFORM, today: () => localDay(), panelMount: () => (WP ||= DN.now()?.mountWearPanel() || null), panelWait: () => lazyNote() }));
 const supUi = () => (SU ||= supportUi({ S, esc, tag, banner, setMsg, val, render, PLATFORM, HUB_USER, FEAT, wearPanel: () => wrUi().donnyPanel(), checkins: () => S.checkins, today: () => localDay(), meName: () => meName(), titles: () => WEC_TITLES.map((t) => t.id) }));
 const coUi = () => (CO ||= coachAiUi({ S, esc, tag, banner, setMsg, val, render, sid, PLATFORM, HUB_USER, CAN_APPROVE, today: () => today(),
   titles: () => PQ_ORDER, titleVisible: (t) => titleVisible(t), cardFor: (t, n) => prepCardFor(t, n), meName: () => meName(), prepImage: (f) => capUiReal().prepImage(f),
@@ -2031,7 +2031,7 @@ V['staff-rules'] = () => {
 
 V['staff-sources'] = () => `<div class="panel"><div class="lead">Sources &amp; limits</div><p>Every dataset the hub reads: when it was collected, how complete it is, and who may see it.</p><div class="tw"><table class="text"><thead><tr><th>Source</th><th>Collected</th><th>Scope</th><th>Status</th><th>Access</th></tr></thead><tbody>
   ${SOURCES.map((s) => `<tr><td><b>${esc(s.name)}</b><br><span class="note">${/^https?:/.test(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a>` : esc(s.url)}</span></td><td>${esc(s.collected)}</td><td>${esc(s.scope)}<br><span class="note">${esc(s.completeness)}</span></td><td class="note">${esc(s.status)}</td><td class="note">${esc(s.access)}</td></tr>`).join('')}</tbody></table></div>
-  <p class="note">Built ${esc(DATA.builtAt.slice(0, 16).replace('T', ' '))} UTC${$('.edition')?.textContent ? ` · ${esc($('.edition').textContent)}` : ''}.</p></div>`;
+  <p class="note">Built ${esc(__BUILT_AT__.slice(0, 16).replace('T', ' '))} UTC${$('.edition')?.textContent ? ` · ${esc($('.edition').textContent)}` : ''}.</p></div>`;
 
 // Wellbeing (Donny). Editors only; screening flags, never diagnoses or scores.
 const WELL_NOTE = 'Health and mental-wellbeing data, recorded with the players\' consent (confirmed 3 Nov 2026). Visible to editors of this page only; whether access narrows to Donny alone is still open. Flags are prompts to talk to the player, not diagnoses.';
@@ -2528,7 +2528,7 @@ function donnyMounted() {
   const key = `${S.mode}|${HUB_USER ? HUB_USER.id : S.me}|${S.db ? 'db' : 'local'}`;
   if (!DONNY_MOUNTS[key]) {
     for (const k of Object.keys(DONNY_MOUNTS)) if (k.startsWith(`${S.mode}|`)) { DONNY_MOUNTS[k].unmount(); delete DONNY_MOUNTS[k]; }
-    DONNY_MOUNTS[key] = mountDonny({ db: S.mode === 'demo' ? null : S.db, sid, person: donnyPerson(), demo: S.mode === 'demo',
+    DONNY_MOUNTS[key] = DN.now().mountDonny({ db: S.mode === 'demo' ? null : S.db, sid, person: donnyPerson(), demo: S.mode === 'demo',
       onError: (e) => { S.rd.donnyError = e?.message || String(e); if (viewOf() === 'readiness') render(); } });
     const st = DONNY_MOUNTS[key].store; const persist = st.persist;
     // His data changed: the hub board reloads next time it is drawn (and now, if it is on screen).
@@ -2537,13 +2537,14 @@ function donnyMounted() {
   return DONNY_MOUNTS[key];
 }
 function donnyProviderNow() {
-  const m = donnyMounted();
+  const m = donnyMounted(); const { localSource, staffActors, actorFor } = DN.now();
   return donnyProvider(localSource(m.store, () => {
     const staff = staffActors(m.store); return actorFor(donnyPerson(), staff) || staff.find((a) => a.peran === 'staf_pelatih' && a.admin) || null;
   }), { label: "Coach Donny's Athlete Readiness System" });
 }
 function ensureReadiness() {
   const key = `${S.rd.title}|${S.rd.date}|${S.mode}|${S.rd.ver || 0}`; if (S.rd.key === key) return;
+  if (!READINESS_SLOT.apiUrl && FEAT.donny && !DN.now()) return;   // his scores come from his code: wait for it
   S.rd.key = key; S.rd.data = null; S.rd.error = '';
   const provider = READINESS_SLOT.apiUrl ? donnyProvider(httpSource(READINESS_SLOT.apiUrl)) : FEAT.donny ? donnyProviderNow() : mockProvider;
   loadReadiness(provider, { title: S.rd.title, date: S.rd.date }).then((d) => { if (S.rd.key === key) { S.rd.data = d; if (viewOf() === 'readiness') render(); } })
@@ -2552,9 +2553,9 @@ function ensureReadiness() {
 const readinessRestricted = () => HUB_USER && S.wellAccess === 'denied';
 function donnyPanel() {
   return `<div class="panel rd-donny"><h2>Coach Donny's Athlete Readiness System</h2>
-    <p class="note">Coach Donny's own system, running inside the hub: team board, athletes, check-ins and session RPE, wellness and readiness (his formula ${esc(DONNY_FORMULA)}; red below 35, amber below 45), notes and follow-ups, consent, score settings, audit log. Built by Coach Donny (<a href="${esc(DONNY_REPO)}" target="_blank" rel="noopener noreferrer">source</a>); the hub stores its data and signs you in. Staff only: check-ins are entered by staff.${S.mode === 'demo' ? ' <b>Demo sandbox: his sample data, not saved.</b>' : ''}</p>
+    ${DN.now() ? `<p class="note">Coach Donny's own system, running inside the hub: team board, athletes, check-ins and session RPE, wellness and readiness (his formula ${esc(DN.now().DONNY_FORMULA)}; red below 35, amber below 45), notes and follow-ups, consent, score settings, audit log. Built by Coach Donny (<a href="${esc(DONNY_REPO)}" target="_blank" rel="noopener noreferrer">source</a>); the hub stores its data and signs you in. Staff only: check-ins are entered by staff.${S.mode === 'demo' ? ' <b>Demo sandbox: his sample data, not saved.</b>' : ''}</p>` : ''}
     ${S.rd.donnyError ? banner('warn', `<div><b>Not saved:</b> ${esc(S.rd.donnyError)}</div>`) : ''}
-    <div id="donnyMount" class="donny-mount"></div></div>`;
+    ${DN.now() ? '<div id="donnyMount" class="donny-mount"></div>' : lazyNote()}</div>`;
 }
 V.readiness = () => {
   if (readinessRestricted()) return lockedPage('Athlete readiness', '<div><b>Restricted.</b> Athlete readiness is limited to the readiness owner (Coach Donny) and admins until the Head Coach decides who else may see it.</div>');
@@ -2562,12 +2563,12 @@ V.readiness = () => {
   const mode = S.rd.mode || 'donny';
   const seg = `<div class="drseg" role="tablist"><button type="button" role="tab" aria-selected="${mode === 'donny'}" data-rd-mode="donny">Coach Donny's system</button><button type="button" role="tab" aria-selected="${mode === 'hub'}" data-rd-mode="hub">Hub view</button></div>`;
   if (mode === 'donny') return `<div class="panel">${seg}</div>${donnyPanel()}`;
-  ensureReadiness();
+  ensureReadiness(); if (!READINESS_SLOT.apiUrl && !DN.now()) return `<div class="panel">${seg}</div><div class="panel">${lazyNote()}</div>`;
   return `<div class="panel">${seg}</div>${S.rd.error ? banner('warn', `<div>Coach Donny's data could not be read (${esc(S.rd.error)}); showing the dummy preview.</div>`) : ''}${readinessView({ data: S.rd.data, titles: MOCK_TITLES, title: S.rd.title, date: S.rd.date })}`;
 };
 // After each hub redraw, put his (still running) screens back into the page.
 function attachDonny() {
-  const slot = document.getElementById('donnyMount'); if (!slot) return;
+  const slot = document.getElementById('donnyMount'); if (!slot || !DN.now()) return;
   const m = donnyMounted(); if (m.node.parentNode !== slot) slot.appendChild(m.node);
 }
 
@@ -2864,6 +2865,7 @@ async function cycleAct(act, id) {
 async function onClick(e) {
   const t = e.target.closest('button, [data-go], [data-sup-pain]'); if (!t) return;
   if (t.dataset.go) { location.hash = t.dataset.go; return; }
+  if ('reload' in t.dataset) { location.reload(); return; }
   // V1.13 capture / patterns buttons only, so every other click stays synchronous until its own first await.
   if (Object.keys(t.dataset).some((k) => /^(cap|pat)[A-Z]/.test(k)) && await capUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^sup[A-Z]/.test(k)) && await supUi().onClick(t)) return;
@@ -3784,6 +3786,9 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (capEnter(e)) return; if (e.key === 'Enter' && e.target.id === 'dHero') $('#dLock')?.click(); else if (/^drHero$|^drDrillHero$/.test(e.target.id)) drUi().onKey(e); });
 window.addEventListener('hashchange', render);
+// Forms are read by the hub, never sent by the browser: Enter in a field must not load the page again and lose what is
+// typed. (An onsubmit attribute would not do: the website's security rules block handlers written into the page.)
+document.addEventListener('submit', (e) => e.preventDefault(), true);
 if (HUB_USER) {
   DAILY = dailySessionsUi({ S, user: HUB_USER, owners: PLATFORM.actionOwners,
     titles: WEC_TITLES.map((t) => t.id), titleVisible, esc, params: viewParams, render, setMsg, reportTab: REPORT_TAB });
@@ -3796,3 +3801,9 @@ if (LEADERSHIP_ONLY && (!location.hash || location.hash === '#')) history.replac
 if (SUPPORT_ONLY && (!location.hash || location.hash === '#' || location.hash === '#today' || location.hash === '#overview')) history.replaceState(null, '', '#support');
 render();
 initCaps();
+// V1.64 when the page has been in use for a while: fetch quietly what this person opens later, so that it is there at once
+// and also after an update of the hub. Not on a phone that is set to save data.
+if (PLATFORM?.warm && !navigator.connection?.saveData) setTimeout(() => {
+  if (FEAT.donny && HUB_USER?.canWellbeing) DN.warm();
+  if (TITLE_COACH && HUB_USER?.titles.some(isScrimLog)) capUi().warm?.();
+}, 20000);

@@ -9,6 +9,8 @@ export const LANGS = { en: 'English', id: 'Bahasa Indonesia' };
 
 // Exact matches (whitespace-normalised).
 const EXACT = {
+  // V1.64 parts that load when they are opened
+  'This part could not be loaded. Check your connection, then reload the page.': 'Bagian ini tidak bisa dimuat. Periksa koneksi Anda, lalu muat ulang halaman.', 'Reload the page': 'Muat ulang halaman', 'Loading the scanner…': 'Memuat pemindai…',
   // V1.64 event review, roster confirmation, weekly reminder
   'Weekly reminders to send': 'Pengingat mingguan yang harus dikirim', 'Copy the messages': 'Salin pesannya',
   'Weekly summary': 'Ringkasan mingguan', 'All counts of the week, for the staff': 'Semua angka minggu ini, untuk staf', 'Weekly summary to write': 'Ringkasan mingguan yang harus ditulis', 'Write the page': 'Tulis halamannya',

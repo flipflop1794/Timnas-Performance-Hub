@@ -45,7 +45,7 @@ export function reviewUi({ S, esc, tag, banner, setMsg, render, meName, today, t
     const id = slug(r.title); const v = values(B, r); const R = reportLines(S.reports, r.title, { until: B.event.end });
     const bare = (k, name, value, ph = '') => `<input type="text" id="rv-${id}-${k}" aria-label="${name}" value="${esc(value)}" maxlength="240"${ph ? ` placeholder="${ph}"` : ''}>`;
     const from = (k, xs, head) => (xs.length ? `<div class="h3">${head}</div><ul class="plain rows rv-use">${xs.map((x) => `<li><div class="r-m">${esc(x.text)} <span class="note">${esc(day(x.date))}</span></div><button type="button" class="btn small" data-rv-use="${k}" data-text="${esc(x.text)}">${T('Use', 'Pakai')}</button></li>`).join('')}</ul>` : '');
-    const main = `<form class="panel" id="rvForm" data-title="${esc(r.title)}" onsubmit="return false"><h2 class="rv-h">${esc(r.title)} ${finishTag(r.finish)}</h2>
+    const main = `<form class="panel" id="rvForm" data-title="${esc(r.title)}"><h2 class="rv-h">${esc(r.title)} ${finishTag(r.finish)}</h2>
       <label class="field" for="rv-${id}-path">${T('How it ended', 'Akhirnya bagaimana')}<input type="text" id="rv-${id}-path" value="${esc(v.path)}" maxlength="300"></label>
       ${r.path ? `<p class="note">${T('Filled in from public reports. Correct it if it is wrong.', 'Terisi dari berita publik. Perbaiki kalau salah.')}</p>` : ''}
       <fieldset class="rv-f"><legend>${T('Against our own target', 'Dibanding target kita sendiri')}</legend><div class="chips">${Object.entries(GOALS).map(([k, g]) => `<button type="button" class="chip${v.goal === k ? ' on' : ''}" data-rv-goal="${k}" aria-pressed="${v.goal === k}">${esc(t(g))}</button>`).join('')}</div></fieldset>

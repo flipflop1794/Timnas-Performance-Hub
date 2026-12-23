@@ -1,7 +1,7 @@
 {
   "name": "Timnas Performance Hub",
   "short_name": "Timnas Hub",
-  "description": "Coaching hub for Indonesia's national esports teams at IESF WEC 2026.",
+  "description": "Coaching hub for Indonesia's national esports teams.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
