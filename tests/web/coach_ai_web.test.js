@@ -31,6 +31,7 @@ function world() {
   B.ai = async (body) => { B.calls.push(body); const a = B.answers[body.action]; return a ? { data: { raw: typeof a === 'function' ? a(body) : a, model: 'm' } } : { status: 400, error: 'no fake answer' }; };
   return B;
 }
+const weekEndOf = (day) => shiftDay(day, (7 - new Date(`${day}T00:00:00Z`).getUTCDay()) % 7);   // its Sunday
 const doc = (B, table, id, title, data, by = 'u-indra') => B.tables[table].push({ id, title, data: { id, title, origin: 'operational', ...data }, created_by: by, created_at: at, updated_by: by, updated_at: at });
 const report = (B, id, title, ago, failed, extra = {}) => doc(B, 'scrim_reports', id, title, { date: shiftDay(t0, -ago), by: 'x', partner: 'Team Q', result: { mode: 'wl', won: 1, lost: 2, drawn: 0 }, focus: 'f', progress: 3, worked: 'w', failed, adjust: 'ward earlier', notes: [], createdAt: at, ...extra });
 async function open(B, who, hash) {
@@ -49,18 +50,20 @@ async function open(B, who, hash) {
     click: async (sel) => { let e = d.querySelector(sel); for (let i = 0; !e && i < 60; i++) { await sleep(50); e = d.querySelector(sel); } assert.ok(e, `no ${sel}`); e.click(); await sleep(150); } };
 }
 
-test('weekly summary: the Head Coach drafts with AI, an unchecked number is marked and left out, leadership sees the published text', async () => {
+test('weekly summary: a first version with AI, a number that is not in the figures stops it, leadership sees the published page', async () => {
   const B = world(); report(B, 'R1', 'MLBB', 1, 'late vision', { result: { mode: 'wl', won: 2, lost: 1, drawn: 0 } });
   B.answers.summary = { headline: 'Latihan berjalan; MLBB rekor 2-1.', titles: [{ title: 'MLBB', line: 'Rekor 2-1 minggu ini.' }], attention: ['Naik 40 persen.'], next_week: [] };
-  const f = await open(B, 'fayad', 'overview');
-  await f.click('[data-co-brief]');
+  const f = await open(B, 'fayad', 'brief'); f.set('wsWeek', weekEndOf(shiftDay(t0, -1))); f.d.getElementById('wsWeek').dispatchEvent(new f.w.Event('change', { bubbles: true })); await sleep(60);
+  await f.click('[data-ws-ai]');
   assert.equal(B.calls[0].action, 'summary'); assert.ok(B.calls[0].material.titles.some((x) => x.title === 'MLBB' && x.record_7d === '2-1'));
-  assert.match(f.text(), /1 line with an unchecked number/); assert.match(f.text(), /number not in the figures: 40/);
-  await f.click('[data-co-brief-publish]');
-  const [b] = B.tables.leadership_briefs; assert.equal(b.data.status, 'published'); assert.equal(b.data.attention.length, 0); assert.equal(b.title, null);
-  const k = await open(B, 'ketua', 'overview');
-  assert.match(k.text(), /Latihan berjalan; MLBB rekor 2-1/); assert.equal(k.d.querySelector('[data-co-brief]'), null, 'leadership cannot draft');
-  const i = await open(B, 'indra', 'overview'); assert.equal(i.d.querySelector('[data-co-brief]'), null, 'a title coach cannot draft');
+  assert.match(f.text(), /Not in the figures: 40/); assert.match(f.d.querySelector('.sheet').textContent, /Rekor 2-1 minggu ini/);
+  await f.click('[data-ws-publish]'); assert.match(f.msg('wsMsg'), /Check the marked lines first/); assert.equal(B.tables.leadership_briefs.length, 0);
+  f.set('ws-a0', 'Turun di gim ketiga.'); assert.doesNotMatch(f.text(), /Not in the figures/); await f.click('[data-ws-publish]');
+  const [b] = B.tables.leadership_briefs; assert.equal(b.data.status, 'published'); assert.equal(b.data.ai, true); assert.equal(b.data.attention[0].text, 'Turun di gim ketiga.'); assert.equal(b.title, null); assert.equal(b.data.figures.find((x) => x.title === 'MLBB').won, 2);
+  const k = await open(B, 'ketua', 'overview'); assert.match(k.text(), /Latihan berjalan; MLBB rekor 2-1/);
+  await k.go('brief'); k.set('wsWeek', b.data.weekEnding); k.d.getElementById('wsWeek').dispatchEvent(new k.w.Event('change', { bubbles: true })); await sleep(60);
+  assert.match(k.d.querySelector('.sheet').textContent, /Published by Fayad/); assert.equal(k.d.querySelector('.ws-form,[data-ws-edit]'), null, 'leadership reads'); assert.equal(k.d.querySelector('[data-readonly]'), null);
+  const i = await open(B, 'indra', 'brief'); assert.equal(i.d.querySelector('.ws-form,[data-ws-ai]'), null, 'a title coach reads');
 });
 
 test('preparation pack: drafted with AI from the opponent material, approved by another coach, sessions go into the plan', async () => {

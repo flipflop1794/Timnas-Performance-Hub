@@ -3,6 +3,7 @@ import { localDay } from './dates.js';
 import { cleanRows, rowsFields, rowsText, tiesOf } from './comp_rows.js';
 import { SCRIM_LOG_HEAD, scrimLogRows, isScrimLog } from './scrim_log.js';
 import { MIN_MINUTES, MAX_MINUTES } from './load.js';
+import { round } from './stats.js';
 // Daily scrim reports: what a coach writes after a scrim session. One report = one session
 // (one sparring partner). The daily roll-up groups the day's sessions. Reports are not deleted; since
 // V1.36 the author (or the Head Coach, an assistant coach, an admin) can edit one, and the database keeps
@@ -139,6 +140,14 @@ export function reportSummary(reports, title, asOf, windowDays = 7) {
     carryOver: last ? { date: last.date, by: last.by, adjust: last.adjust } : null,
     partners: [...new Set(inWin.map((r) => r.partner))],
   };
+}
+
+// A team's last n sessions, oldest first: { k: 'w' | 'd' | 'l' | 'p', points?, date, partner, result }.
+export function lastResults(reports, title, n = 5) {
+  return reports.filter((r) => r.title === title && r.result).sort((a, b) => a.date.localeCompare(b.date) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''))).slice(-n)
+    .map((r) => { const R = r.result; const base = { date: r.date, partner: r.partner };
+      return R.mode === 'points' ? { ...base, k: 'p', points: R.played ? round(R.points / R.played, 1) : null, result: `${R.points} / ${R.played}` }
+        : { ...base, k: R.won > R.lost ? 'w' : R.won < R.lost ? 'l' : 'd', result: `${R.won}-${R.lost}${R.drawn ? `-${R.drawn}` : ''}` }; });
 }
 
 // V1.21: safe to open in Excel / Google Sheets. Text that starts with = + - @ (or a tab / carriage return)

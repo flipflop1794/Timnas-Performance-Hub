@@ -94,7 +94,7 @@ basketball platform the idea is taken from (links in [HUB_V1_63.md](HUB_V1_63.md
 | Season calendar editor | Admins and the Head Coach add or move an event. Every countdown follows. | Small | 1, 5 |  |
 | Invites from the hub | Invite, choose the role and resend from Users & access, through our own email sender. | Medium | 3 |  |
 | Lighter first visit | Coach Donny's screens load only when someone opens them. They are a fifth of what every phone downloads today. | Small | 18 |  |
-| One-page PDF for leadership | The weekly summary as one printed page: results, next event, what needs a decision. | Small | 19 | Catapult |
+| One-page PDF for leadership (built, V1.64) | The weekly summary as one printed A4 page: one sentence, seven teams, what needs attention and what comes next. | Small | 19 | Catapult |
 
 ### Before SEA Games 2027
 

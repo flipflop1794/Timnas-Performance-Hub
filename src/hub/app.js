@@ -59,7 +59,7 @@ import { planScrim, completeScrim, summary as scrimSummary, FORMATS, KINDS as SC
 import { defaultRunbook, tLabel, wecMatch, tick, setResult, gameNote, markApplied, REPORTED_SCHEDULE, onTracker } from '../core/matchday.js';
 import { VOD_TAGS, vod, reviewVod, LEVELS, partner as partnerRec, partnerStats, AREAS, GOAL_STATUS, goal as goalRec, updateGoal, plan as newPlan } from '../core/library.js';
 import { weeklyBrief } from '../core/brief.js';
-import { localDay, shiftDay } from '../core/dates.js';
+import { localDay, shiftDay, niceRange } from '../core/dates.js';
 import { streak, coachBadges, newlyEarned } from '../core/streaks.js';
 import { countdown, eventById, nextEvent, matchEvents, FINISH } from '../core/season.js';
 import { scrimReport, addNote as reportNote, byDay as reportDays, reportSummary, reportsCsv, reportsSheets, tableCsv, scrimLogCsv, resultText, reportWhatsApp, GAME_SPEC, PROGRESS, ROSTER_PLAYED, FIX_CHECK } from '../core/reports.js';
@@ -98,6 +98,7 @@ import { reviewUi } from './review_ui.js';
 import { rosterUi } from './roster_ui.js';
 import { loadUi } from './load_ui.js';
 import { weekUi } from './week_ui.js';
+import { summaryUi } from './summary_ui.js';
 import { backupUi } from './backup_ui.js';
 import { campPlanUi } from './camp_plan_ui.js';
 import { guidePage } from './guide.js';
@@ -171,6 +172,12 @@ const ldUi = () => (LD ||= loadUi({ S, esc, today: () => localDay(), trendSvg: (
 let WK = null;
 const wkUi = () => (WK ||= weekUi({ S, esc, setMsg, today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), reportTab: (t) => REPORT_TAB[t], teamTab: (t) => TEAM_TAB[t], base: PLATFORM ? `${location.origin}/` : '',
   state: () => ({ reports: S.reports, scrims: S.scrims, reviews: S.reviews || [], rosterChecks: S.rosterChecks || [], rosters: S.roster, matches: S.wecMatches, cards: S.oppCards, on: { reviews: FEAT.reviews } }) }));
+// V1.64 the weekly summary for leadership, one printed page (src/hub/summary_ui.js). Who may publish: the database rule.
+let WS = null;
+const wsUi = () => (WS ||= summaryUi({ S, esc, tag, banner, setMsg, render, sid, meName, today: () => today(), titles: () => PQ_ORDER.filter(titleVisible),
+  canWrite: () => S.mode === 'live' && FEAT.coachAi && (!HUB_USER || HUB_USER.isAdmin || HUB_USER.roles.includes('head_coach')), ai: () => (FEAT.ai && FEAT.coachAiFn ? PLATFORM?.ai : null),
+  state: () => ({ titles: PQ_ORDER.filter(titleVisible), reports: S.reports, scrims: S.scrims, cycle: S.cycle, matches: S.wecMatches, cards: S.oppCards, reviews: S.reviews || [], rosterChecks: S.rosterChecks || [], rosters: S.roster, on: { reviews: FEAT.reviews } }),
+  details: LEADERSHIP_ONLY ? null : (asOf) => { S.briefDate = asOf; return `<details class="fold panel noprint"><summary>All counts of the week, for the staff</summary><div class="toolbar"><button class="btn small" type="button" id="brCopy">Copy text</button><button class="btn small" type="button" id="brDl">Download .md</button><span class="msg" id="brMsg"></span></div><div class="brief">${mdHtml(briefText())}</div></details>`; } }));
 // V1.64 is there a backup that works (src/hub/backup_ui.js): admins only, read once when the hub opens.
 let BK = null;
 const bkUi = () => (BK ||= backupUi({ S, esc, banner }));
@@ -396,7 +403,7 @@ const GAME_HUBS = [
 ];
 const hubTabs = (h) => [[h.team, 'Team'], [`${h.team}-scrims`, 'Scrims & practice'], [`${h.team}-reports`, 'Scrim reports'], [`${h.team}-trends`, 'Analysis'], ...(FEAT.coachAi ? [[`${h.team}-weak`, 'Weaknesses']] : []), ...(gameOf(h.title) && FEAT.capture ? [[`${h.team}-patterns`, 'Patterns']] : []), [`${h.team}-rivals`, 'Competitors'], [`${h.team}-meta`, 'Meta'], ...(FEAT.brainAi ? [[`${h.team}-brain`, 'Brainstorm']] : []), ...(h.draftRoom && FEAT.draftRoom ? [[`${h.team}-draft`, 'Draft Room']] : [])];
 const TITLES = [
-  { id: 'home', label: 'Today', tabs: [['today', 'My day'], ['overview', 'Main dashboard'], ...(HUB_USER ? [['daily-sessions', 'Daily sessions']] : []), ['board', 'Juara Umum board'], ['reports-all', 'Scrim reports'], ['brief', 'Weekly brief']] },
+  { id: 'home', label: 'Today', tabs: [['today', 'My day'], ['overview', 'Main dashboard'], ...(HUB_USER ? [['daily-sessions', 'Daily sessions']] : []), ['board', 'Juara Umum board'], ['reports-all', 'Scrim reports'], ['brief', 'Weekly summary']] },
   ...(FEAT.pelatnas ? [{ id: 'pelatnas', label: 'Pelatnas', tabs: [['pel-plan', 'Camp plan'], ['pel-day', 'Schedule & attendance'], ['pel-avail', 'Availability']] }] : []),
   { id: 'comp', label: 'Competitors', tabs: [['comp-overview', 'All nations'], ['comp-nation', 'Nation profile'], ['comp-rosters', 'Rosters & players'], ['comp-card', 'Opponent card'], ['comp-coverage', 'Scouting coverage'], ['comp-title', 'Notes per title']] },
   { id: 'tour', label: 'Tournament', tabs: [['tour-scout', 'Live scouting'], ['tour-runbook', 'Match-day runbook'], ...(FEAT.coachAi ? [['tour-prep', 'Preparation packs']] : []), ['tour-series', 'Between games'], ['tour-review', 'Event review']] },
@@ -523,6 +530,8 @@ function attentionItems(me) {
   }
   // V1.64 Sunday (WIB): the reminders for the teams' groups, for those who run the week.
   if (CAN_APPROVE && new Date(`${t0}T00:00:00Z`).getUTCDay() === 0) { const x = wkUi().openTeams(mine); add('today', 'Weekly reminders to send', x.length, x.join(', '), '#reports-all', 'Copy the messages'); }
+  // V1.64 the page for leadership, from Friday on; a day after the week it is late.
+  { const x = wsUi().due(); if (x) add(x.level, 'Weekly summary to write', 1, niceRange(shiftDay(x.week, -6), x.week, S.lang), '#brief', 'Write the page'); }
   // V1.64 the last event: a review still missing (late after 14 days), and agreed changes whose day has come.
   { const x = rvUi().todo(mine); add(x.late ? 'now' : x.soon ? 'today' : 'week', 'Event review not written yet', x.missing.length, x.event ? `${x.event.name}: ${x.missing.join(', ')}` : '', '#tour-review', 'Write the review');
     add('now', 'Changes from the event review to finish', x.open.length, [...new Set(x.open.map((c) => c.title))].join(', '), '#tour-review', 'Open the review'); }
@@ -1915,7 +1924,7 @@ V.overview = () => {
   const waiting = S.cycle.filter((o) => titles.includes(o.title) && o.status === 'proposed');
   const scored = rows.filter((r) => r.q.score != null); const ahead = matchesAhead(titles, t0); const sum = (f) => rows.reduce((a, r) => a + f(r), 0);
   const tile = (k, v, note = '', href = '') => `<div class="stat"><span class="k">${esc(k)}</span><span class="v">${href ? `<a href="${href}">${v}</a>` : v}</span>${note ? `<span class="note">${note}</span>` : ''}</div>`;
-  const brief = FEAT.coachAi ? coUi().briefPanel() : ''; const told = !!S.briefDraft || (S.briefs || []).some((b) => b.status === 'published');
+  const brief = wsUi().card(); const told = (S.briefs || []).some((b) => b.status === 'published');
   return `<div class="panel"><div class="lead">Main <em>dashboard</em></div>
     <p>Where each national team stands, from the staff's own records. Team level only: no individual wellbeing values, no compensation, no win probabilities.</p></div>
   ${sqUi().season(t0, restricted() ? titles : null)}
@@ -1930,7 +1939,7 @@ V.overview = () => {
     ${sqUi().board(rows.map((r) => ({ ...r, href: `#${TEAM_TAB[r.title]}`, trendHref: `#${teamOf(r.title)}-trends`, trend: r.verdict ? verdictTag(r.verdict) : '' })), t0)}
     <details class="howto"><summary>How to read this</summary><p class="note">Last five: the newest session is on the right; PUBG Mobile shows points per match. Last 7 days: a filled day had a session, a darker one two or more. Practice quality: how rigorously the title practises (sessions held, objectives, reports, follow-ups), 0–100, ▲▼ against the week before; the mark on the bar is 70, the target proposed on the roadmap. Results trend: last 2 weeks against the 2 before; "Better" or "Worse" only when the change is beyond chance.</p></details></div>
   <div class="cols3"><div class="panel"><h2>Matches coming up</h2>${ahead.length ? `<ul class="plain rows days">${ahead.slice(0, 8).map((m) => matchRow(m)).join('')}</ul>` : '<p class="empty">No match entered yet (Tournament → Match-day runbook).</p>'}
-    <div class="toolbar"><a class="btn small" href="#brief">Weekly brief</a><a class="btn small" href="#staff-quality">Practice quality</a></div></div>${FEAT.support ? supUi().overviewLine() : ''}${told ? '' : brief}</div>`;
+    <div class="toolbar"><a class="btn small" href="#staff-quality">Practice quality</a></div></div>${FEAT.support ? supUi().overviewLine() : ''}${told ? '' : brief}</div>`;
 };
 
 // V1.16: practice quality across titles (src/core/practice_quality.js). Priority titles first (decided 12 Nov 2026).
@@ -2454,13 +2463,7 @@ function mdHtml(md) {
   }
   flush(); return out.join('');
 }
-V.brief = () => {
-  if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">The brief uses operational records only.</p></div>`;
-  const md = briefText();
-  return `<div class="panel"><div class="lead">Weekly <em>brief</em></div><p>One page for Fayad and the BOD, built from the same records the staff use. Team-level counts only: no individual wellbeing values, no win probabilities. Nothing is sent from here; Fayad decides what goes to the BOD.</p>
-    <div class="toolbar ends"><label class="field" for="brD">Week ending<input type="date" id="brD" value="${esc(S.briefDate)}"></label><button class="btn" type="button" id="brCopy">Copy text</button><button class="btn" type="button" id="brDl">Download .md</button><span class="msg" id="brMsg"></span></div></div>
-  <div class="panel brief">${mdHtml(md)}</div>`;
-};
+V.brief = () => (S.mode === 'demo' ? `<div class="panel">${DEMO_BANNER}<p class="empty">The weekly summary uses operational records only.</p></div>` : wsUi().page());
 
 // ---------- V1.5: Competitors (all titles) ----------
 const TITLE_TAB = { 'Dota 2': 'dota-scout', 'PUBG Mobile': 'pubgm-rivals', ...Object.fromEntries(GAME_HUBS.map((h) => [h.title, `${h.team}-rivals`])) };
@@ -2772,13 +2775,13 @@ function render() {
   const sameRoute = route === LAST_VIEW;
   const kept = KEEP_FORMS && sameRoute ? captureForms() : null;
   renderNav(view); LAST = { recs: {} };
-  document.documentElement.classList.toggle('demo', S.mode === 'demo');
+  document.documentElement.classList.toggle('demo', S.mode === 'demo'); document.documentElement.dataset.view = view;
   const head = S.mode === 'demo' ? null : viewTitle(view);
   try { $('#main').innerHTML = (head && titleVisible(head) ? sqUi().teamHead(head, localToday()) : '') + V[view](); } catch (e) { $('#main').innerHTML = `<div class="panel">${banner('block', `<div>Something failed while building this view: ${esc(e.message)}</div>`)}</div>`; console.error(e); }
   const failed = S.mode === 'live' ? Object.keys(S.loadErr || {}) : [];
   if (failed.length) $('#main').insertAdjacentHTML('afterbegin', `<div class="panel" data-load-error>${banner('block', `<div><b>Some records could not be loaded:</b> ${esc(failed.join(', '))}. This page may be incomplete. Check the connection, then reload.</div>`)}</div>`);
   // Notices about the reader's own access come before the translation, so they are translated too.
-  if (LEADERSHIP_ONLY && view !== 'overview') $('#main').insertAdjacentHTML('afterbegin', `<p class="note" data-readonly>Read-only view for leadership: forms here are for the coaching staff and will not save. <a href="#overview">Back to the Main dashboard</a></p>`);
+  if (LEADERSHIP_ONLY && view !== 'overview' && view !== 'brief') $('#main').insertAdjacentHTML('afterbegin', `<p class="note" data-readonly>Read-only view for leadership: forms here are for the coaching staff and will not save. <a href="#overview">Back to the Main dashboard</a></p>`);
   if (HUB_USER && !HUB_USER.seesAllTitles) {
     const vt = viewTitle(view);
     if (vt && !HUB_USER.titles.includes(vt)) $('#main').insertAdjacentHTML('afterbegin', `<div class="panel">${banner('synth', `<div><b>You are not assigned to ${esc(vt)}.</b> Its records are hidden and you cannot save here. Ask the admin if you need access.</div>`)}</div>`);
@@ -2872,6 +2875,7 @@ async function onClick(e) {
   if (Object.keys(t.dataset).some((k) => /^rv[A-Z]/.test(k)) && await rvUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^rc[A-Z]/.test(k)) && await rcUi().onClick(t)) return;
   if ((t.dataset.wkOne || t.dataset.wkAll) && await wkUi().onClick(t)) return;
+  if (Object.keys(t.dataset).some((k) => /^ws[A-Z]/.test(k)) && await wsUi().onClick(t)) return;
   if (t.dataset.guideJump) { document.getElementById(`guide-${t.dataset.guideJump}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); return; }
   if (t.dataset.rdMode) { S.rd.mode = t.dataset.rdMode; S.rd.key = null; render(); return; }
   const id = t.id;
@@ -3710,7 +3714,7 @@ document.addEventListener('click', async (e) => {
   try { await onClick(e); } finally { KEEP_FORMS = true; }
 });
 document.addEventListener('pointerover', (e) => showDay(e.target));   // mouse and touch: the caption of a chart follows the day
-for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(e.target); supUi().onInput(e.target); rvUi().onInput(e.target); if (e.target?.closest?.('.ld')) ldUi().sync(); });
+for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(e.target); supUi().onInput(e.target); rvUi().onInput(e.target); wsUi().onInput(e.target); if (e.target?.closest?.('.ld')) ldUi().sync(); });
 
 // V1.47 Ask AI: screenshots are read by the hub's screenshot reader first (result screen, or draft screen), then go
 // with the next question as S1, S2… The AI answers from what was read, not from the picture itself.
@@ -3729,7 +3733,7 @@ document.addEventListener('change', async (e) => {
   render(); setMsg(`brMsg-${fid}`, `${files.length} screenshot(s) read. Ask your question.`, 'ok');
 });
 document.addEventListener('change', (e) => {
-  if (rvUi().onChange(e.target)) return;
+  if (rvUi().onChange(e.target) || wsUi().onChange(e.target)) return;
   // V1.27 Brainstorm purpose and opponent.
   if (e.target.dataset?.brPurpose || e.target.dataset?.brNation) {
     const b = brainState(e.target.dataset.brPurpose || e.target.dataset.brNation);
@@ -3767,7 +3771,6 @@ document.addEventListener('change', (e) => {
   if (id === 'tsM') { S.tourMatch = e.target.value; render(); }
   if (id === 'plT') { S.planTitle = e.target.value; S.planPlayer = null; render(); }
   if (id === 'plP') { S.planPlayer = e.target.value; render(); }
-  if (id === 'brD') { S.briefDate = e.target.value || today(); render(); }
   if (id === 'pqDays') { S.pqDays = Number(e.target.value) || 7; render(); }
   if (id === 'wD') { S.wellDate = e.target.value; render(); }
   if (id === 'dFirst') { S.draft.firstUs = e.target.value === 'us'; S.draft.steps = []; render(); }

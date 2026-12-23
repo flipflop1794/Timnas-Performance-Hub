@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { allowedNumbers, checkLine, numbersIn } from '../src/core/ai_check.js';
 import { cleanTags, tagRecord, untagged, weaknessCounts, tagsOf } from '../src/core/weakness.js';
-import { summaryMaterial, briefFromAi, publishBrief, briefFlagged, prepMaterial, packFromAi, packSessions } from '../src/core/coach_ai.js';
+import { summaryMaterial, briefFromAi, prepMaterial, packFromAi, packSessions } from '../src/core/coach_ai.js';
 import { proposeBr, brRows } from '../src/pubgm/screenshot.js';
 import { proposeGame, heroIndex } from '../src/core/capture.js';
 import { handle } from '../supabase/functions/_shared/scrim_ai_handler.js';
@@ -29,15 +29,13 @@ test('weaknesses: only listed labels; counts, flag at 3, rising against the wind
   assert.deepEqual(untagged([...reports, rep('R9', 'MLBB', '2026-11-19', 'x'), rep('R8', 'MLBB', '2026-11-19', '')], rows, 'MLBB').map((r) => r.id), ['R9']);
 });
 
-test('weekly summary: figures in, unchecked numbers marked and left out when published', () => {
+test('weekly summary: figures in, numbers that are not in them are marked', () => {
   const state = { titles: ['MLBB', 'eFootball'], scrims: [], cycle: [], wecMatches: [{ title: 'MLBB', date: '2026-12-16', opponent: 'Malaysia' }], tags: [],
     reports: [rep('R1', 'MLBB', '2026-11-18', 'x', { result: { mode: 'wl', won: 2, lost: 1, drawn: 0 } })] };
   const m = summaryMaterial(state, '2026-11-19', eventById('wec-2026'));
   assert.deepEqual([m.next_event, m.days_to_event, m.event_dates], ['IESF WEC 2026', 26, '2026-12-15 to 2026-12-20']); assert.equal(m.titles[0].next_match, '2026-12-16 vs Malaysia'); assert.equal(m.titles[0].record_7d, '2-1'); assert.equal(m.titles[1].record_7d, 'no report');
   const b = briefFromAi({ headline: '26 hari menuju WEC.', titles: [{ title: 'MLBB', line: 'Rekor 2-1.' }, { title: 'Fake', line: 'x' }], attention: ['MLBB naik 40 persen.'], next_week: [] }, m, 'Fayad');
-  assert.equal(b.titles.length, 1, 'unknown titles dropped'); assert.equal(briefFlagged(b), 1); assert.equal(b.attention[0].ok, false);
-  const pub = publishBrief(b, { by: 'Fayad' });
-  assert.equal(pub.status, 'published'); assert.equal(pub.attention.length, 0); assert.equal(pub.titles.length, 1);
+  assert.equal(b.titles.length, 1, 'unknown titles dropped'); assert.deepEqual([b.headline.ok, b.titles[0].ok, b.attention[0].ok, b.attention[0].bad.join()], [true, true, false, '40']);
 });
 
 test('preparation pack: sources must exist, scrims only with bank partners within the days left; sessions from an approved pack', () => {

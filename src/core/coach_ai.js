@@ -48,15 +48,6 @@ export function briefFromAi(raw, material, by) {
     nextWeek: (Array.isArray(r.next_week) ? r.next_week : []).slice(0, 3).map(line),
   };
 }
-// Lines with an unchecked number are left out of the published text.
-export function publishBrief(brief, { by }) {
-  const keep = (xs) => xs.filter((x) => x.ok && x.text);
-  if (!brief.headline?.text) throw new Error('Write a headline first.');
-  return { ...brief, status: 'published', publishedBy: by, publishedAt: new Date().toISOString(),
-    titles: keep(brief.titles), attention: keep(brief.attention), nextWeek: keep(brief.nextWeek) };
-}
-export const briefFlagged = (b) => [b.headline, ...b.titles, ...b.attention, ...b.nextWeek].filter((x) => x && !x.ok).length;
-
 // ---------------------------------------------------------------- preparation pack for one match
 // card: { observed, hypotheses, vods, banCandidates, tier, plan } from the opponent card; standIn: patterns.standInRecord;
 // weaknesses: weaknessCounts rows; reports: latest of the title; book: approved draft book or null; partners: bank.

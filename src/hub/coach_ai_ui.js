@@ -1,10 +1,8 @@
-// V1.20 screens for the coach AI: weekly leadership summary (Main dashboard), preparation packs per match
+// V1.20 screens for the coach AI (the weekly summary for leadership is in summary_ui.js): preparation packs per match
 // (Tournament → Preparation packs), recurring weaknesses (a tab per title) and PUBG Mobile results from
 // screenshots (PUBG Mobile → Log & import). Logic and checks live in src/core/coach_ai.js, weakness.js and
 // src/pubgm/screenshot.js; this file only draws, calls the AI and saves.
-import { nextEvent } from '../core/season.js';
-import { summaryMaterial, briefFromAi, publishBrief, briefFlagged, prepMaterial, packFromAi, packSessions } from '../core/coach_ai.js';
-import { allowedNumbers, checkLine } from '../core/ai_check.js';
+import { prepMaterial, packFromAi, packSessions } from '../core/coach_ai.js';
 import { tagsOf, tagRecord, untagged, weaknessCounts, cleanTags, FLAG_AT } from '../core/weakness.js';
 import { proposeBr, brRows, MAPS } from '../pubgm/screenshot.js';
 import { shiftDay } from '../core/dates.js';
@@ -29,27 +27,6 @@ export function coachAiUi(ctx) {
   }
   function subscribe(db) {
     for (const k of Object.keys(COLL)) db.collection(COLL[k]).onSnapshot((snap) => { S[k] = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational'); render(); }, () => {});
-  }
-  const state = () => ({ titles: titles().filter(titleVisible), scrims: S.scrims, reports: S.reports, cycle: S.cycle, wecMatches: S.wecMatches, tags: S.wtags });
-
-  // ---------------------------------------------------------------- weekly summary (Main dashboard)
-  function briefPanel() {
-    if (!live()) return '';
-    const pub = S.briefs.filter((b) => b.status === 'published').sort((a, b) => b.weekEnding.localeCompare(a.weekEnding))[0];
-    const d = S.briefDraft;
-    const sect = (label, xs) => (xs?.length ? `<div class="h3">${label}</div><ul class="plain">${xs.map((x) => `<li>${x.title ? `<b>${esc(x.title)}:</b> ` : ''}${lineHtml(x)}</li>`).join('')}</ul>` : '');
-    const view = (b) => `<p><b>${lineHtml(b.headline)}</b></p>${sect('Per title', b.titles)}${sect('Needs attention', b.attention)}${sect('Next week', b.nextWeek)}`;
-    const edit = (b) => {
-      const box = (id, x, lab = '') => `<label class="field" for="${id}">${lab}<textarea id="${id}" rows="2">${esc(x?.text || '')}</textarea>${x && x.ok === false ? `<span class="note">${tag('c-Blocked', `number not in the figures: ${x.bad.join(', ')}`)} Fix it or the line is left out.</span>` : ''}</label>`;
-      return `${box('brfH', b.headline, 'Headline')}${b.titles.map((x, i) => box(`brfT${i}`, x, esc(x.title))).join('')}${b.attention.map((x, i) => box(`brfA${i}`, x, i ? '' : 'Needs attention')).join('')}${b.nextWeek.map((x, i) => box(`brfN${i}`, x, i ? '' : 'Next week')).join('')}`;
-    };
-    return `<div class="panel" id="briefPanel"><h2>Weekly summary for leadership</h2>
-      ${pub ? `${view(pub)}<p class="note">Week ending ${esc(pub.weekEnding)} · approved by ${esc(pub.publishedBy)}. Written with AI from the figures on this page and checked by the Head Coach.</p>` : '<p class="empty">No summary published yet.</p>'}
-      ${writesAll() ? (d ? `<div class="obj"><div class="h3">Draft for the week ending ${esc(d.weekEnding)}${briefFlagged(d) ? ` ${tag('c-Blocked', `${briefFlagged(d)} line(s) with an unchecked number`)}` : ''}</div>${edit(d)}
-          <details><summary class="btn ghost">Figures the AI was given</summary><pre class="mono">${esc(JSON.stringify(S.briefMaterial, null, 1))}</pre></details>
-          <div class="toolbar"><button class="btn primary" type="button" data-co-brief-publish="1">Approve and publish</button><button class="btn" type="button" data-co-brief-drop="1">Discard draft</button><span class="msg" id="coBriefMsg" role="status"></span></div></div>`
-        : ai() ? `<div class="toolbar"><button class="btn" type="button" data-co-brief="1">Draft this week's summary with AI</button><span class="msg" id="coBriefMsg" role="status"></span></div>
-          <p class="note">The AI writes in Bahasa Indonesia from this page's figures only; any number not in them is marked. You edit and approve before leadership sees it.</p>` : '') : ''}</div>`;
   }
 
   // ---------------------------------------------------------------- preparation packs (Tournament)
@@ -202,20 +179,6 @@ export function coachAiUi(ctx) {
   async function onClick(t) {
     const ds = t.dataset;
     try {
-      if (ds.coBrief) {
-        setMsg('coBriefMsg', 'Writing… (10–20 s)');
-        const material = summaryMaterial(state(), today(), nextEvent(today()));
-        const out = await ai().call({ action: 'summary', title: '', material });
-        S.briefMaterial = material; S.briefDraft = briefFromAi(out.raw, material, HUB_USER?.name || meName()); render(); return true;
-      }
-      if (ds.coBriefDrop) { S.briefDraft = null; render(); return true; }
-      if (ds.coBriefPublish) {
-        const d = S.briefDraft; const ok = allowedNumbers(S.briefMaterial);
-        const re = (id, x) => ({ ...x, ...checkLine(val(id), ok) });
-        const edited = { ...d, headline: re('brfH', d.headline), titles: d.titles.map((x, i) => re(`brfT${i}`, x)), attention: d.attention.map((x, i) => re(`brfA${i}`, x)), nextWeek: d.nextWeek.map((x, i) => re(`brfN${i}`, x)) };
-        const rec = publishBrief(edited, { by: HUB_USER?.name || meName() });
-        await put('briefs', rec); S.briefDraft = null; render(); setMsg('coBriefMsg', 'Published: leadership sees it on the Main dashboard.', 'ok'); return true;
-      }
       if (ds.coPrep || ds.coPrepApprove || ds.coPrepPlan) {
         const m = S.wecMatches.find((x) => x.id === (ds.coPrep || ds.coPrepApprove || ds.coPrepPlan)); if (!m) return true;
         const msg = `ppMsg-${sid(m.id)}`;
@@ -274,7 +237,7 @@ export function coachAiUi(ctx) {
         await onSaved(rows); S.brPending = null; render(); setMsg('brMsg', `Saved ${rows.length} row(s) to the match log.`, 'ok'); return true;
       }
     } catch (err) {
-      const id = ds.coBrief || ds.coBriefPublish ? 'coBriefMsg' : ds.coPrep || ds.coPrepApprove || ds.coPrepPlan ? `ppMsg-${sid(ds.coPrep || ds.coPrepApprove || ds.coPrepPlan)}` : ds.coTag ? `wtMsg-${sid(ds.coTag)}` : 'brMsg';
+      const id = ds.coPrep || ds.coPrepApprove || ds.coPrepPlan ? `ppMsg-${sid(ds.coPrep || ds.coPrepApprove || ds.coPrepPlan)}` : ds.coTag ? `wtMsg-${sid(ds.coTag)}` : 'brMsg';
       setMsg(id, err.message, 'err'); return true;
     }
     return false;
@@ -285,5 +248,5 @@ export function coachAiUi(ctx) {
     try { setMsg('brMsg', `Reading ${files.length} screenshot(s)…`); await readBr(files); render(); } catch (err) { setMsg('brMsg', err.message, 'err'); }
     return true;
   }
-  return { subscribe, briefPanel, prepPage, weaknessPage, brSection, autoTag, afterNote, afterTop, briefCard, onClick, onChange };
+  return { subscribe, prepPage, weaknessPage, brSection, autoTag, afterNote, afterTop, briefCard, onClick, onChange };
 }

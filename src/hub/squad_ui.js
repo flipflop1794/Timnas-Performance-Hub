@@ -6,7 +6,7 @@ import { MONO } from './icons.js';
 import { countdown, upcomingEvents, onLine, lastEvent, ANNOUNCED, FINISH } from '../core/season.js';
 import { MONTHS, niceDay, niceRange, shiftDay, weekdayOf } from '../core/dates.js';
 import { headCoachOf } from '../core/people.js';
-import { round } from '../core/stats.js';
+import { lastResults } from '../core/reports.js';
 // The mark on every practice quality bar: a reference line, not a grade; the Head Coach decides whether it stays.
 import { PQ_TARGET } from '../core/milestones.js';
 
@@ -23,19 +23,14 @@ export function placeLabels(xs, w = LABEL_W) {
   }
   return out;
 }
-// A team's last n sessions, oldest first: { k: 'w' | 'd' | 'l' | 'p', points?, date, partner, result }.
-export function lastResults(reports, title, n = 5) {
-  return reports.filter((r) => r.title === title && r.result).sort((a, b) => a.date.localeCompare(b.date) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''))).slice(-n)
-    .map((r) => { const R = r.result; const base = { date: r.date, partner: r.partner };
-      return R.mode === 'points' ? { ...base, k: 'p', points: R.played ? round(R.points / R.played, 1) : null, result: `${R.points} / ${R.played}` }
-        : { ...base, k: R.won > R.lost ? 'w' : R.won < R.lost ? 'l' : 'd', result: `${R.won}-${R.lost}${R.drawn ? `-${R.drawn}` : ''}` }; });
-}
 // Sessions a day over the last seven days: reports, plus sessions held without one (a session with its report counts once).
 export function weekOf(title, { reports = [], scrims = [] }, asOf) {
   const linked = new Set(reports.map((r) => r.scrimId).filter(Boolean));
   const days = [...reports.filter((r) => r.title === title).map((r) => r.date), ...scrims.filter((s) => s.title === title && s.status === 'done' && !linked.has(s.id) && !s.dailyReport?.fromReport).map((s) => s.date)];
   return Array.from({ length: 7 }, (_, i) => shiftDay(asOf, i - 6)).map((day) => ({ day, n: days.filter((d) => d === day).length }));
 }
+
+export { lastResults };
 
 export function squadUi({ S, esc, tag, reviewLine = () => '' }) {
   const T = (en, id) => (S.lang === 'id' ? id : en);
