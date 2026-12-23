@@ -11,6 +11,7 @@
 // - MLBB: Draft Pick; Dota 2: Captains Mode.
 import { MAPS as PUBGM_MAPS } from '../pubgm/screenshot.js';
 import { extraBy } from './titles.js';
+import { cleanMoments } from './moments.js';
 
 export const CS2_MAPS = ['Ancient', 'Anubis', 'Cache', 'Dust II', 'Inferno', 'Mirage', 'Nuke'];
 export const PUBGM_POINTS = [10, 6, 5, 4, 3, 2, 1, 1];
@@ -42,6 +43,8 @@ const whole = (v, label, hi, lo = 0) => { const n = Number(v); need(!blank(v) &&
 export function cleanRows(title, rows) {
   const kind = rowKind(title); if (!kind || !Array.isArray(rows)) return [];
   const out = [];
+  // V1.65 key moments (src/core/moments.js) travel with their row; they are checked against its score.
+  const km = (x, row, label) => { const m = cleanMoments(title, x.m, row, label); return Object.keys(m).length ? { m } : {}; };
   rows.slice(0, 12).forEach((r, i) => {
     const n = i + 1; const x = r || {};
     if (kind === 'cs') {
@@ -49,12 +52,12 @@ export function cleanRows(title, rows) {
       const map = snapMap(x.map); need(map, `Map ${n}: pick a map from the Active Duty pool.`);
       const us = whole(x.us, `Map ${n}: rounds won`, 40); const them = whole(x.them, `Map ${n}: rounds lost`, 40);
       const ct = blank(x.ct) ? null : whole(x.ct, `Map ${n}: CT rounds won`, us);
-      out.push({ map, us, them, ...(ct != null ? { ct } : {}), ot: us + them > 24 });
+      out.push({ map, us, them, ...(ct != null ? { ct } : {}), ot: us + them > 24, ...km(x, { us, them }, `Map ${n}`) });
     } else if (kind === 'br') {
       if ([x.place, x.kills].every(blank)) return;
       const place = whole(x.place, `Match ${n}: placement`, 16, 1); const kills = whole(x.kills, `Match ${n}: eliminations`, 80);
       const map = BR_MAPS[title].includes(x.map) ? x.map : '';
-      out.push({ ...(map ? { map } : {}), place, kills, pts: placementPoints(place) + kills });
+      out.push({ ...(map ? { map } : {}), place, kills, pts: placementPoints(place) + kills, ...km(x, null, `Match ${n}`) });
     } else if (kind === 'foot') {
       if ([x.us, x.them].every(blank)) return;
       const us = whole(x.us, `Match ${n}: goals for`, 30); const them = whole(x.them, `Match ${n}: goals against`, 30);
@@ -65,11 +68,11 @@ export function cleanRows(title, rows) {
         row.penUs = whole(x.penUs, `Match ${n}: penalties scored`, 30); row.penThem = whole(x.penThem, `Match ${n}: penalties conceded`, 30);
         need(row.penUs !== row.penThem, `Match ${n}: a shoot-out has a winner.`);
       }
-      out.push(row);
+      out.push({ ...row, ...km(x, row, `Match ${n}`) });
     } else {
       if ([x.side, x.res].every(blank)) return;
       need(['win', 'loss'].includes(x.res), `Game ${n}: pick win or loss.`);
-      out.push({ ...(MOBA_SIDES[title]?.includes(x.side) ? { side: x.side } : {}), res: x.res });
+      out.push({ ...(MOBA_SIDES[title]?.includes(x.side) ? { side: x.side } : {}), res: x.res, ...km(x, null, `Game ${n}`) });
     }
   });
   return out;

@@ -8,3 +8,10 @@ MLBB hero portraits under `public/mlbb-icons/` are game artwork, not covered by 
 - English language data: https://github.com/naptha/tessdata
 - Official MLBB catalogue: https://www.mobilelegends.com/
 - Mobile Legends Wiki: https://mobile-legends.fandom.com/
+
+# Match data behind the CS2 model
+
+The starting numbers of the CS2 and CS2 Women models (`src/core/model_world.js`, `research_notes/models/cs2_esta.json`) were computed from ESTA, the Esports Trajectory and Actions dataset by Peter Xenopoulos and Claudio Silva (2022), licence CC BY-SA 4.0. The dataset itself is not part of this repository; the counts and weights derived from it are shared under the same licence.
+
+- ESTA: https://github.com/pnxenopoulos/esta, https://arxiv.org/abs/2209.09861
+- CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/

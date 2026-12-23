@@ -1,0 +1,309 @@
+// V1.65 Seven models, one per team: what wins this game, how far we are from a champion, what we do ourselves, and what
+// to practise first. Each starts from what the world knows (src/core/model_world.js) and learns again in the browser,
+// from the hub's own records, every time a report is saved. Nothing is stored and nothing new is asked about athletes.
+// Words used here: an "observation" is one game, map or match with its result and what is known about it; a "factor" is
+// something that happens in a game and can be practised.
+import { WORLD } from './model_world.js';
+import { momentsOf, momentValue, hasMoments } from './moments.js';
+import { rowKind, rowResult, placementPoints } from './comp_rows.js';
+import { latestGames } from './capture.js';
+import { localDay, shiftDay } from './dates.js';
+import { fitLogit, fitLinear, chance, sigmoid, rate, above, average, mapChance, goalOdds, grade, phi, Z80 } from './learn.js';
+
+const LEVEL = { 'Tier 1 international': 1.5, 'Tier 1 domestic': 0.5, 'Tier 2': -0.5, 'Academy / amateur': -1.5 };
+const PRIOR = { own: [0, 0.6], level: [-0.35, 0.2] };     // our own strength, and what a stronger partner costs per step
+export const RECENT = 30;                                 // our own rate: the last 30 games in which the moment was noted
+export const MIN_OWN = 5;                                 // fewer noted games than this: not measured yet
+const HALF = 12;                                          // CS2: rounds in a half
+const byTime = (a, b) => a.date.localeCompare(b.date) || String(a.at).localeCompare(String(b.at)) || a.no - b.no;
+const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+
+// ---------------------------------------------------------------- from records to observations
+// Moments of a public Dota 2 match (reduced OpenDota record), seen from one side. "Even" is a lead too small to call.
+export function dotaMoments(m, radiant) {
+  const s = radiant ? 1 : -1; const out = {}; const state = (v, even) => (v == null ? null : v * s > even ? 'ahead' : v * s < -even ? 'behind' : 'even');
+  if (m.gadv?.length > 10) out.lanes10 = state(m.gadv[10], 1000);
+  if (m.gadv?.length > 20) out.nw20 = state(m.gadv[20], 2000);
+  const obj = m.obj || []; const mine = radiant ? 2 : 3;
+  const tower = obj.find((o) => o[1] === 'building_kill' && /tower/.test(o[2])); if (tower) out.tower1 = tower[2].includes('goodguys') === radiant ? 'them' : 'us';
+  const first = (type) => obj.find((o) => o[1] === type);
+  const rosh = first('CHAT_MESSAGE_ROSHAN_KILL'); if (rosh) out.rosh1 = +rosh[3] === mine ? 'us' : 'them';
+  const torm = first('CHAT_MESSAGE_MINIBOSS_KILL'); if (torm) out.torm1 = +torm[3] === mine ? 'us' : 'them';
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v));
+}
+
+// data: { reports, games, notes (scouting records), partners, pubgm: { rows, team, points }, dota: { matches, accounts } }.
+// Every game of the title we know the result of, oldest first; opponents' matches from video carry their nation in `who`.
+export function observations(title, data = {}) {
+  const kind = rowKind(title); const out = []; const reports = (data.reports || []).filter((r) => r.title === title && r.result);
+  const notes = (data.notes || []).filter((n) => n.title === title); const levels = Object.fromEntries((data.partners || []).filter((p) => p.title === title).map((p) => [String(p.name).toLowerCase(), p.level]));
+  const all = (data.games || []).filter((g) => g.title === title); const old = Object.fromEntries(all.map((g) => [g.id, g]));
+  const later = {}; for (const n of notes) if (n.kind === 'moments' && n.ref) later[n.ref] = { ...later[n.ref], ...n.moments };
+  // A corrected game has a new id: moments noted for the version before still belong to it.
+  const noted = (g) => { let m = {}; const seen = new Set(); for (let x = g; x && !seen.has(x.id); x = old[x.supersedes]) { seen.add(x.id); m = { ...(x.moments || {}), ...(later[x.id] || {}), ...m }; } return m; };
+  const byReport = {}; for (const g of latestGames(all)) (byReport[g.reportId] ||= []).push(g);
+  const base = (r, no) => {
+    const level = r.partnerLevel || levels[String(r.partner).toLowerCase()] || '';
+    return { title, who: 'us', reportId: r.id, date: r.date, at: r.createdAt || '', no, partner: r.partner, level, lv: LEVEL[level] ?? 0, time: r.time || '', minutes: r.minutes ?? null, effort: r.effort ?? null, full: r.roster === 'Full national roster' ? 1 : r.roster === 'Partial roster / stand-ins' ? 0 : null, side: 0, m: {} };
+  };
+  for (const r of reports) {
+    const gs = (byReport[r.id] || []).sort((a, b) => a.gameNo - b.gameNo); const rows = r.rows || [];
+    if (kind === 'moba' && gs.length) {
+      for (const g of gs) {
+        const ours = g.players.filter((p) => p.team === 'ours'); const d = ours.map((p) => num(p.stats?.deaths)).filter((x) => x != null);
+        const first = g.pickOrder || (g.firstPick ? (g.firstPick === g.ourSide ? 'FP' : 'SP') : '');
+        const deaths = d.length === 5 ? d.reduce((a, b) => a + b, 0) : num(g.opponentTeamKills);
+        out.push({ ...base(r, g.gameNo), id: g.id, y: g.result === 'win' ? 1 : 0, m: { ...(rows[g.gameNo - 1]?.m || {}), ...noted(g) }, side: sideOf(title, first, g.mapSide), first, map: g.mapVariant || '',
+          deaths: deaths == null ? null : title === 'Dota 2' ? deaths / 5 : deaths, len: g.durationS ?? null, heroes: ours.map((p) => p.hero).filter(Boolean),
+          theirs: g.players.filter((p) => p.team !== 'ours').map((p) => p.hero).filter(Boolean), bansOurs: (g.draft || []).filter((a) => a.action === 'ban' && a.team === 'ours').map((a) => a.hero), bansTheirs: (g.draft || []).filter((a) => a.action === 'ban' && a.team !== 'ours').map((a) => a.hero) });
+      }
+    } else if (rows.length) {
+      rows.forEach((x, i) => {
+        const id = `${r.id}#${i + 1}`; const o = { ...base(r, i + 1), id, m: { ...(x.m || {}), ...(later[id] || {}) }, map: x.map || '' };
+        if (kind === 'br') { out.push({ ...o, y: null, place: x.place, kills: x.kills, pts: x.pts ?? placementPoints(x.place) + x.kills }); return; }
+        const res = rowResult(title, x); Object.assign(o, { y: res === 'win' ? 1 : res === 'loss' ? 0 : 0.5 });
+        if (kind === 'moba') out.push({ ...o, side: sideOf(title, '', x.side) });
+        else out.push({ ...o, us: x.us, them: x.them, ct: x.ct ?? null, extra: x.extra || '' });
+      });
+    } else if (r.result.mode === 'wl') {
+      const add = (n, y) => { for (let i = 0; i < n; i++) out.push({ ...base(r, 0), id: `${r.id}~${y}${i}`, y, bare: true }); };
+      add(r.result.won || 0, 1); add(r.result.lost || 0, 0); add(r.result.drawn || 0, 0.5);
+    } else for (let i = 0; i < (r.result.played || 0); i++) out.push({ ...base(r, 0), id: `${r.id}~${i}`, y: null, pts: r.result.points / r.result.played, bare: true });
+  }
+  if (kind === 'br' && data.pubgm?.team) for (const r of data.pubgm.rows.filter((x) => x.team === data.pubgm.team && x.placement)) {
+    const f = (v, yes, no) => (v === '' || v == null ? null : Number(v) ? yes : no);
+    const m = { drop: f(r.drop_contested, 'hot', 'free'), car: f(r.vehicle_by_3min, 'yes', 'no'), zone: /^early/.test(r.zone_entry) ? 'early' : /^(late|forced)/.test(r.zone_entry) ? 'late' : null };
+    out.push({ title, who: 'us', id: `log-${r.match_id}`, reportId: '', date: String(r.date || ''), at: String(r.match_id), no: 0, partner: r.event || '', level: '', lv: 0, time: '', minutes: null, effort: null, full: null, side: 0, y: null,
+      map: r.map || '', place: r.placement, kills: r.elims, pts: data.pubgm.points ? data.pubgm.points(r) : placementPoints(r.placement) + r.elims, m: Object.fromEntries(Object.entries(m).filter(([, v]) => v)) });
+  }
+  if (title === 'Dota 2' && data.dota) for (const x of data.dota.matches || []) {
+    const mine = (x.pl || []).filter((p) => data.dota.accounts?.has(p.acc)); const rad = mine.filter((p) => p.slot < 128).length; const us = Math.max(rad, mine.length - rad);
+    const side = us >= 4 ? rad >= mine.length - rad : true; const team = (x.pl || []).filter((p) => (p.slot < 128) === side);
+    out.push({ title, who: us >= 4 ? 'us' : 'other', id: `od-${x.id}`, reportId: '', date: new Date(x.start * 1000).toISOString().slice(0, 10), at: String(x.start), no: 0, partner: (side ? x.dteam : x.rteam) || '', level: '', lv: 0, time: '', minutes: null, effort: null, full: us >= 4 ? 1 : null,
+      side: side ? 1 : -1, y: x.rw === side ? 1 : 0, m: dotaMoments(x, side), map: '', len: x.dur, deaths: us >= 4 && team.length === 5 ? team.reduce((a, p) => a + (p.d || 0), 0) / 5 : null, public: true });
+  }
+  for (const n of notes) if (n.kind === 'rival_game' && !n.retired) out.push({ title, who: n.nation, id: n.id, reportId: '', date: n.date, at: n.at || '', no: 0, partner: n.vs || '', level: '', lv: 0, time: '', minutes: null, effort: null, full: null,
+    side: sideOf(title, n.first || '', n.side), first: n.first || '', y: n.result === 'win' ? 1 : n.result === 'loss' ? 0 : n.result === 'draw' ? 0.5 : null, m: n.moments || {}, map: n.map || '', us: n.us ?? null, them: n.them ?? null, ct: n.ct ?? null, place: n.place ?? null, kills: n.kills ?? null,
+    pts: n.place ? placementPoints(n.place) + (n.kills || 0) : null, heroes: n.picks || [], bansOurs: n.bans || [], theirs: [], bansTheirs: [] });
+  return out.sort(byTime);
+}
+function sideOf(title, first, side) {
+  const w = WORLD[title]?.side; if (!w) return 0;
+  if (w.good === 'FP') return first === 'FP' ? 1 : first === 'SP' ? -1 : side === 'blue' ? 1 : side === 'red' ? -1 : 0;
+  return side === w.good ? 1 : ['radiant', 'dire', 'blue', 'red'].includes(side) ? -1 : 0;
+}
+
+// ---------------------------------------------------------------- CS2: rounds counted from the two scores and the taps
+export function csRounds(o) {
+  if (o.us == null || o.them == null) return null; const total = o.us + o.them; const c = { total };
+  if (o.m?.fk != null) { c.fk = o.m.fk; if (o.m.fkl != null) { c.fkw = o.m.fk - o.m.fkl; c.lost = total - o.m.fk; c.saved = o.us - c.fkw; } }
+  if (o.ct != null && ['CT', 'T'].includes(o.m?.start) && total > HALF) {
+    const extra = Math.max(0, total - 2 * HALF); const second = Math.min(total, 2 * HALF) - HALF;
+    c.ctr = (o.m.start === 'CT' ? HALF : second) + extra / 2; c.tr = total - c.ctr; c.ctw = Math.min(o.ct, c.ctr); c.tw = Math.min(o.us - c.ctw, c.tr);
+    c.halfUs = Math.min(HALF, o.m.start === 'CT' ? c.ctw : c.tw);   // rounds won in the first half (overtime left aside)
+  }
+  return c;
+}
+// Rounds of one map are not independent (momentum, money): on 673 maps first kills scattered 1.5 times as much as separate
+// coin throws would, so three rounds count as two.
+const SCATTER = 1.5;
+const SHARES = { fk: ['fk', 'total'], conv: ['fkw', 'fk'], sal: ['saved', 'lost'], ct: ['ctw', 'ctr'], t: ['tw', 'tr'] };
+function shareOf(f, obs) {
+  const [a, b] = SHARES[f.k]; let k = 0; let n = 0; let maps = 0;
+  for (const o of obs) { const c = csRounds(o); if (c && c[a] != null && c[b]) { k += c[a]; n += c[b]; maps++; } }
+  const r = rate(k / SCATTER, n / SCATTER, { mean: f.avg, strength: 30 });
+  return { ...r, k, n, raw: n ? k / n : null, games: maps };
+}
+
+// ---------------------------------------------------------------- what a moment is worth
+const own = (obs) => obs.filter((o) => o.who === 'us');
+const line = (o) => [o.who === 'us' ? 1 : 0, o.lv, o.side];
+const base = (w) => ({ mean: [PRIOR.own[0], PRIOR.level[0], w.side?.effect[0] ?? 0], sd: [PRIOR.own[1], PRIOR.level[1], w.side?.effect[1] ?? 0.01] });
+// The weight of one factor, judged after what happened before it: the whole worth of getting it, without giving it credit
+// for a lead the team already had. Only games in which it was noted teach it.
+function learnMoment(title, f, obs) {
+  const w = WORLD[title]; const defs = momentsOf(title); const def = defs.find((d) => d.k === f.k); const linear = w.engine === 'points';
+  const known = obs.filter((o) => momentValue(def, o.m[f.k]) != null && (linear ? o.pts != null && !o.bare : o.y != null));
+  if (linear) {
+    const fit = fitLinear(known.map((o) => ({ x: [1, momentValue(def, o.m[f.k])], y: o.pts })), { mean: [w.points.avg - f.effect[0] * 0.6, f.effect[0]], sd: [2.5, f.effect[1]] }, { noise: w.points.noise });
+    return { b: fit.mean[1], sd: fit.sd[1], lo: fit.mean[1] - Z80 * fit.sd[1], hi: fit.mean[1] + Z80 * fit.sd[1], n: known.length };
+  }
+  const before = w.factors.filter((x) => x.type === 'moment' && x.at < f.at); const p = base(w);
+  const prior = { mean: [...p.mean, ...before.map((x) => x.effect[0]), f.effect[0]], sd: [...p.sd, ...before.map((x) => x.effect[1]), f.effect[1]] };
+  const x = (o) => [...line(o), ...before.map((b) => momentValue(defs.find((d) => d.k === b.k), o.m[b.k]) ?? 0), momentValue(def, o.m[f.k])];
+  const fit = fitLogit(known.map((o) => ({ x: x(o), y: o.y })), prior); const j = prior.mean.length - 1; const b = fit.mean[j]; const sd = fit.sd[j];
+  return { b, sd, p: sigmoid(b), lo: sigmoid(b - Z80 * sd), hi: sigmoid(b + Z80 * sd), n: known.length };
+}
+// Plain counts a coach can check by hand: games with it and games without it.
+function counts(title, f, obs) {
+  const def = momentsOf(title).find((d) => d.k === f.k); const c = { has: { n: 0, won: 0, pts: 0 }, not: { n: 0, won: 0, pts: 0 }, even: { n: 0, won: 0, pts: 0 } };
+  for (const o of obs) { const v = momentValue(def, o.m[f.k]); if (v == null || o.bare) continue; const g = v === 1 ? c.has : def.kind === 'flag' || v === -1 ? c.not : c.even; if (o.y == null && o.pts == null) continue; g.n++; g.won += o.y ?? 0; g.pts += o.pts ?? 0; }
+  return c;
+}
+const winsFor = (a) => 100 * a;   // wins in 100 games
+
+// ---------------------------------------------------------------- the model
+export function gameModel(title, data, { asOf = localDay(), obs = null } = {}) {
+  const w = WORLD[title]; if (!w) return null;
+  const all = (obs || observations(title, data)).filter((o) => o.date <= asOf); const ours = own(all); const noted = ours.filter((o) => hasMoments(o.m));
+  const defs = momentsOf(title); const factors = [];
+  const shares = Object.fromEntries(w.factors.filter((f) => f.type === 'share').map((f) => [f.k, shareOf(f, ours.slice(-RECENT))]));
+  const avgs = {}; for (const f of w.factors.filter((x) => x.type === 'avg')) {
+    const xs = ours.filter((o) => !o.bare).map((o) => valueOf(f, o)).filter((v) => v != null).slice(-RECENT); avgs[f.k] = average(xs, { mean: f.avg, sd: f.spread, strength: 4 });
+  }
+  for (const f of w.factors) {
+    const x = { ...f, note: f.champ.note || null };
+    if (f.type === 'share') {
+      const r = shares[f.k]; x.us = { v: r.p, lo: r.lo, hi: r.hi, raw: r.raw, k: r.k, n: r.n, games: r.games }; x.sure = 1 - above(r, f.champ.v); x.measured = r.games >= 3;
+      const c = shares.conv?.p ?? 0.75; const s = shares.sal?.p ?? 0.25; const fk = shares.fk?.p ?? 0.5;
+      const per = { fk: c - s, conv: fk, sal: 1 - fk, ct: 0.5, t: 0.5 }[f.k];
+      const worth = (d) => winsFor(mapChance(Math.min(0.95, 0.5 + per * d)) - 0.5); x.worth10 = worth(0.1); x.gain = x.measured ? worth(Math.max(0, f.champ.v - r.p)) : null; x.top = worth(f.champ.v - f.avg);
+    } else if (f.type === 'avg') {
+      const a = avgs[f.k]; const up = f.better === 'up' ? 1 : -1; x.us = { v: a.v, lo: a.lo, hi: a.hi, raw: a.raw, n: a.n, games: a.n }; x.measured = a.n >= MIN_OWN; x.sure = a.n ? phi(up * (f.champ.v - a.v) / a.s) : 0.5;
+      const d = Math.max(0, up * (f.champ.v - a.v));
+      if (f.late) { x.gain = null; x.top = 0; } else if (w.engine === 'points') { x.gain = x.measured ? d * f.worth : null; x.top = Math.abs(f.champ.v - f.avg) * f.worth; }
+      else if (w.engine === 'goals') {
+        const now = [avgs.gf.v, avgs.ga.v]; const half = (g, c) => { const o = goalOdds(Math.max(0.05, g), Math.max(0.05, c)); return o.win + o.draw / 2; };
+        const better = f.k === 'gf' ? [Math.max(now[0], f.champ.v), now[1]] : [now[0], Math.min(now[1], f.champ.v)];
+        x.gain = x.measured ? winsFor(half(...better) - half(...now)) : null; x.top = winsFor(half(f.k === 'gf' ? f.champ.v : 1.4, f.k === 'ga' ? f.champ.v : 1.4) - 0.5);
+      }
+    } else {
+      const def = defs.find((d) => d.k === f.k); const seen = ours.filter((o) => momentValue(def, o.m[f.k]) != null).slice(-RECENT);
+      // "Even" games are half a game each way for a state (gold level at 8:00); a goal nobody scored is left out.
+      const v = seen.map((o) => momentValue(def, o.m[f.k])).filter((z) => !(def.kind === 'who' && z === 0)); const k = v.reduce((a, z) => a + (def.kind === 'flag' ? z : (z + 1) / 2), 0);
+      const r = rate(k, v.length, { mean: 0.5, strength: 4 }); x.learned = learnMoment(title, f, all); x.counts = counts(title, f, ours); x.others = counts(title, f, all.filter((o) => o.who !== 'us'));
+      x.us = { v: r.p, lo: r.lo, hi: r.hi, raw: r.raw, k, n: v.length, games: v.length }; x.measured = v.length >= MIN_OWN; x.sure = 1 - above(r, f.champ.v);
+      const swing = w.engine === 'points' ? x.learned.b : winsFor(2 * x.learned.p - 1); x.swing = swing;
+      x.gain = x.measured ? Math.max(0, (f.champ.v - r.p) * swing) : null; x.top = Math.max(0, (f.champ.v - 0.5) * swing);
+    }
+    // Where we stand: at the champion's level, close to it (the range reaches it), or below it.
+    const up = f.type === 'avg' && f.better === 'down' ? -1 : 1;
+    x.state = !x.measured ? 'unknown' : up * (x.us.v - f.champ.v) >= 0 ? 'champion' : (up > 0 ? x.us.hi >= f.champ.v : x.us.lo <= f.champ.v) ? 'close' : 'below';
+    factors.push(x);
+  }
+  const measured = factors.filter((f) => f.measured); const order = [...factors].filter((f) => !f.late).sort((a, b) => (b.gain ?? -1) - (a.gain ?? -1) || b.top - a.top);
+  return {
+    title, asOf, engine: w.engine, name: w.name, how: w.how, unit: w.unit, world: w, factors, order, obs: all, ours,
+    first: order.filter((f) => f.gain != null && f.gain > (w.engine === 'points' ? 0.15 : 0.5)), unknown: order.filter((f) => !f.measured),
+    at: { champion: measured.filter((f) => f.state === 'champion').length, close: measured.filter((f) => f.state === 'close').length, of: factors.length, measured: measured.length },
+    own: { games: ours.length, noted: noted.length, need: w.need, ready: Math.min(1, noted.length / w.need), won: ours.reduce((a, o) => a + (o.y ?? 0), 0), pts: ours.length && w.engine === 'points' ? ours.reduce((a, o) => a + (o.pts || 0), 0) / ours.length : null, last: ours.at(-1)?.date || null },
+    rivals: all.filter((o) => o.who !== 'us' && o.who !== 'other').length, others: all.filter((o) => o.who === 'other').length,
+  };
+}
+export function valueOf(f, o) {
+  if (f.k === 'deaths') return o.deaths ?? null; if (f.k === 'kills') return o.kills ?? null; if (f.k === 'place') return o.place ? placementPoints(o.place) : null;
+  if (f.k === 'gf') return o.us ?? null; if (f.k === 'ga') return o.them ?? null; return null;
+}
+
+// ---------------------------------------------------------------- reading one game, and the model's own exam
+// All moments of a game together. What came late already carries part of what came early, so the early ones weigh less here.
+function reader(title, obs) {
+  const w = WORLD[title]; const defs = momentsOf(title);
+  if (w.engine === 'points') {
+    const fs = w.factors.filter((f) => f.type === 'moment'); const x = (o) => [1, ...fs.map((f) => { const v = momentValue(defs.find((d) => d.k === f.k), o.m[f.k]); return v == null ? 0 : v - 0.6; })];
+    const rows = obs.filter((o) => o.pts != null && !o.bare); const fit = fitLinear(rows.map((o) => ({ x: x(o), y: o.pts })), { mean: [w.points.avg, ...fs.map((f) => f.effect[0] * 0.7)], sd: [2, ...fs.map((f) => f.effect[1])] }, { noise: w.points.noise });
+    return { fit, x, keys: fs.map((f) => f.k), offset: 1 };
+  }
+  const p = base(w);
+  if (w.engine === 'rounds') {
+    const fk = w.factors.find((f) => f.k === 'fk'); const fs = w.factors.filter((f) => f.type === 'moment');
+    const x = (o) => { const c = csRounds(o); return [...line(o).slice(0, 2), ...fs.map((f) => momentValue(defs.find((d) => d.k === f.k), o.m[f.k]) ?? 0), c?.fk != null ? (c.fk / c.total - 0.5) * 10 : 0]; };
+    const rows = obs.filter((o) => o.y != null && !o.bare);
+    return { fit: fitLogit(rows.map((o) => ({ x: x(o), y: o.y })), { mean: [0, PRIOR.level[0], ...fs.map((f) => f.reader[0]), fk.reader[0]], sd: [PRIOR.own[1], PRIOR.level[1], ...fs.map((f) => f.reader[1]), fk.reader[1]] }), x, keys: [...fs.map((f) => f.k), 'fk'], offset: 2 };
+  }
+  const fs = w.factors.filter((f) => f.type === 'moment').sort((a, b) => a.at - b.at); const last = fs.length - 1;
+  const x = (o) => [...line(o), ...fs.map((f) => momentValue(defs.find((d) => d.k === f.k), o.m[f.k]) ?? 0)];
+  const rows = obs.filter((o) => o.y != null && !o.bare);
+  return { fit: fitLogit(rows.map((o) => ({ x: x(o), y: o.y })), { mean: [...p.mean, ...fs.map((f, i) => f.effect[0] * (i === last ? 1 : 0.65))], sd: [...p.sd, ...fs.map((f) => f.effect[1])] }), x, keys: fs.map((f) => f.k), offset: 3 };
+}
+// What the model makes of one game: the chance its moments give, and which of them weighed most, for or against us.
+export function readGame(model, o, r = reader(model.title, model.obs)) {
+  const x = r.x(o); const parts = r.keys.map((k, i) => ({ k, w: x[i + r.offset] * r.fit.mean[i + r.offset] })).filter((z) => Math.abs(z.w) > 0.02).sort((a, b) => Math.abs(b.w) - Math.abs(a.w));
+  if (model.engine === 'points') return { pts: x.reduce((a, v, i) => a + v * r.fit.mean[i], 0), parts };
+  return { ...chance(r.fit, x), parts };
+}
+export const readerOf = (model) => reader(model.title, model.obs);
+
+// The exam: each session is called from what the model knew the day before, then learned from. Only games with moments.
+export function exam(title, obs, { max = 60 } = {}) {
+  const w = WORLD[title]; const linear = w.engine === 'points';
+  const test = obs.filter((o) => o.who !== 'other' && !o.bare && hasMoments(o.m) && (linear ? o.pts != null : o.y === 0 || o.y === 1)).slice(-max); const days = [...new Set(test.map((o) => o.date))]; const calls = [];
+  for (const day of days) {
+    const seen = obs.filter((o) => o.date < day); const r = reader(title, seen); const m = { title, engine: w.engine, obs: seen };
+    const before = seen.filter((o) => (linear ? o.pts != null : o.y === 0 || o.y === 1)); const usual = before.length ? before.reduce((a, o) => a + (linear ? o.pts : o.y), 0) / before.length : linear ? w.points.avg : 0.5;
+    for (const o of test.filter((t) => t.date === day)) { const c = readGame(m, o, r); calls.push(linear ? { id: o.id, date: day, y: o.pts, p: c.pts, usual } : { id: o.id, date: day, y: o.y, p: c.p, usual }); }
+  }
+  if (linear) { const n = calls.length; const miss = (k) => (n ? calls.reduce((a, c) => a + Math.abs(c[k] - c.y), 0) / n : null); return { linear, n, miss: miss('p'), simple: miss('usual'), calls }; }
+  const g = grade(calls); return { linear, ...g, simple: calls.reduce((a, c) => a + (c.usual === 0.5 ? 0.5 : (c.usual > 0.5) === (c.y === 1) ? 1 : 0), 0), calls };
+}
+
+// ---------------------------------------------------------------- where games are lost
+// The state half way (gold at 8:00 or 20:00, half-time, half score) against the end: beaten early, or a lead given away?
+export function turning(model) {
+  const key = { MLBB: 'gold8', 'MLBB Women': 'gold8', 'Dota 2': 'nw20', eFootball: 'ht' }[model.title]; const out = { ahead: { n: 0, won: 0 }, even: { n: 0, won: 0 }, behind: { n: 0, won: 0 }, n: 0, key: key || (model.engine === 'rounds' ? 'half' : '') };
+  if (model.engine === 'points') {
+    const g = [['top', 1, 4], ['mid', 5, 8], ['out', 9, 16]].map(([k, a, b]) => { const xs = model.ours.filter((o) => o.place >= a && o.place <= b); return { k, from: a, to: b, n: xs.length, pts: xs.reduce((s, o) => s + o.pts, 0) }; }); return { points: g, n: g.reduce((a, x) => a + x.n, 0) };
+  }
+  for (const o of model.ours) {
+    let s = o.m[key]; if (model.engine === 'rounds') { const c = csRounds(o); if (c?.halfUs == null) continue; s = c.halfUs > HALF / 2 ? 'ahead' : c.halfUs < HALF / 2 ? 'behind' : 'even'; }
+    if (!out[s] || o.y == null) continue; out[s].n++; out[s].won += o.y; out.n++;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- our own patterns
+// Every way of splitting our games is tried (side, game number, after a loss, length of the session, partner, map, hero …) and
+// judged with the partner's level taken into account. Few games are pulled towards "no difference", so a pattern has to earn it.
+// Trying many splits finds some by chance: in made-up seasons without any pattern, 60 games gave an "early sign" in about
+// every second report and a "clear" pattern in one report out of twenty. The page says so.
+export const PATTERN_MIN = 3;
+export const SURE = { early: 0.9, clear: 0.975 };
+const hour = (t) => { const m = /(\d{1,2})[:.]\d{2}/.exec(t || ''); return m ? Number(m[1]) : null; };
+function splits(title, obs) {
+  const w = WORLD[title]; const D = []; const add = (dim, val, test, applies = () => true) => D.push({ dim, val, test, applies }); const has = (f) => obs.filter(f).length;
+  const prev = new Map(); const days = [...new Set(obs.map((o) => o.date))].sort(); const rest = Object.fromEntries(days.map((d, i) => [d, i ? Math.round((Date.parse(d) - Date.parse(days[i - 1])) / 864e5) : null]));
+  for (const o of obs) if (o.no > 1) { const p = obs.find((x) => x.reportId === o.reportId && x.no === o.no - 1); if (p && p.y != null) prev.set(o.id, p.y); }
+  if (w.side) { add('side', w.side.good, (o) => o.side === 1, (o) => o.side !== 0); }
+  if (w.engine === 'rounds') { add('start', 'CT', (o) => o.m.start === 'CT', (o) => !!o.m.start); add('ot', '', (o) => o.us + o.them > 2 * HALF, (o) => o.us != null); }
+  add('game', '1', (o) => o.no === 1, (o) => o.no > 0); add('game', '4+', (o) => o.no >= 4, (o) => o.no > 0);
+  add('after', 'loss', (o) => prev.get(o.id) === 0, (o) => prev.has(o.id));
+  add('long', '', (o) => o.minutes >= 180, (o) => o.minutes != null); add('hard', '', (o) => o.effort >= 8, (o) => o.effort != null);
+  add('rest', '', (o) => rest[o.date] >= 3, (o) => rest[o.date] != null); add('standin', '', (o) => o.full === 0, (o) => o.full != null);
+  add('night', '', (o) => (hour(o.time) ?? 0) >= 19, (o) => hour(o.time) != null);
+  if (obs.some((o) => o.len)) { const lens = obs.filter((o) => o.len).map((o) => o.len).sort((a, b) => a - b); const mid = lens[Math.floor(lens.length / 2)]; add('length', Math.round(mid / 60), (o) => o.len > mid, (o) => !!o.len); }
+  for (const map of new Set(obs.map((o) => o.map).filter(Boolean))) if (has((o) => o.map === map) >= PATTERN_MIN) add('map', map, (o) => o.map === map, (o) => !!o.map);
+  const heroes = {}; for (const o of obs) for (const h of o.heroes || []) heroes[h] = (heroes[h] || 0) + 1;
+  for (const [h, n] of Object.entries(heroes)) if (n >= 5) add('hero', h, (o) => o.heroes.includes(h), (o) => (o.heroes || []).length > 0);
+  const against = {}; for (const o of obs) for (const h of o.theirs || []) against[h] = (against[h] || 0) + 1;
+  for (const [h, n] of Object.entries(against)) if (n >= 4) add('against', h, (o) => o.theirs.includes(h), (o) => (o.theirs || []).length > 0);
+  const partners = {}; for (const o of obs) partners[o.partner] = (partners[o.partner] || 0) + 1;
+  for (const [p, n] of Object.entries(partners)) if (n >= 5) add('partner', p, (o) => o.partner === p);
+  return D;
+}
+export function patterns(model, { min = SURE.early, max = 6 } = {}) {
+  const linear = model.engine === 'points'; const obs = model.ours.filter((o) => !o.bare && (linear ? o.pts != null : o.y != null)); const out = [];
+  for (const s of splits(model.title, obs)) {
+    const on = obs.filter(s.applies); const yes = on.filter(s.test); const no = on.filter((o) => !s.test(o)); if (yes.length < PATTERN_MIN || no.length < PATTERN_MIN) continue;
+    const rows = on.map((o) => ({ x: [1, o.lv, s.test(o) ? 1 : 0], y: linear ? o.pts : o.y }));
+    const fit = linear ? fitLinear(rows, { mean: [model.world.points.avg, 0, 0], sd: [3, 1, 2] }, { noise: model.world.points.noise }) : fitLogit(rows, { mean: [0, PRIOR.level[0], 0], sd: [0.9, PRIOR.level[1], 0.6] });
+    const sure = phi(Math.abs(fit.mean[2]) / fit.sd[2]); if (sure < min) continue;
+    const sum = (xs) => xs.reduce((a, o) => a + (linear ? o.pts : o.y), 0);
+    out.push({ dim: s.dim, val: s.val, good: fit.mean[2] > 0, sure, strong: sure >= SURE.clear, b: fit.mean[2], yes: { n: yes.length, sum: sum(yes) }, no: { n: no.length, sum: sum(no) }, linear, ids: yes.map((o) => o.id) });
+  }
+  return out.sort((a, b) => b.sure - a.sure || Math.abs(b.b) - Math.abs(a.b)).slice(0, max);
+}
+
+// ---------------------------------------------------------------- learning over time
+// The same model as it stood `days` ago, against today: what it learned since then.
+export function sinceLast(title, data, { asOf = localDay(), days = 7, model = null } = {}) {
+  const now = model || gameModel(title, data, { asOf }); const then = gameModel(title, data, { asOf: shiftDay(asOf, -days), obs: now.obs });
+  const fresh = now.ours.filter((o) => o.date > then.asOf); const moved = [];
+  for (const f of now.factors) {
+    const g = then.factors.find((x) => x.k === f.k); if (!g.measured || !f.measured) continue;
+    const up = f.type === 'avg' && f.better === 'down' ? -1 : 1; const d = up * (f.us.v - g.us.v); const size = f.type === 'avg' ? Math.abs(d) / f.spread : Math.abs(d);
+    if (size >= (f.type === 'avg' ? 0.12 : 0.04)) moved.push({ k: f.k, f, from: g.us, to: f.us, better: d > 0, state: [g.state, f.state] });
+  }
+  return { days, games: fresh.length, noted: fresh.filter((o) => hasMoments(o.m)).length, moved: moved.sort((a, b) => Math.abs(b.to.v - b.from.v) - Math.abs(a.to.v - a.from.v)), first: [then.first[0]?.k || null, now.first[0]?.k || null] };
+}
+// Games that could still teach the model: saved, but without key moments.
+export const withoutMoments = (model, n = 12) => model.ours.filter((o) => !o.bare && !o.public && !String(o.id).startsWith('log-') && !hasMoments(o.m)).slice(-n).reverse();

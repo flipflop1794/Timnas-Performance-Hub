@@ -10,6 +10,7 @@
 // - Heroes are portraits (often skins): only "sure" readings are filled in; otherwise the coach picks
 //   from the AI's candidates, earlier corrections and the player's own recent heroes.
 // - Dota (and MLBB's Data tab) spread a game over two screens: a second screenshot merges into the first.
+import { cleanMoments, hasMoments } from './moments.js';
 import { CAPTURE_GAMES, GAME_SIDES, MAP_SIDES, PLAYER_FIELDS, gameOf } from '../../supabase/functions/_shared/scrim_spec.js';
 import { isScrimLog, scrimLogFields, scrimLogDraft, bansOf } from './scrim_log.js';
 
@@ -337,6 +338,7 @@ export function confirmGame(edited, { reportId = '', date, partner, gameNo, by, 
   need(new Set(named).size === named.length, 'The same roster player is on two rows.');
   const heroesUsed = players.map((p) => p.hero).filter(Boolean);
   need(new Set(heroesUsed).size === heroesUsed.length, 'The same hero is on two rows.');
+  const moments = cleanMoments(edited.title, edited.moments);   // V1.65 key moments (src/core/moments.js), all optional
   const score = Object.fromEntries(sides.map((s) => [s, players.filter((p) => p.side === s).reduce((a, p) => a + (p.stats.kills ?? 0), 0)]));
   const headerKills = (value, label) => {
     if (value === '' || value == null) return null;
@@ -355,7 +357,7 @@ export function confirmGame(edited, { reportId = '', date, partner, gameNo, by, 
     ourSide: edited.ourSide, mapSide, result: edited.result, durationS, score, players,
     ...(log ? { teamKills: headerKills(edited.teamKills, 'Team kills'), opponentTeamKills: headerKills(edited.opponentTeamKills, 'Opponent kills'), scanReview: edited.scanReview || null } : {}),
     draft: confirmedDraft, firstPick: log ? (log.pickOrder === 'FP' ? edited.ourSide : other) : draft?.firstPick || '',
-    ...(log ? { ...log, draftSource: 'scrim-log' } : {}),
+    ...(log ? { ...log, draftSource: 'scrim-log' } : {}), ...(hasMoments(moments) ? { moments } : {}),
     source: base ? 'screenshot' : 'manual', captureIds, externalMatchId: String(externalMatchId || '').replace(/\D/g, '').slice(0, 20),
     corrections: base ? corrections(base, edited, defs) : [],
     origin: 'operational', createdAt: new Date().toISOString(),
@@ -400,7 +402,7 @@ export function gameToProposal(g) {
   const sides = GAME_SIDES[g.game];
   const log = isScrimLog(g.title);
   return { title: g.title, game: g.game, sides, kind: 'saved', ourSide: g.ourSide, winner: '', result: g.result, mapSide: g.mapSide || '', durationS: g.durationS, score: g.score || {}, teamNames: {},
-    ...(log ? { pickOrder: g.pickOrder || '', mapVariant: g.mapVariant || '', notes: g.notes || '', vod: g.vod || '', bans: bansOf(g), teamKills: g.teamKills ?? null, opponentTeamKills: g.opponentTeamKills ?? null, scanReview: g.scanReview || null } : {}),
+    ...(log ? { pickOrder: g.pickOrder || '', mapVariant: g.mapVariant || '', notes: g.notes || '', vod: g.vod || '', bans: bansOf(g), teamKills: g.teamKills ?? null, opponentTeamKills: g.opponentTeamKills ?? null, scanReview: g.scanReview || null } : {}), ...(g.moments ? { moments: { ...g.moments } } : {}),
     players: g.players.map((p) => ({ side: p.side, slot: p.slot, pick: p.pick ?? p.slot, nameSeen: p.nameSeen, player: p.player, hero: p.hero, aiHero: p.aiHero || '', candidates: [], mvp: p.mvp, stats: { ...p.stats }, flags: [] })), issues: [] };
 }
 

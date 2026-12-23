@@ -1,0 +1,163 @@
+{
+ "source": "ESTA dataset, Xenopoulos and Silva (2022), CC BY-SA 4.0, https://github.com/pnxenopoulos/esta, data/lan",
+ "made_by": "tools/models/train_cs.py",
+ "files": 680,
+ "maps": 673,
+ "left_out": 7,
+ "rounds": 18046,
+ "events": 11,
+ "worth_after_what_came_before": {
+  "p1": [
+   0.463,
+   0.079
+  ],
+  "p2": [
+   0.273,
+   0.08
+  ]
+ },
+ "weights": {
+  "p1": [
+   0.386,
+   0.102
+  ],
+  "p2": [
+   0.151,
+   0.102
+  ],
+  "fk_per_10_points": [
+   1.716,
+   0.14
+  ]
+ },
+ "weights_first_kill_as_sign": {
+  "p1": [
+   0.447,
+   0.097
+  ],
+  "p2": [
+   0.19,
+   0.096
+  ],
+  "fk": [
+   1.36,
+   0.104
+  ]
+ },
+ "exam_on_events_left_out": {
+  "maps": 673,
+  "right": 0.78,
+  "first_pistol_alone": 0.614,
+  "log_loss": 0.4485,
+  "calibration": [
+   [
+    0.08,
+    0.1,
+    182
+   ],
+   [
+    0.29,
+    0.31,
+    100
+   ],
+   [
+    0.5,
+    0.51,
+    109
+   ],
+   [
+    0.69,
+    0.66,
+    122
+   ],
+   [
+    0.92,
+    0.93,
+    160
+   ]
+  ]
+ },
+ "everybody": {
+  "maps": 1346,
+  "won": 0.5,
+  "fk": 0.5,
+  "conv": 0.7499,
+  "sal": 0.2501,
+  "ct": 0.5565,
+  "t": 0.4435,
+  "p1": 0.5,
+  "p2": 0.5,
+  "traded": 0.3066,
+  "plant": 0.7619
+ },
+ "champions": {
+  "maps": 95,
+  "won": 0.8,
+  "fk": 0.5457,
+  "conv": 0.8012,
+  "sal": 0.3117,
+  "ct": 0.6167,
+  "t": 0.5407,
+  "p1": 0.6211,
+  "p2": 0.5368,
+  "traded": 0.2888,
+  "plant": 0.8178
+ },
+ "champion_events": 7,
+ "counts": {
+  "more_first_kills_won": [
+   488,
+   610
+  ],
+  "first_pistol_won": [
+   413,
+   673
+  ],
+  "second_pistol_won": [
+   377,
+   673
+  ],
+  "both_pistols_won": [
+   221,
+   325
+  ],
+  "round_won_after_losing_first_player_traded": [
+   2124,
+   5527
+  ],
+  "round_won_after_losing_first_player_not_traded": [
+   2385,
+   12502
+  ],
+  "map_won_by_half_time_lead": {
+   "1": [
+    106,
+    198
+   ],
+   "3": [
+    102,
+    139
+   ],
+   "5": [
+    104,
+    125
+   ],
+   "7": [
+    91,
+    101
+   ],
+   "9": [
+    50,
+    51
+   ],
+   "11": [
+    47,
+    47
+   ],
+   "13": [
+    12,
+    12
+   ]
+  }
+ }
+}
