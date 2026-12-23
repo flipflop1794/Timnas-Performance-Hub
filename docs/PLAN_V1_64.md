@@ -28,6 +28,7 @@ The aim is option A of the report of 23 December: **get it used**. The checks ar
 | 9b | Rivals of the coming events can be scouted, not only the nations that were at WEC 2026 | 15 | A note about any nation on the calendar can be saved |
 | 9c | Pages for the seven SEA Games titles the hub does not cover, shown once the calendar says Indonesia enters them | 5 | Setting an event to "Enters" opens the team for everyone, without a new version of the site |
 | 10 | Accessibility and keyboard check on every page | 18 | No serious finding left, and every form can be filled without a mouse |
+| 10b | Draft Room with hero portraits, in Indonesian while the clock runs | 18 | Every hero has a portrait, no name breaks inside a word from 360 px up |
 | 11 | One page per athlete, from what is already recorded | 8 | A coach sees the last sessions, the notes and the open tasks of one player on one page |
 | 12 | Who can train today: one tap per player, seen by the coach, without a health reason | 9 | Off until the database update; no medical detail anywhere on it |
 | 13 | Match day without internet: the pages of match day stay on the device | 17 | The page opens with the network off, and says how old it is |

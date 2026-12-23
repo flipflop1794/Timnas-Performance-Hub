@@ -721,7 +721,15 @@ div.wr-row{cursor:default}.wr-txt{flex:1;display:flex;flex-direction:column;min-
 .dr-side.blue .dr-side-h{color:var(--side-blue)}.dr-side.red .dr-side-h{color:var(--side-red)}
 .dr-lab{font-size:12.5px;font-weight:600;color:var(--muted)}
 .dr-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
-.dr-slot{display:flex;align-items:center;justify-content:center;min-height:44px;padding:4px;border:1px dashed var(--line-2);border-radius:6px;background:var(--sunk);color:var(--ink);font-size:12.5px;font-weight:600;line-height:1.15;text-align:center;overflow-wrap:anywhere}
+.dr-slot{display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;min-height:44px;padding:4px;border:1px dashed var(--line-2);border-radius:6px;background:var(--sunk);color:var(--ink);font-size:12.5px;font-weight:600;line-height:1.15;text-align:center;overflow-wrap:anywhere}
+/* A hero's portrait: in the draft board above its name, elsewhere small beside it. */
+.hp{flex:none;width:24px;height:24px;border-radius:50%;object-fit:cover;background:var(--sunk)}
+.hn{display:inline-flex;align-items:center;gap:7px;vertical-align:middle}.hns{display:flex;flex-wrap:wrap;gap:6px 12px}
+.dr-slot .hp{width:min(100%,56px);height:auto;aspect-ratio:1}.dr-board:has(.hp) .dr-slot{min-height:84px}
+.dr-slots.ban .hp{filter:grayscale(1);opacity:.62}
+@media (max-width:1100px){.dr-slot{padding:4px 1px;font-size:11.5px}.dr-slot.long{font-size:10.5px;letter-spacing:-.02em}}
+@media (max-width:640px){.dr-slot .hp{width:min(100%,46px)}.dr-board:has(.hp) .dr-slot{min-height:72px}}
+@media (max-width:380px){.dr-side{padding:14px 9px}.dr-slots{gap:3px}}
 .dr-slot.on{border-style:solid;background:var(--raised)}.dr-slots.pick .dr-slot.on{border-color:var(--ink-3)}
 .dr-slots.ban .dr-slot.on{color:var(--muted);text-decoration:line-through}.dr-slot.lost{color:var(--faint);font-weight:500;text-decoration:none!important}
 .dr-turn{border-top:4px solid var(--side-blue)}.dr-turn.red{border-top-color:var(--side-red)}

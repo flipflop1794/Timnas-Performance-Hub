@@ -95,6 +95,7 @@ import { liveEntry, liveOf, liveSummary, opponentBrief, preMatchBrief, approveBr
 import { BRAIN_MAX, planBrainMaterial, checkReply, sessionText } from '../core/brainstorm.js';
 import { numbersIn, numbersOk, grounded, aiFeedback, aiEdit, feedbackFor, feedbackStats, FEEDBACK_RATINGS } from '../core/ai_feedback.js';
 import { draftRoomUi } from './draftroom_ui.js';
+import { dropBroken } from './hero_pic.js';
 import { pelatnasUi } from './pelatnas_ui.js';
 import { squadUi } from './squad_ui.js';
 import { roadmapUi } from './roadmap_ui.js';
@@ -197,7 +198,7 @@ let SN = null;
 const snUi = () => (SN ||= seasonUi({ S, esc, tag, banner, setMsg, render, meName, today: () => localDay(), canEdit: () => S.mode !== 'demo' && canSetDates(), stored: () => !!FEAT.reviews, when: (e) => sqUi().when(e), teamTab: (t) => TEAM_TAB[t],
   saveDoc: async (doc) => { if (S.db) await S.db.doc('config/season').set(doc); S.season = doc; applySeason(doc); } }));
 let DR = null;
-const drUi = () => (DR ||= draftRoomUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, focus: () => focusOn(), HUB_USER, CAN_APPROVE }));
+const drUi = () => (DR ||= draftRoomUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, focus: () => focusOn(), HUB_USER, CAN_APPROVE, pictures: !!PLATFORM }));
 let PL = null;
 let CP = null;
 // V1.20 coach AI (src/hub/coach_ai_ui.js): weekly leadership summary, preparation packs, weaknesses, PUBGM screenshots.
@@ -3887,7 +3888,7 @@ document.addEventListener('keydown', (e) => {
   // Something drawn that works as a button (the points of the pain map) answers to Enter and the space bar like one.
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"]:not(button)')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return; }
   if (capEnter(e)) return; if (e.key === 'Enter' && e.target.id === 'dHero') $('#dLock')?.click(); else if (/^drHero$|^drDrillHero$/.test(e.target.id)) drUi().onKey(e); });
-window.addEventListener('hashchange', render); keepPlaces(window);
+window.addEventListener('hashchange', render); keepPlaces(window); dropBroken(document);
 // Forms are read by the hub, never sent by the browser: Enter in a field must not load the page again and lose what is
 // typed. (An onsubmit attribute would not do: the website's security rules block handlers written into the page.)
 document.addEventListener('submit', (e) => e.preventDefault(), true);

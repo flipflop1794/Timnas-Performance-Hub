@@ -6,9 +6,12 @@ import { latestGames } from '../core/capture.js';
 import { fieldOf } from '../core/workspace.js';
 import { owner, TITLES as WEC_TITLES } from '../core/staff.js';
 import * as D from '../core/draftroom.js';
+import { heroKey, heroPic } from './hero_pic.js';
 
 const SECTIONS = [['mock', 'Mock draft'], ['book', 'Draft books'], ['pools', 'Hero pools'], ['patterns', 'Draft patterns'], ['drills', 'Drills'], ['pro', 'Pro games']];
 const COLL = { pools: 'draft_pools', books: 'draft_books', mocks: 'mock_drafts', drills: 'draft_drills', pro: 'pro_games' };
+const RESULT = { win: ['Win', 'Menang'], loss: ['Loss', 'Kalah'], 'not played': ['Not played', 'Tidak dimainkan'] };
+const cap = (x) => String(x || '').replace(/^./, (c) => c.toUpperCase());
 const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
 const mmss = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
 
@@ -17,6 +20,9 @@ export function draftRoomUi(ctx) {
   S.dr ||= { section: {}, mock: {}, drill: {}, proPreview: {} };
   for (const k of Object.keys(COLL)) S[`dr_${k}`] ||= [];
   const H = (title) => heroesFor(title);
+  const known = ctx.pictures ? new Set(H('MLBB').names.map(heroKey)) : null;                 // portraits come with the website
+  const T = (en, id) => (S.lang === 'id' ? id : en);
+  const pic = (h) => heroPic(h, known); const hn = (h) => `<span class="hn" data-no-tr>${pic(h)}${esc(h)}</span>`;
   const mine = (k, title) => S[`dr_${k}`].filter((x) => x.title === title);
   const roster = (title) => (S.roster[title] || []).filter(Boolean);
   const approvers = (title) => [...new Set([owner(title).name, 'Fayad', WEC_TITLES.find((t) => t.id === title)?.coach].filter((x) => x && !/TBD|see WEC/.test(x)))];
@@ -49,7 +55,7 @@ export function draftRoomUi(ctx) {
   function slots(m, side, action) {
     const st = D.mockState(m); const have = (action === 'ban' ? st.bans : st.picks)[side];
     const n = m.order.filter((x) => x.side === side && x.action === action).length;
-    return `<div class="dr-slots ${action}">${Array.from({ length: n }, (_, i) => `<span class="dr-slot ${have[i] ? 'on' : ''} ${have[i] === '' ? 'lost' : ''}">${have[i] ? esc(have[i]) : have[i] === '' ? 'no ban' : ''}</span>`).join('')}</div>`;
+    return `<div class="dr-slots ${action}">${Array.from({ length: n }, (_, i) => `<span class="dr-slot ${have[i] ? 'on' : ''}${/[^\s-]{9}/.test(have[i] || '') ? ' long' : ''} ${have[i] === '' ? 'lost' : ''}">${have[i] ? `${pic(have[i])}<span data-no-tr>${esc(have[i])}</span>` : have[i] === '' ? 'no ban' : ''}</span>`).join('')}</div>`;
   }
   function board(m) {
     const side = (s) => `<div class="dr-side ${s} ${m.ourSide === s ? 'ours' : ''}"><div class="dr-side-h">${s === 'blue' ? 'Blue' : 'Red'} · ${m.ourSide === s ? 'Indonesia' : esc(m.opponent || 'Opponent')}</div>
@@ -60,7 +66,7 @@ export function draftRoomUi(ctx) {
     const m = running(title);
     const past = mine('mocks', title).filter((x) => x.status === 'done').sort((a, b) => String(b.finishedAt).localeCompare(String(a.finishedAt))).slice(0, 8);
     const pastHtml = `<div class="panel"><h2>Recent mock drafts</h2>${past.length ? `<div class="tw"><table><thead><tr><th>When</th><th>Side</th><th>Opponent</th><th>Our picks</th><th class="n">Over time</th><th>Result</th></tr></thead><tbody>${past.map((x) => {
-      const st = D.mockState(x); return `<tr><td>${esc(String(x.finishedAt).slice(0, 10))}</td><td>${esc(x.ourSide)}</td><td>${esc(x.opponent || '—')}${x.standInFor ? ` <span class="note">(stand-in for ${esc(x.standInFor)})</span>` : ''}</td><td>${esc(st.picks[x.ourSide].join(', '))}</td><td class="n">${x.overSteps || 0}</td><td>${esc(x.result || '—')}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">No mock draft yet.</p>'}</div>`;
+      const st = D.mockState(x); return `<tr><td>${esc(String(x.finishedAt).slice(0, 10))}</td><td data-no-tr>${esc(cap(x.ourSide))}</td><td>${esc(x.opponent || '—')}${x.standInFor ? ` <span class="note">(stand-in for ${esc(x.standInFor)})</span>` : ''}</td><td><span class="hns">${st.picks[x.ourSide].map(hn).join('')}</span></td><td class="n">${x.overSteps || 0}</td><td data-no-tr>${esc(RESULT[x.result]?.[S.lang === 'id' ? 1 : 0] || '—')}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">No mock draft yet.</p>'}</div>`;
     if (!m) {
       return `<div class="panel"><h2>Start a mock draft</h2>
         <div class="grid3"><label class="field" for="drSide">Our side<select id="drSide"><option value="blue">Blue (first ban, first pick)</option><option value="red">Red</option></select></label>
@@ -84,11 +90,11 @@ export function draftRoomUi(ctx) {
     const pool = ours ? [...new Set(mine('pools', title).flatMap((p) => Object.entries(p.heroes || {}).filter(([, v]) => v.tier !== 'learning').map(([h]) => h)))] : D.proFacts(mine('pro', title)).priority.map((r) => r.hero);
     const quick = pool.filter((h) => !st.used.has(h)).slice(0, 12);
     return `${board(m)}<div class="panel dr-turn ${st.next.side}">
-      <div class="dr-now"><span class="dr-step">Step ${st.step + 1} / ${st.total}</span><b>${st.next.side === 'blue' ? 'Blue' : 'Red'} ${st.next.action === 'ban' ? 'ban' : 'pick'}</b> ${ours ? tag('k-observed', 'our turn') : tag('k-hypothesis', 'their turn')}
+      <div class="dr-now"><span class="dr-step">Step ${st.step + 1} / ${st.total}</span><b>${T(`${cap(st.next.side)} ${st.next.action}`, `${cap(st.next.action)} ${st.next.side}`)}</b> ${ours ? tag('k-observed', T('our turn', 'giliran kita')) : tag('k-hypothesis', T('their turn', 'giliran lawan'))}
         <span class="dr-clock ${left < 0 ? 'over' : left <= 5 ? 'low' : ''}" id="drClock" data-start="${esc(m.stepStartedAt)}" data-secs="${m.stepSeconds}">${left < 0 ? `+${mmss(-left)}` : mmss(left)}</span></div>
       <div class="dr-pick"><label class="field" for="drHero">Hero<input id="drHero" list="drHeroes" autocomplete="off" placeholder="Type a hero"></label>${datalist('drHeroes', title, st.used)}
         <button class="btn primary" data-dr-lock="${esc(title)}">Lock in</button>${st.next.action === 'ban' ? `<button class="btn" data-dr-skip="${esc(title)}">No ban (time ran out)</button>` : ''}<button class="btn ghost" data-dr-undo="${esc(title)}" ${st.step ? '' : 'disabled'}>Undo</button></div>
-      ${quick.length ? `<div class="chips"><span class="note">${ours ? 'Our pools:' : 'Pro priority:'}</span>${quick.map((h) => `<button type="button" class="chip" data-dr-quick="${esc(h)}" data-dr-title="${esc(title)}">${esc(h)}</button>`).join('')}</div>` : ''}
+      ${quick.length ? `<div class="chips"><span class="note">${ours ? T('Our pools:', 'Hero pool kita:') : T('Pro priority:', 'Prioritas pro:')}</span>${quick.map((h) => `<button type="button" class="chip" data-dr-quick="${esc(h)}" data-dr-title="${esc(title)}">${hn(h)}</button>`).join('')}</div>` : ''}
       <span class="msg" id="msg-dr-mock" role="status"></span></div>`;
   }
   // The clock ticks without redrawing the page (typing is never interrupted).
@@ -139,12 +145,12 @@ export function draftRoomUi(ctx) {
     const overview = players.map((p) => { const x = mine('pools', title).find((q) => q.player === p); const n = (t) => Object.values(x?.heroes || {}).filter((v) => v.tier === t).length;
       return `<tr><td><button type="button" class="linkbtn" data-dr-player="${esc(p)}" data-dr-title="${esc(title)}">${esc(p)}</button></td><td class="n">${n('main')}</td><td class="n">${n('can')}</td><td class="n">${n('learning')}</td></tr>`; }).join('');
     return `<div class="cols"><div class="panel"><h2>Hero pool — ${esc(who)}</h2>
-      ${D.TIERS.map((t) => `<div class="dr-tier"><span class="dr-tier-h">${esc(D.TIER_LABEL[t])}</span>${byTier(t).map((h) => `<button type="button" class="chip on" title="Remove" data-dr-unrate="${esc(h)}" data-dr-title="${esc(title)}">${esc(h)} ✕</button>`).join('') || '<span class="note">—</span>'}</div>`).join('')}
+      ${D.TIERS.map((t) => `<div class="dr-tier"><span class="dr-tier-h">${esc(D.TIER_LABEL[t])}</span>${byTier(t).map((h) => `<button type="button" class="chip on" title="Remove" data-dr-unrate="${esc(h)}" data-dr-title="${esc(title)}">${hn(h)} ✕</button>`).join('') || '<span class="note">—</span>'}</div>`).join('')}
       ${datalist('drPoolHeroes', title)}
       <div class="toolbar"><label class="field" for="drPoolHero">Hero<input id="drPoolHero" list="drPoolHeroes"></label><label class="field" for="drPoolTier">Rating<select id="drPoolTier">${D.TIERS.map((t) => `<option value="${t}">${esc(D.TIER_LABEL[t])}</option>`).join('')}</select></label>
         <button class="btn primary" data-dr-rate="${esc(title)}">Save rating</button><span class="msg" id="msg-dr-pool" role="status"></span></div>
       <p class="note">The coach's rating, not a computed score. Suggestions below come from confirmed scrim games.</p>
-      ${sugg.length ? `<div class="tw"><table><thead><tr><th>Played in scrims</th><th class="n">Games</th><th class="n">Won</th><th>Rated</th></tr></thead><tbody>${sugg.slice(0, 12).map((s) => `<tr><td>${esc(s.hero)}</td><td class="n">${s.games}</td><td class="n">${s.wins}</td><td>${s.rated ? esc(D.TIER_LABEL[s.rated]) : `<button type="button" class="chip" data-dr-suggest="${esc(s.hero)}" data-dr-title="${esc(title)}">Rate…</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No confirmed scrim games for this player yet.</p>'}</div>
+      ${sugg.length ? `<div class="tw"><table><thead><tr><th>Played in scrims</th><th class="n">Games</th><th class="n">Won</th><th>Rated</th></tr></thead><tbody>${sugg.slice(0, 12).map((s) => `<tr><td>${hn(s.hero)}</td><td class="n">${s.games}</td><td class="n">${s.wins}</td><td>${s.rated ? esc(D.TIER_LABEL[s.rated]) : `<button type="button" class="chip" data-dr-suggest="${esc(s.hero)}" data-dr-title="${esc(title)}">Rate…</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No confirmed scrim games for this player yet.</p>'}</div>
       <div class="panel"><h2>Squad</h2><div class="tw"><table><thead><tr><th>Player</th><th class="n">Main</th><th class="n">Can play</th><th class="n">Learning</th></tr></thead><tbody>${overview}</tbody></table></div></div></div>`;
   }
 
@@ -158,13 +164,13 @@ export function draftRoomUi(ctx) {
     const rows = (xs, f2) => xs.map(f2).join('') || '<tr><td colspan="3" class="empty">—</td></tr>';
     return `<div class="cols"><div class="panel"><h2>Ours — national-team scrims</h2>
       <p class="note">${f.games} confirmed games, ${f.drafted} with a draft screenshot${low(f.drafted)}. ${f.mocks} mock drafts${f.mocks ? `: ${f.mockOverSteps} steps over time, ${f.mockAvgSeconds} s a step on average` : ''}.</p>
-      <div class="tw"><table><thead><tr><th>Banned against us</th><th class="n">Games</th><th class="n">Of</th></tr></thead><tbody>${rows(f.bansAgainstUs, (r) => `<tr><td>${esc(r.hero)}</td><td class="n">${r.n}</td><td class="n">${r.of}</td></tr>`)}</tbody></table></div>
-      <div class="tw"><table><thead><tr><th>Our first pick</th><th class="n">Games</th><th class="n">Of</th></tr></thead><tbody>${rows(f.firstPicks, (r) => `<tr><td>${esc(r.hero)}</td><td class="n">${r.n}</td><td class="n">${r.of}</td></tr>`)}</tbody></table></div>
-      <div class="tw"><table><thead><tr><th>Our heroes</th><th class="n">Games</th><th class="n">Won</th></tr></thead><tbody>${rows(f.heroes, (r) => `<tr><td>${esc(r.hero)}${r.lowSample ? ` ${tag('c-Low', 'few games')}` : ''}</td><td class="n">${r.n}</td><td class="n">${r.won}</td></tr>`)}</tbody></table></div></div>
+      <div class="tw"><table><thead><tr><th>Banned against us</th><th class="n">Games</th><th class="n">Of</th></tr></thead><tbody>${rows(f.bansAgainstUs, (r) => `<tr><td>${hn(r.hero)}</td><td class="n">${r.n}</td><td class="n">${r.of}</td></tr>`)}</tbody></table></div>
+      <div class="tw"><table><thead><tr><th>Our first pick</th><th class="n">Games</th><th class="n">Of</th></tr></thead><tbody>${rows(f.firstPicks, (r) => `<tr><td>${hn(r.hero)}</td><td class="n">${r.n}</td><td class="n">${r.of}</td></tr>`)}</tbody></table></div>
+      <div class="tw"><table><thead><tr><th>Our heroes</th><th class="n">Games</th><th class="n">Won</th></tr></thead><tbody>${rows(f.heroes, (r) => `<tr><td>${hn(r.hero)}${r.lowSample ? ` ${tag('c-Low', 'few games')}` : ''}</td><td class="n">${r.n}</td><td class="n">${r.won}</td></tr>`)}</tbody></table></div></div>
       <div class="panel pro"><h2>Public pro games ${tag('x-club', 'not our team')}</h2>
       ${p.games ? `<p class="note">${p.games} games${p.events.length ? ` · ${esc(p.events.join(', '))}` : ''} · ${esc(p.from)} to ${esc(p.to)} · blue side won ${pct(p.blueWinRate)}${low(p.games)}. Imported by staff from public sources.</p>
-      <div class="tw"><table><thead><tr><th>Hero</th><th class="n">Picked or banned</th><th class="n">Picks</th><th class="n">Bans</th><th class="n">Win when picked</th></tr></thead><tbody>${p.priority.slice(0, 15).map((r) => `<tr><td>${esc(r.hero)}</td><td class="n">${pct(r.presence)}</td><td class="n">${r.picked}</td><td class="n">${r.banned}</td><td class="n">${r.winRate == null ? `<span class="note">under ${D.MIN_N} picks</span>` : pct(r.winRate)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="empty">No pro games imported. Add them under <button type="button" class="linkbtn" data-dr-section="pro" data-dr-title="${esc(title)}">Pro games</button>.</p>`}
-      ${gaps.length ? `<h3>Pro priority heroes nobody on our squad rates main or can play</h3><p class="note">A question for the coach: ban them, or learn one.</p><div class="chips">${gaps.map((g) => `<span class="chip">${esc(g.hero)} · ${pct(g.presence)}</span>`).join('')}</div>` : ''}</div></div>`;
+      <div class="tw"><table><thead><tr><th>Hero</th><th class="n">Picked or banned</th><th class="n">Picks</th><th class="n">Bans</th><th class="n">Win when picked</th></tr></thead><tbody>${p.priority.slice(0, 15).map((r) => `<tr><td>${hn(r.hero)}</td><td class="n">${pct(r.presence)}</td><td class="n">${r.picked}</td><td class="n">${r.banned}</td><td class="n">${r.winRate == null ? `<span class="note">under ${D.MIN_N} picks</span>` : pct(r.winRate)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="empty">No pro games imported. Add them under <button type="button" class="linkbtn" data-dr-section="pro" data-dr-title="${esc(title)}">Pro games</button>.</p>`}
+      ${gaps.length ? `<h3>Pro priority heroes nobody on our squad rates main or can play</h3><p class="note">A question for the coach: ban them, or learn one.</p><div class="chips">${gaps.map((g) => `<span class="chip">${hn(g.hero)} ${pct(g.presence)}</span>`).join('')}</div>` : ''}</div></div>`;
   }
 
   // ---------------------------------------------------------------- drills

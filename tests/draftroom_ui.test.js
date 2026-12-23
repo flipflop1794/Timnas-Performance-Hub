@@ -84,3 +84,19 @@ test('Draft Room: hero pools, pro-game import kept apart, patterns and pool gaps
   assert.match(msg(h, 'msg-dr-drill'), /Khufra in \d+ s: an accepted answer/);
   const dr = [...db.store.entries()].find(([k]) => k.startsWith('draft_drills/'))[1]; assert.equal(dr.attempts.length, 1); assert.equal(dr.prefill[1].hero, '');
 });
+
+test('Draft Room: portraits only on the website, one for every hero; the live draft speaks Indonesian', async () => {
+  const { heroKey, heroPic } = await import('../src/hub/hero_pic.js'); const { readdirSync } = await import('node:fs');
+  const heroes = JSON.parse(readFileSync(new URL('../data/mlbb/heroes.json', import.meta.url))).heroes.map((x) => x.name);
+  const files = new Set(readdirSync(new URL('../public/mlbb-icons/', import.meta.url)));
+  assert.deepEqual(heroes.filter((x) => !files.has(`${heroKey(x)}.png`)), []);
+  const known = new Set(heroes.map(heroKey));
+  assert.match(heroPic('Yi Sun-shin', known), /src="\/mlbb-icons\/yisunshin\.png" alt=""/);
+  assert.equal(heroPic('Nobody', known), ''); assert.equal(heroPic('Fanny', null), '');
+  // the one-file copy has no pictures: the name stands alone
+  const h = await page('mlbb-draft', mock()); h.d.querySelector('#langSeg button[data-lang="id"], [data-lang="id"]')?.click(); await h.wait();
+  set(h, 'drOpp', 'Partner A'); await click(h, '[data-dr-start]'); set(h, 'drHero', 'Minsitthar'); await click(h, '[data-dr-lock]');
+  assert.equal(h.d.querySelectorAll('.dr-board img').length, 0); assert.equal(h.d.querySelector('.dr-slot.on').textContent, 'Minsitthar'); assert.ok(h.d.querySelector('.dr-slot.on.long'));
+  if (h.d.documentElement.lang === 'id') { assert.match(h.text(), /Ban red/); assert.match(h.text(), /giliran lawan/i); assert.doesNotMatch(h.text(), /their turn|our turn/i); }
+  h.dom.window.close();   // the draft clock is still running
+});
