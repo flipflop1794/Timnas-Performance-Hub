@@ -261,7 +261,7 @@ function checkinApi(client: SupabaseClient) {
 // coachAi: the V1.20 tables exist; coachAiFn: the deployed scrim-ai function has the V1.20 actions.
 // readAi (V1.30): the deployed scrim-ai function reads eFootball and CS2 screenshots (match_result).
 // practiceAi (V1.26): the deployed scrim-ai function has the weekly / meta_extract / meta_fit actions.
-export type Features = { capture: boolean; draftRoom: boolean; donny: boolean; pelatnas: boolean; ai: boolean; aiPlan: boolean; coachAi: boolean; coachAiFn: boolean; practiceAi: boolean; brainAi: boolean; readAi: boolean; support: boolean; supportAi: boolean; recapAi: boolean; reviews: boolean };   // recapAi (V1.52): the deployed function has recap / after
+export type Features = { capture: boolean; draftRoom: boolean; donny: boolean; pelatnas: boolean; ai: boolean; aiPlan: boolean; coachAi: boolean; coachAiFn: boolean; practiceAi: boolean; brainAi: boolean; readAi: boolean; support: boolean; supportAi: boolean; recapAi: boolean; reviews: boolean; daily: boolean };   // recapAi (V1.52): the deployed function has recap / after
 // V1.64 what the deployed scrim-ai function can do. A function that has been asleep answers after a second or more, so the
 // last answer is kept on this device: the hub starts with it and asks again meanwhile, for the next start. Without a kept
 // answer (first visit, or the last question failed) it waits.
@@ -288,9 +288,9 @@ export async function probeFeatures(client: SupabaseClient): Promise<Features> {
       return !error || !(status === 404 || isAbsent(error));
     } catch { return false; }
   };
-  const [capture, draftRoom, donny, pelatnas, coachAi, support, reviews, able] = await Promise.all([has('scrim_games'), has('draft_books'), has('readiness_store'), has('pelatnas_availability'), has('prep_packs'), has('support_reports'), has('event_reviews'), aiAnswer(client)]);
+  const [capture, draftRoom, donny, pelatnas, coachAi, support, reviews, daily, able] = await Promise.all([has('scrim_games'), has('draft_books'), has('readiness_store'), has('pelatnas_availability'), has('prep_packs'), has('support_reports'), has('event_reviews'), has('daily_status'), aiAnswer(client)]);
   const can = (action: string) => able.ai && able.actions.includes(action);
-  return { capture, draftRoom, donny, pelatnas, ai: able.ai, aiPlan: can('plan'), coachAi, coachAiFn: can('prep'), practiceAi: can('meta_fit'), brainAi: can('brainstorm'), readAi: can('match_result'), support, supportAi: can('support_parse'), recapAi: can('after'), reviews };
+  return { capture, draftRoom, donny, pelatnas, ai: able.ai, aiPlan: can('plan'), coachAi, coachAiFn: can('prep'), practiceAi: can('meta_fit'), brainAi: can('brainstorm'), readAi: can('match_result'), support, supportAi: can('support_parse'), recapAi: can('after'), reviews, daily };
 }
 
 async function start(client: SupabaseClient, userId: string) {

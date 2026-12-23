@@ -3,6 +3,7 @@
 // scrim & practice planner (S.scrims): sessions are planned there, per title, and attendance is taken here.
 import * as P from '../core/pelatnas.js';
 import { TITLES as WEC_TITLES } from '../core/staff.js';
+import { niceDay } from '../core/dates.js';
 
 const KIND_LABEL = { scrim: 'Scrim', 'scenario drill': 'Scenario drill', review: 'Review', 'individual practice': 'Individual practice', 'physical / recovery': 'Physical / recovery' };
 
@@ -193,5 +194,11 @@ export function pelatnasUi(ctx) {
     const taken = sessions.filter((s) => attOf(s.id)).length;
     return { campText: P.campLine(S.pl_camp).text, open, sessions: sessions.length, taken };
   }
-  return { dayPage, availPage, onClick, onChange, subscribe, todayLine };
+  // V1.65 for the athlete's page: the answer for this camp in one line, or nothing when nobody asked or the camp is over.
+  function playerLine(title, player) {
+    const a = availOf(title, player); const c = S.pl_camp; if (!a || P.AVAIL_OPEN.has(a.status) || (c?.end && c.end < localDay())) return '';
+    const id = S.lang === 'id'; const day = (d) => niceDay(d, id ? 'id' : 'en'); const word = { 'Available for all of it': ['Available for all of it', 'Bisa ikut seluruhnya'], 'Available for part of it': ['Available for part of it', 'Bisa ikut sebagian'], 'Not available': ['Not available', 'Tidak bisa ikut'] }[a.status][id ? 1 : 0];
+    return `${word}${a.from ? `, ${day(a.from)} – ${day(a.to)}` : ''}${a.conflicts?.length ? `. ${id ? 'Tidak bisa' : 'Not on'}: ${a.conflicts.map((x) => (x.from === x.to ? day(x.from) : `${day(x.from)} – ${day(x.to)}`)).join(', ')}` : ''}`;
+  }
+  return { dayPage, availPage, onClick, onChange, subscribe, todayLine, playerLine };
 }

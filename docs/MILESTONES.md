@@ -9,7 +9,7 @@ Each check says exactly when it passes. It passes on evidence, never because a p
 - **Under way:** the tool is there, the test is not met yet.
 - **Not started:** there is nothing to use yet, or a decision is missing.
 
-On 2026-12-22: **1 passed, 16 under way, 3 not started.** Checks 1, 2, 5, 6, 7, 12, 13, 15, 19 and 20 are counted from the
+On 2026-12-22: **1 passed, 16 under way, 3 not started.** Checks 1, 2, 5, 6, 7, 9, 12, 13, 15, 19 and 20 are counted from the
 hub's own records each time the page opens; a person looks at the others.
 
 ## Foundation
@@ -32,7 +32,7 @@ Does it hold every team and every training day?
 | 5 | Every SEA Games event has a page | Every esports event of SEA Games 2027 that Indonesia enters (there are 13) can be planned, reported and scouted in the hub. | Under way | 5 of 13. Pages ready, waiting for the decision to enter: Honor of Kings men, Honor of Kings women, PUBG PC team, Gran Turismo 7, E-Racing Track solo, E-Racing Track duo, Identity V, Arena of Valor. |
 | 6 | Rosters confirmed by their coaches | Each title coach has confirmed the roster in the last 30 days, and the page shows the date. | Under way | Counted live on the Roadmap page. |
 | 7 | Training is written down | Every SEA Games title in the hub files at least 4 scrim reports a week, 4 weeks in a row. | Under way | Counted live on the Roadmap page. |
-| 8 | One page per athlete | Role, games, goals, availability and history of each athlete on one page, shown only to people allowed to see it. | Under way | Goals and the scrim trail share a page. Availability and load are elsewhere. |
+| 8 | One page per athlete | Role, games, goals, availability and history of each athlete on one page, shown only to people allowed to see it. | Under way | Every name in a squad list opens the page: last games, change, goals, what the coaches wrote, attendance and today's status. Load stays with Coach Donny. |
 
 ## Athlete readiness
 
@@ -40,7 +40,7 @@ Does it know who can train, and how hard?
 
 | # | Check | It passes when | Status | Where it stands |
 |---|---|---|---|---|
-| 9 | Who can train today | Available, limited or out for every athlete by 10:00 on every training day, with no medical detail. | Under way | Camp availability and attendance exist. There is no status for the day. |
+| 9 | Who can train today | Available, limited or out for every athlete by 10:00 on every training day, with no medical detail. | Under way | The morning check is ready: three answers per player, no reason. It starts after the V1.65 database update. |
 | 10 | Athletes check in themselves | At least 80% of athletes answer the morning check on their own phone by 10:00, 14 days in a row. | Not started | Athletes have no account yet, so staff type it for them. |
 | 11 | Whoop data every day | At least 10 athletes linked with their consent on record, and nothing older than 24 hours for 14 days. | Under way | The connection is live. Coach Donny sends each athlete a link. |
 | 12 | The load of every session | Minutes and effort (1 to 10) for at least 90% of sessions, 4 weeks in a row. | Under way | Counted live on the Roadmap page. |

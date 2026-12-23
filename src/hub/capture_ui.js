@@ -517,8 +517,8 @@ export function captureUi(ctx) {
       <div class="panel"><h2>Partners and rival stand-ins</h2>${groups(['partner', 'rival']).length ? `<div class="tw"><table><thead><tr><th>Split</th><th class="n">Games</th><th class="n nw">W-L</th><th class="n nw">Win %</th><th><span class="vh">Note</span></th></tr></thead><tbody>${groups(['partner', 'rival']).map(wlRow).join('')}</tbody></table></div>` : '<p class="note">Set the partner level in reports, or plan scrims with "stand-in for" a rival nation, to see these splits.</p>'}</div></div>
       <div class="cols"><div class="panel"><h2>Our heroes (2+ games)</h2>${heroesT.length ? `<div class="tw"><table><thead><tr><th>Hero</th><th class="n">Games</th><th class="n nw">W-L</th><th class="n nw">Win %</th><th><span class="vh">Note</span></th></tr></thead><tbody>${heroesT.map((f) => wlRow({ ...f, label: f.label.replace('Our games with ', '') })).join('')}</tbody></table></div>` : '<p class="note">No hero played twice yet.</p>'}</div>
       <div class="panel"><h2>Banned against us</h2>${bans.length ? `<div class="tw"><table><thead><tr><th>Hero</th><th class="n">Banned</th><th class="n">Of drafts</th><th class="n">Share</th></tr></thead><tbody>${bans.map((f) => `<tr><td>${esc(f.label.replace(' banned against us', ''))}</td><td class="n">${f.count}</td><td class="n">${f.n}</td><td class="n">${f.share}%</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Add draft screenshots to see what partners ban against us.</p>'}</div></div>
-      <div class="panel"><h2>Players</h2><div class="tw"><table><thead><tr><th>Player</th><th class="n">Games</th><th class="n">K</th><th class="n">D</th><th class="n">A</th><th class="n">Deaths in wins</th><th class="n">Deaths in losses</th><th><span class="vh">Action</span></th></tr></thead><tbody>${players.map((f) => `<tr><td><b>${esc(f.player)}</b></td><td class="n">${f.n}</td><td class="n">${f.kills ?? '—'}</td><td class="n">${f.deaths ?? '—'}</td><td class="n">${f.assists ?? '—'}</td><td class="n">${f.deathsInWins ?? '—'}</td><td class="n">${f.deathsInLosses ?? '—'}</td><td><button type="button" class="linkbtn" data-pat-player="${esc(`${title}|${f.player}`)}">Trail</button></td></tr>`).join('')}</tbody></table></div>
-      <p class="note">Averages per game. Scrim numbers depend on the partner: compare a player with their own earlier games (Trail), not with teammates in other roles.</p></div>
+      <div class="panel"><h2>Players</h2><div class="tw"><table><thead><tr><th>Player</th><th class="n">Games</th><th class="n">K</th><th class="n">D</th><th class="n">A</th><th class="n">Deaths in wins</th><th class="n">Deaths in losses</th><th><span class="vh">Action</span></th></tr></thead><tbody>${players.map((f) => `<tr><td><b>${esc(f.player)}</b></td><td class="n">${f.n}</td><td class="n">${f.kills ?? '—'}</td><td class="n">${f.deaths ?? '—'}</td><td class="n">${f.assists ?? '—'}</td><td class="n">${f.deathsInWins ?? '—'}</td><td class="n">${f.deathsInLosses ?? '—'}</td><td><button type="button" class="linkbtn" data-pat-player="${esc(`${title}|${f.player}`)}">Their page</button></td></tr>`).join('')}</tbody></table></div>
+      <p class="note">Averages per game. Scrim numbers depend on the partner: compare a player with their own earlier games (on their page), not with teammates in other roles.</p></div>
       ${findingsPanel(title, fid, finds, dropped, F)}`;
   }
   function findingsPanel(title, fid, finds, dropped, F) {
@@ -536,21 +536,6 @@ export function captureUi(ctx) {
       ${dropped?.length ? `<details><summary class="note">${dropped.length} finding(s) from the last run were dropped by the checks</summary><ul class="plain">${dropped.map((d) => `<li>${esc(d.claim || '(no text)')} — <i>${esc(d.why)}</i></li>`).join('')}</ul></details>` : ''}
       ${finds.length ? finds.slice(0, 20).map(card).join('') : '<p class="empty">No findings yet.</p>'}</div>`;
   }
-
-  // ---------------------------------------------------------------- player trail (Player plans page)
-  function trailPanel(title, player) {
-    if (!gameOf(title)) return '';
-    const tr = statTrail(gamesOf(title), player, { reports: S.reports });
-    if (!tr) return `<div class="panel"><h2>Scrim trail — ${esc(player)}</h2><p class="empty">No confirmed scrim games for ${esc(player)} yet.</p></div>`;
-    const arrow = (s) => (s.better == null ? '' : s.better ? tag('c-Verified', 'better') : tag('c-Blocked', 'worse'));
-    return `<div class="panel"><h2>Scrim trail — ${esc(player)}</h2>
-      <p class="note">Last ${tr.recentN} confirmed scrim game${tr.recentN === 1 ? '' : 's'} against ${tr.baselineN ? `the ${tr.baselineN} before` : 'nothing yet (needs more games)'}. Win rate in these games: ${tr.winRate}%. Partners: ${Object.entries(tr.levels).map(([k, v]) => `${esc(k)} ×${v}`).join(', ')}. Heroes: ${tr.heroes.map(([h, n]) => `${esc(h)} ×${n}`).join(', ')}.</p>
-      ${tr.recentN < MIN_SAMPLE ? banner('synth', `<div>Fewer than ${MIN_SAMPLE} games: read as an early sign only.</div>`) : ''}
-      <div class="tw"><table><thead><tr><th>Stat</th><th class="n">Recent (per game)</th><th class="n">Before</th><th class="n">Change</th><th><span class="vh">Action</span></th></tr></thead><tbody>${tr.stats.map((s) => `<tr><td>${esc(s.label)}</td><td class="n">${s.recent ?? '—'}</td><td class="n">${s.baseline ?? '—'}</td><td class="n">${s.delta == null ? '—' : (s.delta > 0 ? '+' : '') + s.delta}</td><td>${arrow(s)}</td></tr>`).join('')}</tbody></table></div></div>`;
-  }
-  const goalStatNote = (title, player, g) => { if (!g.stat || !gameOf(title)) return ''; const p = statGoalProgress(g, statTrail(gamesOf(title), player, { reports: S.reports })); return p ? `<p class="note">${p.met == null ? '' : p.met ? tag('c-Verified', 'on target') : tag('c-Low', 'not yet')} ${esc(p.text)}${p.lowSample ? ' — early sign' : ''}</p>` : ''; };
-  const goalStatFields = (title) => (gameOf(title) ? `<div class="form"><label class="field" for="gaSK">Tie to a scrim stat (optional)<select id="gaSK"><option value=""></option>${STAT_DEFS[gameOf(title)].filter((d) => d.trail).map((d) => `<option value="${d.key}">${esc(d.label)} per game</option>`).join('')}</select></label>
-      <label class="field" for="gaSO">At most or at least<select id="gaSO"><option value="<=">at most</option><option value=">=">at least</option></select></label><label class="field" for="gaST">Value<input type="number" step="0.1" min="0" id="gaST"></label></div>` : '');
 
   // Opponent card: our record against partners standing in for this rival.
   function standInLine(title, nation) {
@@ -861,7 +846,7 @@ export function captureUi(ctx) {
       } catch (err) { setMsg(`patMsg-${x.id}`, err.message, 'err'); }
       return true;
     }
-    if (d.patPlayer) { const [title, player] = d.patPlayer.split('|'); S.planTitle = title; S.planPlayer = player; location.hash = 'players'; return true; }
+    if (d.patPlayer) { const [title, player] = d.patPlayer.split('|'); location.hash = `players?t=${encodeURIComponent(title)}&p=${encodeURIComponent(player)}`; return true; }
     return false;
   }
 
@@ -873,5 +858,5 @@ export function captureUi(ctx) {
     db.collection('player_aliases').onSnapshot((snap) => { S.aliases = Object.fromEntries(snap.docs.map((x) => x.data()).filter((x) => x?.origin === 'operational' && x.title).map((x) => [x.title, x])); }, () => {});
   }
 
-  return { gamesSection, reportGames, debriefSection, beforeSave, afterSave, patternsPage, trailPanel, goalStatNote, goalStatFields, standInLine, waitingCount, onChange, onClick, subscribe, prepImage, attachLocalScanner, warm: () => SC.warm() };
+  return { gamesSection, reportGames, debriefSection, beforeSave, afterSave, patternsPage, standInLine, waitingCount, onChange, onClick, subscribe, prepImage, attachLocalScanner, warm: () => SC.warm() };
 }

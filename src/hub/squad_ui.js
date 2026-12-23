@@ -8,7 +8,7 @@ import { MONTHS, niceDay, niceRange, shiftDay, weekdayOf } from '../core/dates.j
 import { headCoachOf } from '../core/people.js';
 import { lastResults } from '../core/reports.js';
 // The mark on every practice quality bar: a reference line, not a grade; the Head Coach decides whether it stays.
-import { PQ_TARGET } from '../core/milestones.js';
+import { PQ_TARGET } from '../core/targets.js';
 
 // A label on the season line is this wide, in % of the line at its narrowest (900px, see .sn-line in index.html).
 const LABEL_W = 13.2;

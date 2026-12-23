@@ -4,7 +4,7 @@
 import { LIMIT, TIGHT, attentionIdeas, briefOf, currentWeek, nextIdeas, resultText, summaryDue, summaryRecord, summaryText, weekFigures, weekList } from '../core/week_summary.js';
 import { summaryMaterial, briefFromAi } from '../core/coach_ai.js';
 import { daysUntil, nextEvent } from '../core/season.js';
-import { PQ_TARGET } from '../core/milestones.js';
+import { PQ_TARGET } from '../core/targets.js';
 import { niceDay, niceRange, shiftDay, localDay } from '../core/dates.js';
 import { SEVEN } from '../core/titles.js';
 import { MONO } from './icons.js';

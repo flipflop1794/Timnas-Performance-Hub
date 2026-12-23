@@ -2,9 +2,8 @@
 // the hub follows. The Head Coach and admins add, move or cancel an event, write down how one ended, and record which
 // of the 13 SEA Games events Indonesia enters and who is in charge. Everybody else reads it. Rules: src/core/
 // season_edit.js. Kept in app_config 'season'; text in both languages here.
-import { seasonList, cancelledEvents, announced, nextEvent, daysUntil, eventById, seaEntries, openTitles, SEASON_TITLES, SEVEN_TITLES, FINISH } from '../core/season.js';
+import { SEA_EVENTS, seasonList, cancelledEvents, announced, nextEvent, daysUntil, eventById, seaEntries, openTitles, SEASON_TITLES, SEVEN_TITLES, FINISH } from '../core/season.js';
 import { seasonEvent, withEvent, withoutEvent, withEntries, isBuiltIn, ENTRY } from '../core/season_edit.js';
-import { SEA_EVENTS } from '../core/milestones.js';
 import { isExtra } from '../core/titles.js';
 import { niceDay } from '../core/dates.js';
 import { NATIONS_ID } from '../core/nations.js';

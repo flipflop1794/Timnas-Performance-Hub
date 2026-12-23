@@ -12,14 +12,13 @@ import { rosterState, ROSTER_DAYS } from './roster_check.js';
 import { loadBetween } from './load.js';
 import { backupState, NIGHTS } from './backup_state.js';
 import { shiftDay, niceDay } from './dates.js';
+import { PQ_TARGET, REPORTS_A_WEEK, CARD_DAYS } from './targets.js';
+import { onTimeDays, LOOK_BACK, BY_HOUR } from './day_status.js';
 
 const L = (en, id) => ({ en, id });
 export const CHECKED_ON = '2026-12-22';
-export const PQ_TARGET = 70;          // proposed; the Head Coach confirms it (check 13)
-export const REPORTS_A_WEEK = 4;
 export const WEEKS = 4;
 export const LOAD_SHARE = 0.9;        // share of the sessions whose report has minutes and effort (check 12)
-export const CARD_DAYS = 7;           // an opponent card is on time when it is approved this many days before the match
 
 export { SEA_EVENTS, seaTitles };
 export const HUB_TITLES = follow([...SEVEN]);
@@ -65,6 +64,11 @@ const LIVE = {
   7: (s, asOf) => {
     const W = weeksBack(asOf); const rows = seaTitles().map((title) => ({ title, weeks: W.filter((w) => s.reports.filter((r) => r.title === title && r.date >= w.from && r.date <= w.to).length >= REPORTS_A_WEEK).length }));
     return { status: rows.length && rows.every((r) => r.weeks === WEEKS) ? 'done' : 'part', now: L(`Weeks reached, of the last ${WEEKS}: ${perTitle(rows)}.`, `Minggu yang tercapai, dari ${WEEKS} minggu terakhir: ${perTitle(rows)}.`) };
+  },
+  9: (s, asOf) => {
+    if (!Array.isArray(s.dayStatus)) return null;   // the table is not there yet, or not for this account
+    const rows = HUB_TITLES.map((title) => onTimeDays(s.dayStatus, title, [...s.scrims, ...s.reports].filter((x) => x.title === title).map((x) => x.date), asOf)); const n = (k) => rows.reduce((a, r) => a + r[k], 0); const days = n('days'), ok = n('ok');
+    return { status: days && ok === days ? 'done' : 'part', now: days ? L(`Every player filled in before ${BY_HOUR}:00 on ${ok} of ${days} training days of the last ${LOOK_BACK} days, all teams counted.`, `Semua pemain terisi sebelum pukul ${BY_HOUR}.00 di ${ok} dari ${days} hari latihan dalam ${LOOK_BACK} hari terakhir, semua tim dihitung.`) : L(`No training day in the last ${LOOK_BACK} days.`, `Tidak ada hari latihan dalam ${LOOK_BACK} hari terakhir.`) };
   },
   12: (s, asOf) => {
     const W = weeksBack(asOf).map((w) => { const xs = HUB_TITLES.map((t) => loadBetween(t, s, w.from, w.to)); const n = xs.reduce((a, x) => a + x.sessions, 0); return { n, rated: xs.reduce((a, x) => a + x.rated, 0) }; });
@@ -119,11 +123,11 @@ export const MILESTONES = [
     test: L(`Every SEA Games title in the hub files at least ${REPORTS_A_WEEK} scrim reports a week, ${WEEKS} weeks in a row.`, `Setiap title SEA Games di hub membuat minimal ${REPORTS_A_WEEK} laporan scrim per minggu, ${WEEKS} minggu berturut-turut.`) },
   { n: 8, g: 'cover', base: 'part', name: L('One page per athlete', 'Satu halaman per atlet'),
     test: L('Role, games, goals, availability and history of each athlete on one page, shown only to people allowed to see it.', 'Peran, game, target, ketersediaan, dan riwayat tiap atlet di satu halaman, hanya untuk yang berhak melihatnya.'),
-    now: L('Goals and the scrim trail share a page. Availability and load are elsewhere.', 'Target dan jejak scrim sudah satu halaman. Ketersediaan dan beban ada di tempat lain.') },
+    now: L('Every name in a squad list opens the page: last games, change, goals, what the coaches wrote, attendance and today\'s status. Load stays with Coach Donny.', 'Setiap nama di daftar pemain membuka halamannya: game terakhir, perubahan, target, catatan pelatih, kehadiran, dan status hari ini. Beban tetap di Coach Donny.') },
 
   { n: 9, g: 'ready', base: 'part', name: L('Who can train today', 'Siapa yang bisa latihan hari ini'),
     test: L('Available, limited or out for every athlete by 10:00 on every training day, with no medical detail.', 'Bisa, terbatas, atau absen untuk setiap atlet sebelum pukul 10.00 di setiap hari latihan, tanpa rincian medis.'),
-    now: L('Camp availability and attendance exist. There is no status for the day.', 'Ketersediaan dan kehadiran pelatnas sudah ada. Status hariannya belum.') },
+    now: L('The morning check is ready: three answers per player, no reason. It starts after the V1.65 database update.', 'Cek pagi sudah siap: tiga jawaban per pemain, tanpa alasan. Mulai setelah pembaruan database V1.65.') },
   { n: 10, g: 'ready', base: 'none', name: L('Athletes check in themselves', 'Atlet mengisi check-in sendiri'),
     test: L('At least 80% of athletes answer the morning check on their own phone by 10:00, 14 days in a row.', 'Minimal 80% atlet mengisi check-in pagi di ponsel sendiri sebelum pukul 10.00, 14 hari berturut-turut.'),
     now: L('Athletes have no account yet, so staff type it for them.', 'Atlet belum punya akun, jadi staf yang mengisikan.') },

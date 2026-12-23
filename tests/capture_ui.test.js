@@ -149,8 +149,8 @@ test('real screen → only sure heroes filled → coach taps suggestions → Dat
   // Patterns: one game (the fix replaced the old version), map side from the coach.
   await h.go('mlbb-patterns');
   assert.match(h.text(), /Confirmed games1/); assert.match(h.text(), /We picked second \(SP\)/); assert.match(h.text(), /Fanny/);
-  await h.click('[data-pat-player="MLBB|Kevin"]');
-  assert.match(h.text(), /Scrim trail — Kevin/); assert.match(h.text(), /Fewer than 5 games/);
+  await h.click('[data-pat-player="MLBB|Kevin"]'); for (let i = 0; i < 40 && !/One game so far/.test(h.text()); i++) await wait();   // V1.65 the player's own page: a part that loads when it is opened
+  assert.match(h.text(), /Per game so farKills3/); assert.match(h.text(), /From game 11 on, the last 10 stand against the ones before/); assert.match(h.d.location.hash, /^#players\?t=MLBB&p=Kevin$/);
 });
 
 test('report save is refused while a game is still being checked; a voided game cannot be confirmed', async () => {

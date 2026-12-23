@@ -7,7 +7,7 @@ export const EXPORT_TABLES = {
   coaching_objectives: 'id', player_plans: 'id', weakness_tags: 'id', prep_packs: 'id', camp_plans: 'id', event_reviews: 'id', roster_checks: 'id', leadership_briefs: 'id',
   scouting_notes: 'id', rival_tiers: 'id', rival_rosters: 'id', rival_vods: 'id', opponent_cards: 'id', sparring_partners: 'id', wec_matches: 'id',
   dota_matches: 'id', dota_pools: 'id', pubgm_logs: 'id', draft_pools: 'id', draft_books: 'id', draft_drills: 'id', mock_drafts: 'id', pro_games: 'id',
-  pelatnas_availability: 'id', pelatnas_attendance: 'id', support_reports: 'id', support_notices: 'id', wellbeing_checkins: 'id', wellbeing_loads: 'id', readiness_store: 'id',
+  pelatnas_availability: 'id', pelatnas_attendance: 'id', daily_status: 'id', support_reports: 'id', support_notices: 'id', wellbeing_checkins: 'id', wellbeing_loads: 'id', readiness_store: 'id',
   hub_checkins: 'user_id,day', ai_usage: 'id', record_history: 'id', audit_log: 'id', backup_checks: 'id',
 };
 // Closed to every account, admins too: the keys of the Whoop connection and the athletes' measurements. They are in the

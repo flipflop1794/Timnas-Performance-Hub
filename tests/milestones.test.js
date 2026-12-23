@@ -22,7 +22,7 @@ test('twenty checks, four in each of five groups, in both languages; every featu
 
 test('with no records nothing that is counted passes, except the calendar', () => {
   const R = roadmap({}, CHECKED_ON);
-  assert.deepEqual(R.items.filter((m) => m.live).map((m) => m.n), [1, 5, 6, 7, 12, 13, 15, 19, 20]); assert.deepEqual(LIVE_CHECKS, [1, 2, 5, 6, 7, 12, 13, 15, 19, 20]);
+  assert.deepEqual(R.items.filter((m) => m.live).map((m) => m.n), [1, 5, 6, 7, 12, 13, 15, 19, 20]); assert.deepEqual(LIVE_CHECKS, [1, 2, 5, 6, 7, 9, 12, 13, 15, 19, 20]);
   // The backups are counted for admins only: for the others the check shows what was last written down.
   const nights = (n) => roadmap({ now: new Date('2026-12-23T03:00:00Z'), backups: Array.from({ length: n }, (_, i) => ({ at: new Date(Date.UTC(2026, 11, 22 - i, 19, 20)).toISOString(), restore_seconds: 9 })) }, '2026-12-23').items[1];
   assert.equal(R.items[1].live, false); assert.deepEqual([nights(0).status, nights(13).status, nights(14).status], ['part', 'part', 'done']); assert.match(nights(14).now.en, /^14 nights in a row\. .*23 Dec, in 9 seconds\.$/);
@@ -43,6 +43,14 @@ test('check 7: four scrim reports a week, four weeks in a row, in every SEA Game
   assert.equal(at(roadmap({ reports: less }, asOf), 7).status, 'part'); assert.match(at(roadmap({ reports: less }, asOf), 7).now.en, /MLBB 4, MLBB Women 3, eFootball 4/);
   // Titles that are not on the SEA Games programme do not count for or against it.
   assert.equal(at(roadmap({ reports: [...reports, { id: 'd', title: 'Dota 2', date: asOf }] }, asOf), 7).status, 'done');
+});
+
+test('check 9: every player marked before ten on every training day; nothing is counted where the morning check is not on yet', () => {
+  const asOf = '2027-03-31'; const day = (i) => shiftDay(asOf, -i); const rec = (i, time, done = true) => ({ title: 'MLBB', date: day(i), marks: {}, done: done ? new Date(`${day(i)}T${time}:00+07:00`).toISOString() : '' });
+  const reports = [0, 3, 5, 20].map((i) => ({ id: `r${i}`, title: 'MLBB', date: day(i) }));   // the one of 20 days ago is outside the two weeks
+  assert.equal(at(roadmap({ reports }, asOf), 9).live, false);
+  const late = at(roadmap({ reports, dayStatus: [rec(0, '09:59'), rec(3, '10:00'), rec(5, '08:00', false)] }, asOf), 9); assert.equal(late.status, 'part'); assert.match(late.now.en, /^Every player filled in before 10:00 on 1 of 3 training days/);
+  assert.equal(at(roadmap({ reports, dayStatus: [0, 3, 5].map((i) => rec(i, '09:30')) }, asOf), 9).status, 'done'); assert.match(at(roadmap({ dayStatus: [] }, asOf), 9).now.id, /^Tidak ada hari latihan/);
 });
 
 test('check 13: practice quality of 70 in each of the last four weeks, not on average', () => {

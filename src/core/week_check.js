@@ -5,8 +5,8 @@ import { shiftDay, niceDay, niceRange, localDay } from './dates.js';
 import { sessionLoad } from './load.js';
 import { rosterState } from './roster_check.js';
 import { reviewToDo, openChanges } from './event_review.js';
-import { daysUntil } from './season.js';
-import { seaTitles, REPORTS_A_WEEK, CARD_DAYS } from './milestones.js';
+import { daysUntil, seaTitles } from './season.js';
+import { REPORTS_A_WEEK, CARD_DAYS } from './targets.js';
 
 export function weekDays(asOf) {
   const wd = (new Date(`${asOf}T00:00:00Z`).getUTCDay() + 6) % 7; const from = shiftDay(asOf, -wd);

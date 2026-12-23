@@ -6,7 +6,7 @@ const DOC_TABLES = ['scrim_sessions', 'scrim_reports', 'coaching_objectives', 's
   'sparring_partners', 'wec_matches', 'player_plans', 'pubgm_logs', 'dota_matches', 'dota_pools', 'wellbeing_checkins', 'wellbeing_loads',
   'scrim_games', 'scrim_captures', 'pattern_findings', 'player_aliases',
   'draft_pools', 'draft_books', 'mock_drafts', 'draft_drills', 'pro_games', 'readiness_store', 'pelatnas_availability', 'pelatnas_attendance', 'camp_plans',
-  'leadership_briefs', 'prep_packs', 'weakness_tags', 'event_reviews', 'roster_checks'];
+  'leadership_briefs', 'prep_packs', 'weakness_tags', 'event_reviews', 'roster_checks', 'daily_status'];
 // V1.34 support staff reports (author + Donny + Head Coach + admins) and notices (title-scoped).
 const SUPPORT = new Set(['support_reports', 'support_notices']);
 
@@ -32,6 +32,7 @@ export function backend() {
     if (table === 'support_reports') return row.created_by === uid || supRead(uid);
     if (table === 'record_history') { const r = B.tables[row.tbl]?.find((x) => x.id === row.record_id); return !!r && B.readable(uid, row.tbl, r); }
     if (table === 'support_notices') return canRead(uid, row.title) || supWrite(uid);
+    if (table === 'daily_status') return has(uid, 'assistant_coach') || supWrite(uid) || canWrite(uid, row.title);   // V1.65: not for leadership
     if (DOC_TABLES.includes(table)) return canRead(uid, row.title);
     if (table === 'scrim_report_corrections') { const r = B.tables.scrim_reports.find((x) => x.id === row.report_id); return !!r && canRead(uid, r.title); }
     // V1.59 daily login: your own days; the Head Coach team reads everyone's.
@@ -52,6 +53,7 @@ export function backend() {
     if (table === 'scrim_games' && op === 'insert' && !B.tables.scrim_reports.some((r) => r.id === row.data?.reportId && r.title === row.data?.title)) return { code: '23503', message: 'The scrim report for this game was not found. Save the report first.' };
     if (table === 'scrim_reports' && op === 'update') return canRead(uid, old?.title) && (old?.created_by === uid || has(uid, 'admin') || has(uid, 'head_coach') || has(uid, 'assistant_coach')) ? null : deny;
     if (table === 'record_history') return deny;
+    if (table === 'daily_status') return canWrite(uid, row.title) || supWrite(uid) ? null : deny;   // V1.65: the team's staff and the support staff
     if (DOC_TABLES.includes(table)) {
       if (row.data?.origin !== 'operational') return { code: '22023', message: 'Only operational records can be stored (origin must be "operational").' };
       // V1.16 guard_approval: "approved" only via approve_record.

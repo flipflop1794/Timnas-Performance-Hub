@@ -25,6 +25,8 @@ export const TABLES: Record<string, string> = {
   support_reports: 'support_reports', support_notices: 'support_notices',
   // V1.64 the review of an event, one per team, and "this roster is right", one per title
   event_reviews: 'event_reviews', roster_checks: 'roster_checks',
+  // V1.65 who can train today, one per team and day
+  daily_status: 'daily_status',
 };
 const WELLBEING = new Set(['wellbeing_checkins', 'wellbeing_load', 'readiness_store']);
 const CONFIG_KEYS = new Set(['runbooks', 'rules', 'pelatnas', 'season']);

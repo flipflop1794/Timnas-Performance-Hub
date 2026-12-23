@@ -36,7 +36,7 @@ const SUPPORT_ONLY = !!HUB_USER && HUB_USER.roles.length > 0 && HUB_USER.roles.e
 const SUPPORT_WRITER = !!HUB_USER && !!HUB_USER.canSupport && !HUB_USER.roles.some((r) => ['admin', 'head_coach', 'readiness_owner'].includes(r));
 const LEADERSHIP_ONLY = !!HUB_USER && HUB_USER.roles.length > 0 && HUB_USER.roles.every((r) => r === 'leadership');
 // V1.15: newer parts switch on only when the live database / server has them (all on in the artifact build).
-const FEAT = { capture: true, draftRoom: true, donny: true, pelatnas: true, ai: true, aiPlan: true, coachAi: true, coachAiFn: true, practiceAi: true, brainAi: true, readAi: true, support: true, supportAi: true, recapAi: false, reviews: true, ...(PLATFORM?.features || {}) };
+const FEAT = { capture: true, draftRoom: true, donny: true, pelatnas: true, ai: true, aiPlan: true, coachAi: true, coachAiFn: true, practiceAi: true, brainAi: true, readAi: true, support: true, supportAi: true, recapAi: false, reviews: true, daily: true, ...(PLATFORM?.features || {}) };
 // V1.27 pre-match brief, day scouting summary and Brainstorm: only when the deployed function has those actions.
 const brainAiOn = () => S.mode !== 'demo' && FEAT.ai && FEAT.brainAi && !!PLATFORM?.ai;
 // V1.27 feedback on an AI output: useful / not useful / wrong (+ one line). It is how the AI gets better over time.
@@ -95,10 +95,11 @@ import { liveEntry, liveOf, liveSummary, opponentBrief, preMatchBrief, approveBr
 import { BRAIN_MAX, planBrainMaterial, checkReply, sessionText } from '../core/brainstorm.js';
 import { numbersIn, numbersOk, grounded, aiFeedback, aiEdit, feedbackFor, feedbackStats, FEEDBACK_RATINGS } from '../core/ai_feedback.js';
 import { draftRoomUi } from './draftroom_ui.js';
-import { dropBroken } from './hero_pic.js';
+import { dropBroken, heroKey } from './hero_pic.js';
+import { heroPool } from '../dota/proficiency.js';
 import { pelatnasUi } from './pelatnas_ui.js';
 import { squadUi } from './squad_ui.js';
-import { roadmapUi } from './roadmap_ui.js';
+import { dayStatusUi } from './day_status_ui.js';
 import { reviewUi } from './review_ui.js';
 import { rosterUi } from './roster_ui.js';
 import { newTeamUi } from './new_team_ui.js';
@@ -159,7 +160,7 @@ const capUiReal = () => (CAP ||= captureUi({ S, esc, tag, banner, setMsg, val, r
   recapOn: () => FEAT.recapAi, applyRows: (fid, title, read) => { const was = rrCollect(fid, title); const raw = read.map((x, i) => ({ ...x, m: was[i]?.m || '' })); storeDraft(fid, { ...rpDraft(fid), rows: JSON.stringify(raw), at: new Date().toISOString() }); render(); rrApply(fid, title, raw); },
   staffObservation, recommendationRecord, propose, saveObj, owner, rulesFor: (title) => snapshot(S.rules, title === 'PUBG Mobile' ? ['pubgm-scoring'] : title === 'Dota 2' ? ['dota-patch'] : []) }));
 // Scrim capture switched off (its tables are not in the database yet): the hub works as V1.12 did.
-const CAP_OFF = { gamesSection: () => '', reportGames: () => '', debriefSection: () => '', beforeSave: () => null, afterSave: async () => {}, trailPanel: () => '', goalStatNote: () => '', goalStatFields: () => '', standInLine: () => '', waitingCount: () => 0, onChange: () => false, onClick: async () => false, subscribe: () => {},
+const CAP_OFF = { gamesSection: () => '', reportGames: () => '', debriefSection: () => '', beforeSave: () => null, afterSave: async () => {}, standInLine: () => '', waitingCount: () => 0, onChange: () => false, onClick: async () => false, subscribe: () => {},
   patternsPage: () => `<div class="panel">${banner('warn', '<div>Patterns switch on after the V1.13 database update (Staff → Users & access lists what is pending).</div>')}</div>` };
 const capUi = () => (FEAT.capture ? capUiReal() : CAP_OFF);
 // V1.38: MLBB and MLBB Women file games the Scrim Log way (needs game capture switched on; otherwise the typed score stays).
@@ -216,12 +217,21 @@ const DN = lazyPart(() => import('../readiness/donny/part.ts'), () => render());
 const GD = lazyPart(() => import('./guide.js'), () => render());
 // V1.65 the game models: their page, their numbers and their drills (src/hub/model_ui.js).
 const MD = lazyPart(() => import('./model_ui.js'), () => render());
+// V1.65 the roadmap: the texts of the twenty checks, read by a few people now and then.
+const RP = lazyPart(() => import('./roadmap_ui.js'), () => render());
 let MU = null;
 const mdUi = () => { const p = MD.now(); return p ? (MU ||= p.modelUi({ S, esc, tag, setMsg, render, meName: () => meName(), today: () => localDay(), moments: () => kmUi(), data: (t) => modelData(t),
   canWrite: (t) => S.mode !== 'demo' && !LEADERSHIP_ONLY && (!HUB_USER || canWriteSession(HUB_USER, t)), reportTab: (t) => REPORT_TAB[t], modelTab: (t) => MODEL_TAB(t), saveNote: (r) => saveMeta(r), addDrill: (t, b) => addDrill(t, b), heroes: (t) => heroesFor(t)?.names || [], enemyTab: (t) => `${TEAM_TAB[t]}-enemy`, event: (t) => nextEvent(localDay(), [t]),
   field: (t) => ({ groups: fieldOf(t, S.rivals).groups, partners: S.partners.filter((x) => x.title === t).map((x) => x.name) }) })) : null; };
 const modelPart = (draw) => { const ui = mdUi(); return ui ? draw(ui) : `<div class="panel">${lazyNote(MD)}</div>`; };
 const hasModel = (t) => momentsOf(t).length > 0;
+// V1.65 one page per athlete (src/hub/athlete_ui.js) and who can train today (src/hub/day_status_ui.js).
+const AT = lazyPart(() => import('./athlete_ui.js'), () => render());
+let AU = null; let DS = null;
+const dsUi = () => (DS ||= dayStatusUi({ S, esc, tag, setMsg, render, meName: () => meName(), today: () => localDay(), on: () => FEAT.daily && S.mode !== 'demo', canRead: (t) => !LEADERSHIP_ONLY && (titleVisible(t) || SUPPORT_WRITER), canWrite: (t) => !HUB_USER || SUPPORT_WRITER || HUB_USER.roles.includes('readiness_owner') || canWriteSession(HUB_USER, t) }));
+const atUi = () => { const p = AT.now(); return p ? (AU ||= p.athleteUi({ S, esc, tag, meName: () => meName(), today: () => localDay(), dayAt, titles: () => PQ_ORDER.filter(titleVisible), teamTab: (t) => TEAM_TAB[t], canWrite: (t) => !LEADERSHIP_ONLY && (!HUB_USER || canWriteSession(HUB_USER, t)),
+  goals: (t, x) => S.plans[planKey(t, x)]?.goals || [], dayStatus: (t) => dsUi().readable(t), readiness: () => S.wellAccess === 'ok' && !!HUB_USER, pictures: PLATFORM ? () => (heroesFor('MLBB')?.names || []).map(heroKey) : null, camp: (t, x) => plUi().playerLine(t, x),
+  publicPool: (t, x) => { const pl = t === 'Dota 2' && Object.values(S.players).find((y) => y.name === x || y.account === x); return pl?.games?.length ? { games: pl.games.length, won: pl.games.filter((g) => g.win).length, heroes: heroPool(pl, S.heroes).pool.slice().sort((a, b) => b.games - a.games) } : null; } })) : null; };
 // What the models say on other pages. The first view of a page does not wait for their part: it is fetched a moment later
 // and the page is drawn again. Records only, so the demo sandbox shows nothing.
 let MD_SOON = null;
@@ -240,10 +250,10 @@ const coUi = () => (CO ||= coachAiUi({ modelReady: (t) => mdWait(t), S, esc, tag
   aiOn: () => FEAT.ai && FEAT.coachAi && FEAT.coachAiFn && !!PLATFORM?.ai, afterOn: () => FEAT.recapAi }));
 // Focus mode (website only, per device): hide screens that are not used yet, so coaches see what matters first.
 // Nothing is deleted; "Show all tools" brings everything back.
-// V1.41: also the screens with no entries on the live site after the camp's first week (draft rooms, player plans,
-// camp attendance and availability). A tab bar with hidden screens ends in "More · n", which shows them all.
+// V1.41: also the screens with no entries on the live site after the camp's first week (draft rooms, camp
+// attendance and availability). A tab bar with hidden screens ends in "More · n", which shows them all.
 const FOCUS_HIDE = new Set(['board', 'staff-measure', 'tour-series', 'dota-post', 'dota-draft', 'dota-review', 'pubgm-sim', 'mlbb-draft', 't-mlbbw-draft',
-  'players', 'pel-day', 'pel-avail', ...(FEAT.donny ? ['well-day', 'well-log'] : [])]);
+  'pel-day', 'pel-avail', ...(FEAT.donny ? ['well-day', 'well-log'] : [])]);
 // V1.46 screens taken off the website's menus (never used; the data and the links stay): "Is it working?", the PUBG
 // Mobile strategy sim, and the Juara Umum board for everyone but leadership, the Head Coach and admins.
 const REMOVED = new Set(HUB_USER ? ['staff-measure', 'pubgm-sim', ...(HUB_USER.isAdmin || HUB_USER.roles.some((r) => ['leadership', 'head_coach'].includes(r)) ? [] : ['board'])] : []);
@@ -382,6 +392,7 @@ async function initCaps() {
     if (FEAT.coachAi) try { coUi().subscribe(db); } catch { /* older store without the V1.20 collections */ }
     try { supUi().subscribe(db); } catch { /* support tables not in the database yet */ }
     if (FEAT.reviews) try { rvUi().subscribe(db); rcUi().subscribe(db); } catch { /* older store without the V1.64 reviews */ }
+    if (FEAT.daily && !LEADERSHIP_ONLY) try { dsUi().subscribe(db); } catch { /* older store without the V1.65 morning check */ }
     loadBackups();
     on(db.collection('wec_matches'), 'WEC matches', (snap) => { S.wecMatches = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational'); render(); });
     on(db.doc('config/season'), 'Season calendar', (d) => { S.season = d.data() || null; applySeason(S.season); render(); });
@@ -452,7 +463,7 @@ const TITLES = follow([
   { id: 'dota', label: 'Dota 2', tabs: [['dota-team', 'Team'], ['dota-scrims', 'Scrims & practice'], ['dota-reports', 'Scrim reports'], ['dota-model', 'AI model'], ['dota-enemy', 'Opponents'], ['dota-trends', 'Analysis'], ...(FEAT.coachAi ? [['dota-weak', 'Weaknesses']] : []), ...(FEAT.capture ? [['dota-patterns', 'Patterns']] : []), ['dota-post', 'Post-match'], ['dota-scout', 'Competitors'], ['dota-meta', 'Meta'], ...(FEAT.brainAi ? [['dota-brain', 'Brainstorm']] : []), ['dota-draft', 'Draft room'], ['dota-review', 'Series review']] },
   { id: 'pubgm', label: 'PUBG Mobile', tabs: [['pubgm-team', 'Team'], ['pubgm-scrims', 'Scrims & practice'], ['pubgm-reports', 'Scrim reports'], ['pubgm-model', 'AI model'], ['pubgm-enemy', 'Opponents'], ['pubgm-trends', 'Analysis'], ...(FEAT.coachAi ? [['pubgm-weak', 'Weaknesses']] : []), ['pubgm-log', 'Log & import'], ['pubgm-rivals', 'Competitors'], ['pubgm-meta', 'Meta'], ...(FEAT.brainAi ? [['pubgm-brain', 'Brainstorm']] : []), ['pubgm-sim', 'Strategy sim']] },
   ...GAME_HUBS.filter((h) => !h.extra).map(hubNav),
-  { id: 'well', label: 'Performance', tabs: [['readiness', 'Athlete readiness'], ['support', SUPPORT_WRITER ? 'Daily report' : 'Support staff'], ...(SUPPORT_WRITER ? [['support-week', 'Weekly progress']] : []), ['players', 'Player plans'], ['well-day', 'Wellbeing check'], ['well-log', 'Log check-in & load']] },
+  { id: 'well', label: 'Performance', tabs: [['readiness', 'Athlete readiness'], ['support', SUPPORT_WRITER ? 'Daily report' : 'Support staff'], ...(SUPPORT_WRITER ? [['support-week', 'Weekly progress']] : []), ['players', 'Athletes'], ['well-day', 'Wellbeing check'], ['well-log', 'Log check-in & load']] },
   { id: 'guide', label: 'Guide', tabs: [['guide', 'How to use the hub']] },
   { id: 'staff', label: 'Staff', tabs: [['staff-cycle', 'Coaching cycle'], ['staff-quality', 'Practice quality'], ['staff-measure', 'Is it working?'], ['staff-rules', 'Rules & decisions'], ['staff-sources', 'Sources & limits'], ...(CAN_APPROVE ? [['staff-roadmap', 'Roadmap']] : []), ...(HUB_USER?.isAdmin ? [['admin-users', 'Users & access']] : [])] },
 ], (title) => hubNav(GAME_HUBS.find((h) => h.title === title)), (xs) => xs.findIndex((t) => t.id === 'well'));
@@ -463,7 +474,7 @@ const viewParams = () => new URLSearchParams(location.hash.split('?')[1]);
 function wsTabs(t) {
   const rp = REPORT_TAB[t]; if (!rp) return null; const team = rp.replace(/-reports$/, '');
   return { team, tabs: [[rp, 'My team'], ...(hasModel(t) ? [[`${team}-model`, 'AI model']] : []), ['comp-card', 'Opponents'], [`${team}-meta`, 'Meta'], [`${team}-brain`, 'Ask AI'], ['tour-runbook', 'Match prep']],
-    mine: [`${team}-trends`, `${team}-weak`, `${team}-patterns`, TEAM_TAB[t], `${team}-scrims`, `${team}-draft`, 'tour-review', 'tour-season'] };
+    mine: [`${team}-trends`, `${team}-weak`, `${team}-patterns`, TEAM_TAB[t], `${team}-scrims`, `${team}-draft`, 'players', 'tour-review', 'tour-season'] };
 }
 function coachNav() {
   if (!COACH_MENU || S.showAll) return null;
@@ -505,20 +516,21 @@ function renderNav(view) {
 const V = {};
 let DAILY;
 V['daily-sessions'] = () => DAILY.page();
-V.support = () => supUi().page();
+V.support = () => (SUPPORT_WRITER || HUB_USER?.roles.includes('readiness_owner') ? dsUi().panel(PQ_ORDER) : '') + supUi().page();
 V['support-week'] = () => supUi().weekPage();
 const dailyLabel = (text) => esc(dailyText(text, S.lang));
 // V1.32: the scrim report is the daily session report too, so the separate "Log a session" button is gone here.
 const dailyEntry = () => '';
 // V1.36: the squad by full name (BTN TIMNAS WEC 2026 list), nickname beside it; anyone on the hub's roster not on the list stays as written.
+const athleteLink = (title, player) => `#players?t=${encodeURIComponent(title)}&p=${encodeURIComponent(player)}`;
 function squadHtml(title, squad) {
   // V1.64: the roster decides who is on the list; the people list gives the full names and the captain.
   const known = playersOf(title); const C = coachesOf(title);
   const P = squad.length ? squad.map((x) => person(title, x) || { name: x }) : known;
   if (!P.length) return '<p class="empty">Roster not entered in the hub yet (TBD: confirm with the title coach).</p>';
-  const card = (name, under, mark = '') => `<li><span class="av" data-mono="${esc(monogram(name))}" aria-hidden="true"></span><div><b data-no-tr>${esc(name)}</b>${mark}${under ? `<span class="note">${under}</span>` : ''}</div></li>`;
+  const card = (name, under, mark = '', to = '') => `<li><span class="av" data-mono="${esc(monogram(name))}" aria-hidden="true"></span><div>${to ? `<a href="${to}" data-no-tr><b>${esc(name)}</b></a>` : `<b data-no-tr>${esc(name)}</b>`}${mark}${under ? `<span class="note">${under}</span>` : ''}</div></li>`;
   const nick = (x) => (x.nick && x.nick !== x.name ? `<span data-no-tr>${esc(x.nick)}</span>` : '');
-  return `<ul class="people">${P.map((x) => card(x.name, nick(x), x.role === 'captain' ? ` ${tag('t-plain', 'Captain')}` : '')).join('')}</ul>
+  return `<ul class="people">${P.map((x, i) => card(x.name, nick(x), `${x.role === 'captain' ? ` ${tag('t-plain', 'Captain')}` : ''}${squad[i] ? dsUi().mark(title, squad[i]) : ''}`, squad[i] && S.mode !== 'demo' ? athleteLink(title, squad[i]) : '')).join('')}</ul>
     ${C.length ? `<div class="h3">Coaches</div><ul class="people">${C.map((c) => card(c.name, `${c.role === 'coach' ? 'Coach' : 'Assistant coach'}${nick(c) ? `, ${nick(c)}` : ''}`)).join('')}</ul>` : ''}`;
 }
 function linkedRecord(title, record, state, card) {
@@ -642,7 +654,7 @@ V.today = () => {
   const camp = () => { const x = plUi().todayLine(); return `<div class="panel"><h2>Pelatnas</h2><ul class="plain"><li>${esc(x.campText)}</li><li>${x.open ? `<b>${x.open}</b> player${x.open === 1 ? '' : 's'} have not answered about availability. <a href="#pel-avail">Availability</a>` : 'Every player has answered about availability.'}</li><li>${x.sessions ? `Attendance taken for ${x.taken} of ${x.sessions} session${x.sessions === 1 ? '' : 's'} today. <a href="#pel-day">Take attendance</a>` : 'No sessions planned today.'}</li></ul></div>`; };
   return `<div class="panel"><div class="lead">What do we <em>train today</em>?</div>
     <p>Accepted objectives first. Anything not yet reviewed is a proposal, not a training decision.</p></div>
-    ${duo(`${ownBriefs}${ownModels}${ownWeeks}${attentionPanel(me)}
+    ${duo(`${dsUi().panel(PQ_ORDER.filter((t) => titleVisible(t) && (!ownCards || HUB_USER.titles.includes(t))))}${ownBriefs}${ownModels}${ownWeeks}${attentionPanel(me)}
       ${titles.length ? `<div class="panel"><h2>Objectives by team</h2><ul class="plain rows teams">${titles.map(objectives).join('')}</ul></div>` : ''}
       ${TITLE_COACH ? '' : comingUpPanel(me) + dayPanel(me)}`,
     `${supUi().noticesPanel(me.focus || [])}${TITLE_COACH ? comingUpPanel(me) : ''}${TITLE_COACH && HUB_USER.titles.length === 1 ? '' : reportsTodayPanel(me)}${TITLE_COACH ? '' : queueHtml(me.id)}
@@ -1153,7 +1165,7 @@ function repeatsPanel(title) {
 function wsTeamNav(title, here) {
   if (!coachNav()) return '';
   const w = wsTabs(title); if (!w) return '';
-  const items = [[REPORT_TAB[title], 'Scrim reports', 'reports'], [`${w.team}-trends`, 'Trends', 'trends'], [TEAM_TAB[title], 'Roster', 'team']];
+  const items = [[REPORT_TAB[title], 'Scrim reports', 'reports'], [`${w.team}-trends`, 'Trends', 'trends'], [TEAM_TAB[title], 'Roster', 'team'], ['players', 'Athletes', 'players']];
   return `<nav class="subnav" aria-label="My team">${items.map(([h, l, k]) => `<a href="#${h}" ${k === here ? 'aria-current="page"' : ''}>${esc(l)}</a>`).join('')}</nav>${here === 'reports' ? wrUi().coachPanel(title) : ''}${here === 'reports' && FEAT.support ? supUi().noticesPanel([title]) : ''}`;
 }
 // V1.59 streaks and milestones for a title's coaches (and analysts), at the top of their Scrim reports page: the title's
@@ -1566,6 +1578,7 @@ function featuresPanel() {
     ${row(f.pelatnas, 'Pelatnas board: dates, availability, attendance (V1.16)', 'apply <code>supabase/migrations/20261116120000_pelatnas.sql</code> in Supabase → SQL Editor')}
     ${row(f.support, 'Support staff reports (V1.34)', 'apply <code>supabase/migrations/20261130120000_support_role.sql</code>, then <code>20261130120100_support_reports.sql</code>')}
     ${row(f.reviews, 'Event reviews, roster confirmation, backup check (V1.64)', 'apply <code>supabase/migrations/20261223120000_event_reviews.sql</code> in Supabase → SQL Editor')}
+    ${row(f.daily, 'Who can train today (V1.65)', 'apply <code>supabase/migrations/20261224010000_day_status.sql</code> in Supabase → SQL Editor')}
     ${row(f.ai, 'AI: read screenshots, Say it once, Look for patterns', 'deploy the <code>scrim-ai</code> function and set the Claude API key (docs/HUB_V1_13.md, steps 2–3)')}
   </ul><p class="note">Pending parts are hidden for everyone, and the rest of the hub works as before. Reload after switching something on.</p></div>`;
 }
@@ -2056,7 +2069,8 @@ V['staff-quality'] = () => {
 let RM;
 V['staff-roadmap'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">The roadmap uses operational records only.</p></div>`;
-  return (RM ||= roadmapUi({ S, esc, tag, banner })).page(today(), { reports: S.reports, scrims: S.scrims, cycle: S.cycle, briefs: S.briefs || [], matches: S.wecMatches, cards: S.oppCards, reviews: S.reviews || [], rosterChecks: S.rosterChecks || [], rosters: S.roster, backups: S.backups || null },
+  const part = RP.now(); if (!part) return `<div class="panel">${lazyNote(RP)}</div>`;
+  return (RM ||= part.roadmapUi({ S, esc, tag, banner })).page(today(), { ...(FEAT.daily ? { dayStatus: S.dayStatus } : {}), reports: S.reports, scrims: S.scrims, cycle: S.cycle, briefs: S.briefs || [], matches: S.wecMatches, cards: S.oppCards, reviews: S.reviews || [], rosterChecks: S.rosterChecks || [], rosters: S.roster, backups: S.backups || null },
     { broken: S.scrimLoad === 'error' || S.reportLoad === 'error' });
 };
 // V1.33: proposals the hub draws from the Dota 2 club data (were on the Dota Team page), next to the review queue.
@@ -2507,28 +2521,10 @@ function partnerPanel(title) {
 
 const planKey = (t, p) => sid(`${t}_${p}`);
 V.players = () => {
-  if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">Player plans use operational records only.</p></div>`;
-  const t = S.planTitle, roster = S.roster[t] || [];
-  const p = roster.includes(S.planPlayer) ? S.planPlayer : roster[0];
-  const head = `<div class="panel"><div class="lead">Player <em>plans</em></div><p>Two or three goals per player, each with how it is measured and who owns it. Game goals belong to the title coach; physical and mental goals are agreed with Donny.</p>
-    ${banner('info', '<div>Visible to everyone with access to this page. Write goals and measures only; no diagnoses, health details or check-in values (those stay in Wellbeing, editors only).</div>')}
-    <div class="form"><label class="field" for="plT">Title${titleSelect('plT', t)}</label>${roster.length ? `<label class="field" for="plP">Player<select id="plP">${roster.map((x) => `<option ${x === p ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : ''}</div></div>`;
-  if (!roster.length) return `${head}<div class="panel">${banner('info', `<div>No roster for ${esc(t)} yet. Add it under <a href="#well-day">Wellbeing check</a>.</div>`)}</div>`;
-  const pl = S.plans[planKey(t, p)] || newPlan(t, p);
-  const overview = roster.map((x) => { const g = S.plans[planKey(t, x)]?.goals || []; return { x, n: g.filter((y) => !['done', 'dropped'].includes(y.status)).length, risk: g.filter((y) => y.status === 'at risk').length, done: g.filter((y) => y.status === 'done').length }; });
-  return `${head}<div class="panel"><h2>${esc(t)} — all players</h2><div class="tw"><table><thead><tr><th>Player</th><th class="n">Open goals</th><th class="n">At risk</th><th class="n">Done</th></tr></thead><tbody>${overview.map((r) => `<tr class="${r.x === p ? 'me' : ''}"><td><b>${esc(r.x)}</b></td><td class="n">${r.n}</td><td class="n">${r.risk}</td><td class="n">${r.done}</td></tr>`).join('')}</tbody></table></div></div>
-  <div class="cols"><div class="panel"><h2>${esc(p)}</h2>${AREAS.map((a) => { const gs = pl.goals.filter((g) => g.area === a); return `<div class="h3">${esc(a[0].toUpperCase() + a.slice(1))}</div>${gs.map((g) => `<div class="obj"><header><div><span class="note">Owner ${esc(g.owner)}${g.due ? ` · due ${esc(g.due)}` : ''}</span><h3>${esc(g.goal)}</h3></div>${tag(g.status === 'done' ? 'c-High' : g.status === 'at risk' ? 'c-Blocked' : g.status === 'on track' ? 'c-Medium' : 'c-Low', g.status)}</header>
-      <p class="note">Measured by: ${esc(g.measure)}</p>${capUi().goalStatNote(t, p, g)}${g.updates.length ? `<p class="note">Last update: ${esc(g.updates.at(-1).note || g.updates.at(-1).status)} — ${esc(g.updates.at(-1).by)}, ${esc(dayAt(g.updates.at(-1).at))}</p>` : ''}
-      <div class="form"><label class="field" for="guS-${g.id}">Status<select id="guS-${g.id}">${GOAL_STATUS.map((s) => `<option ${s === g.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label class="field" for="guN-${g.id}">Note<input type="text" id="guN-${g.id}"></label></div>
-      <div class="toolbar"><button class="btn small" type="button" data-goal-upd="${esc(g.id)}">Update</button><span class="msg" id="guMsg-${g.id}"></span></div></div>`).join('') || '<p class="note">No goal.</p>'}`; }).join('')}</div>
-  <div class="panel"><h2>Add a goal</h2><div class="form">
-    <label class="field" for="gaA">Area<select id="gaA">${AREAS.map((a) => `<option>${a}</option>`).join('')}</select></label>
-    <label class="field" for="gaD">Due<input type="date" id="gaD"></label><label class="field" for="gaO">Owner<input type="text" id="gaO" value="${esc(meName())}"></label></div>
-    <label class="field" for="gaG">Goal<input type="text" id="gaG" placeholder="${t === 'Dota 2' ? 'e.g. two more established heroes for pos 4' : 'e.g. widen hero/agent pool by two'}"></label>
-    <label class="field" for="gaM">How it is measured<input type="text" id="gaM" placeholder="e.g. 6+ scrim games on each by 1 Dec, coach sign-off"></label>
-    ${capUi().goalStatFields(t)}
-    <div class="toolbar"><button class="btn primary" type="button" id="gaAdd">Add goal</button><span class="msg" id="gaMsg"></span></div></div></div>
-  ${capUi().trailPanel(t, p)}`;
+  if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">The athletes' pages use operational records only.</p></div>`;
+  const q = viewParams(); const own = HUB_USER && !HUB_USER.seesAllTitles ? HUB_USER.titles[0] : null;
+  if (titleVisible(q.get('t') || '') && S.roster[q.get('t')]) { S.planTitle = q.get('t'); S.planPlayer = q.get('p'); } else if (own && !titleVisible(S.planTitle)) S.planTitle = own;
+  const ui = atUi(); return wsTeamNav(S.planTitle, 'players') + (ui ? ui.page() : `<div class="panel">${lazyNote(AT)}</div>`);
 };
 
 // Decisions still open (decision log, 3 Nov). Edit here when they are settled.
@@ -3021,6 +3017,7 @@ async function onClick(e) {
   if (Object.keys(t.dataset).some((k) => /^rv[A-Z]/.test(k)) && await rvUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^rc[A-Z]/.test(k)) && await rcUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^sn[A-Z]/.test(k)) && await snUi().onClick(t)) return;
+  if (Object.keys(t.dataset).some((k) => /^ds([A-Z]|$)/.test(k)) && await dsUi().onClick(t)) return;
   if ((t.dataset.wkOne || t.dataset.wkAll) && await wkUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^ws[A-Z]/.test(k)) && await wsUi().onClick(t)) return;
   if (t.dataset.guideJump) { document.getElementById(`guide-${t.dataset.guideJump}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); return; }
@@ -3879,7 +3876,7 @@ async function onClick(e) {
 // arriving from the shared database, a filter, the language switch — keeps what is being typed.
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
-  KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset || ['mrOff', 'mdPick', 'mdDrill', 'mdRoad'].some((k) => k in b.dataset);
+  KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset || ['mrOff', 'mdPick', 'mdDrill', 'mdRoad', 'ds', 'dsOpen', 'dsClose', 'dsSave'].some((k) => k in b.dataset);
   PRESSED = b ? focusMark(document) : null;
   try { await onClick(e); } finally { KEEP_FORMS = true; PRESSED = null; }
 });
@@ -3940,8 +3937,7 @@ document.addEventListener('change', (e) => {
   if (id === 'tourT') { S.tourTitle = e.target.value; render(); }
   if (id === 'wmE') { S.tourEvent = e.target.value; render(); }
   if (id === 'tsM') { S.tourMatch = e.target.value; render(); }
-  if (id === 'plT') { S.planTitle = e.target.value; S.planPlayer = null; render(); }
-  if (id === 'plP') { S.planPlayer = e.target.value; render(); }
+  if (id === 'plT') { S.planTitle = e.target.value; S.planPlayer = null; location.hash = athleteLink(e.target.value, (S.roster[e.target.value] || [])[0] || ''); }
   if (id === 'pqDays') { S.pqDays = Number(e.target.value) || 7; render(); }
   if (id === 'wD') { S.wellDate = e.target.value; render(); }
   if (id === 'dFirst') { S.draft.firstUs = e.target.value === 'us'; S.draft.steps = []; render(); }
