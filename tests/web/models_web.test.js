@@ -162,3 +162,51 @@ test('PUBG Mobile: the teams of the logged lobbies are listed with their points'
   B.tables.pubgm_logs.push({ id: 'l1', title: 'PUBG Mobile', data: { kind: 'matches', rows, origin: 'operational' }, created_by: 'u-x', created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z' });
   const p = await open(B, 'pubgm-enemy'); await until(() => /Teams of the lobby/.test(p.text())); assert.match(p.text(), /MGL\s*19/); await p.click('[data-md-pick="PUBG Mobile|THA"]'); await until(() => /Add a match of THA/.test(p.text())); assert.ok(!p.d.getElementById('mr-PUBG_Mobile-vs'), 'a lobby has no single opponent');
 });
+
+// ---------------------------------------------------------------- practice that comes back, and the road to an event
+test('a drill of the model comes back in the report of its session, and the page then says whether it worked', async () => {
+  const B = backend(); B.addUser(coach); const t0 = today(); const tag = (s, p) => ({ reports: s.reports.map((r) => ({ ...r, id: p + r.id })), games: s.games.map((g) => ({ ...g, id: p + g.id, reportId: p + g.reportId })) });
+  season(B, tag(csSessions({ sessions: 7, seed: 5, end: shift(t0, -20), conv: 0.55 }), 'a')); season(B, tag(csSessions({ sessions: 7, seed: 3, end: shift(t0, -1), conv: 0.92 }), 'b'));
+  const first = shift(t0, -18); const rep = B.tables.scrim_reports.filter((r) => r.data.date >= first).sort((x, y) => x.data.date.localeCompare(y.data.date))[0]; rep.data.drills = [{ name: 'Five against four', criterion: 'x', met: 'yes', factor: 'conv' }];
+  put(B, 'scrim_sessions', { id: 'SC-9', title: 'CS2', date: t0, partner: 'Partner Next', partnerLevel: 'Tier 2', focus: 'Trades', status: 'planned', matches: '1', by: 'Coach Rio', origin: 'operational', blocks: [{ name: 'Hold the lead', minutes: 30, objective: 'Trades', criterion: '3 of 4', factor: 'conv' }], createdAt: '2026-12-01T10:00:00Z' });
+  const p = await open(B, 't-cs2-model'); await until(() => /Did the practice work/.test(p.text())); assert.match(p.text(), /Rounds won with five against four better\s*Before: \d+% in \d+ maps\. Since then: \d+% in \d+\. Trained 1 time since .*, target met 1/);
+  // The planned session of today: its drill is asked for in the report, and the answer carries the point it trains.
+  await p.go('t-cs2-reports'); await until(() => p.d.querySelector('[data-rp-fill]')); const chip = [...p.d.querySelectorAll('[data-rp-fill]')].find((b) => /SC-9/.test(b.dataset.rpFill)); assert.ok(chip, 'the planned session is offered'); chip.click(); await until(() => p.d.getElementById('rp-CS2-dr0')); assert.match(p.text(), /Planned drills\s*Hold the lead/);
+  p.set('rp-CS2-dr0', 'no'); p.set('rpr-CS2-0-map', 'Mirage'); p.set('rpr-CS2-0-us', '13'); p.set('rpr-CS2-0-them', '9'); p.set('rp-CS2-adjust', 'Trade in pairs'); const n = B.tables.scrim_reports.length; await p.click('[data-report-save="CS2"]'); await until(() => B.tables.scrim_reports.length > n);
+  assert.deepEqual(plain(B.tables.scrim_reports.at(-1).data.drills || null), [{ name: 'Hold the lead', criterion: '3 of 4', met: 'no', factor: 'conv' }], p.d.getElementById('rpMsg-CS2')?.textContent);
+  await p.go('t-cs2-model'); await until(() => /Trained 2 times/.test(p.text())); assert.match(p.text(), /Trained 2 times since .*, target met 1/);
+});
+
+test('the training road: proposed, changed, started, measured, changed again and ended', async () => {
+  const B = backend(); B.addUser(coach); season(B, mlbbSessions({ sessions: 8, end: shift(today(), -1), get: { lord1: 0.2 } })); const p = await open(B, 'mlbb-model'); await until(() => /Proposed training road/.test(p.text())); const t0 = today();
+  assert.match(p.text(), /Proposed training road to SEA Games 2027/); const picks = () => [...p.d.querySelectorAll('.mblk select[data-md-road^="k|"]')]; const lens = () => [...p.d.querySelectorAll('.mblk select[data-md-road^="weeks|"]')]; const n = picks().length; assert.ok(n >= 3); assert.equal(picks()[0].value, 'lord1'); assert.match(p.text(), /Wins in 100 games the model expects\s*Today\s*\d+\s*With every target reached\s*\d+/); assert.match(p.text(), /Nothing new\s*Repeat what works/);
+  const change = async (el, v) => { el.value = v; el.dispatchEvent(new p.w.Event('change', { bubbles: true })); await sleep(80); };
+  await change(lens()[0], '1'); assert.equal(lens()[0].value, '1'); await change(picks()[1], 'turtle1'); assert.equal(picks()[1].value, 'turtle1'); while (picks().length > 2) await p.click(`[data-md-road="del|MLBB|${picks().length - 1}"]`); await p.click('[data-md-road="add|MLBB"]'); assert.equal(picks().length, 3); await p.click('[data-md-road="del|MLBB|2"]');
+  await p.click('[data-md-road="start|MLBB"]'); await until(() => B.tables.scouting_notes.length === 1); const r = plain(B.tables.scouting_notes[0].data); assert.equal(r.kind, 'road'); assert.equal(r.by, 'Coach Rio'); assert.equal(r.event.id, 'sea-games-2027'); assert.deepEqual(r.blocks.map((b) => [b.k, b.weeks, b.from]), [['lord1', 1, t0], ['turtle1', lensOf(r), shift(t0, 7)]]);
+  await until(() => /Block 1 of 2: First lord/.test(p.text())); assert.ok(!/Practise first:/.test(p.text()), 'one instruction at a time'); assert.match(p.text(), /In this block so far: no game with this point noted\. 6 days left/); assert.match(p.text(), /The whole plan to SEA Games 2027/);
+  await p.click('[data-md-road="edit|MLBB"]'); await until(() => /Change the plan/.test(p.text())); assert.equal(picks()[0].value, 'lord1'); await change(lens()[0], '3'); await p.click('[data-md-road="cancel|MLBB"]'); await until(() => /Block 1 of 2/.test(p.text()));
+  await p.click('[data-md-road="edit|MLBB"]'); await change(lens()[0], '3'); await sleep(1100); await p.click('[data-md-road="start|MLBB"]'); await until(() => B.tables.scouting_notes.length === 2); const r2 = plain(B.tables.scouting_notes[1].data); assert.equal(r2.blocks[0].target, r.blocks[0].target); assert.equal(r2.blocks[0].to, shift(t0, 20)); await until(() => /20 days left/.test(p.text()));
+  await p.click('[data-md-road="end|MLBB"]'); await until(() => /Proposed training road/.test(p.text())); assert.match(p.text(), /Practise first: First lord/); assert.ok(B.tables.scouting_notes[1].data.retired);
+});
+const lensOf = (r) => r.blocks[1].weeks;
+
+// ---------------------------------------------------------------- the models on the pages coaches already use
+const solo = { id: 'u-solo', email: 'solo@example.test', password: 'pw', name: 'Coach Solo', roles: ['title_coach'], titles: ['MLBB'] };
+test('My day: a coach reads the one point and its drill; the Head Coach reads a line per team', async () => {
+  const hc = { id: 'u-hc', email: 'hc@example.test', password: 'pw', name: 'Head Coach', roles: ['head_coach'], titles: [] }; const B = backend(); [solo, hc].forEach((u) => B.addUser(u)); season(B, mlbbSessions({ sessions: 8, end: shift(today(), -1), get: { lord1: 0.2 } }));
+  let p = await open(B, 'today', 'en', solo.id); await until(() => /practise first: first lord/.test(p.text())); assert.match(p.text(), /MLBB: practise first: first lord\s*AI model\s*Ours: \d+% \(\d+ of 24 games\)\. A champion: 56%/); assert.ok(p.d.querySelector('.md [data-md-drill="MLBB|lord1|0"]')); assert.equal(p.d.querySelectorAll('.md .btn.primary').length, 0, 'the page keeps its own main action');
+  p = await open(B, 'today', 'id', hc.id); await until(() => /Model AI, latih dulu/.test(p.text())); assert.match(p.text(), /MLBB.{0,400}?Model AI, latih dulu: lord pertama \(kita \d+%, juara 56%\)\. Buka/); assert.match(p.text(), /Model AI: menunggu momen kunci di laporan scrim\. Buka/); assert.ok(!/undefined|NaN/.test(p.text()));
+  await p.go('mlbb'); await until(() => p.d.querySelector('.mday')); assert.match(p.d.querySelector('.mday').textContent, /Model AI, latih dulu: lord pertama/);
+});
+
+test('the plan of a session: one tap puts a drill of the model into the first free row and keeps what was typed', async () => {
+  const B = backend(); B.addUser(solo); season(B, mlbbSessions({ sessions: 8, end: shift(today(), -1), get: { lord1: 0.2 } })); const p = await open(B, 'mlbb-scrims', 'en', solo.id); await until(() => p.d.querySelector('[data-md-fill]')); const chips = [...p.d.querySelectorAll('[data-md-fill]')]; assert.equal(chips.length, 3); assert.equal(chips[0].dataset.mdFill, 'MLBB|lord1|0');
+  p.set('spP-MLBB', 'Partner Y'); p.set('spBn0-MLBB', 'My own drill'); chips[0].click(); await sleep(60); assert.equal(p.d.getElementById('spBn1-MLBB').value, 'First lord, played four times'); assert.equal(p.d.getElementById('spBf1-MLBB').value, 'lord1'); assert.equal(p.d.getElementById('spBm1-MLBB').value, '45'); assert.equal(p.d.getElementById('spP-MLBB').value, 'Partner Y'); assert.ok(p.d.getElementById('spFo-MLBB').value); assert.equal(chips[0].getAttribute('aria-pressed'), 'true');
+  chips[0].click(); await sleep(40); assert.equal(p.d.getElementById('spBn2-MLBB').value, '', 'not twice'); p.set('spBn2-MLBB', 'x'); p.set('spBn3-MLBB', 'y'); chips[1].click(); await sleep(40); assert.match(p.d.getElementById('spMsg-MLBB').textContent, /All four drill rows are full/);
+});
+
+test('opponent card and the brief before a match carry the habits the model has counted', async () => {
+  const B = backend(); B.addUser(solo); season(B, mlbbSessions({ sessions: 4, end: shift(today(), -1) })); for (const n of seen(6)) put(B, 'scouting_notes', n); const p = await open(B, 'comp-card', 'en', solo.id); await until(() => p.d.getElementById('ocN'));
+  const sel = p.d.getElementById('ocN'); sel.value = 'Malaysia'; sel.dispatchEvent(new p.w.Event('change', { bubbles: true })); await until(() => /What they do, from 6 matches/.test(p.text())); assert.match(p.text(), /First lord: usually theirs, 6 of 6 matches\./); assert.match(p.text(), /They pick most: Fanny \(6 of 6\), Khufra \(6 of 6\)\./);
+  await p.click('.oppcard [data-md-open]'); await until(() => /mlbb-enemy/.test(p.w.location.hash)); await until(() => /If we meet Malaysia/.test(p.text()));
+});

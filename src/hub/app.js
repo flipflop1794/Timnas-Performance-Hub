@@ -182,13 +182,14 @@ let KM = null;
 const kmUi = () => (KM ||= momentsUi({ S, esc }));
 // V1.64 this week per team, with a message ready for the team's group (src/hub/week_ui.js).
 let WK = null;
-const wkUi = () => (WK ||= weekUi({ S, esc, setMsg, today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), reportTab: (t) => REPORT_TAB[t], teamTab: (t) => TEAM_TAB[t], base: PLATFORM ? `${location.origin}/` : '',
+const wkUi = () => (WK ||= weekUi({ S, esc, setMsg, focus: (t, lang) => mdSoon(t)?.focusLine(t, lang) || '', today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), reportTab: (t) => REPORT_TAB[t], teamTab: (t) => TEAM_TAB[t], base: PLATFORM ? `${location.origin}/` : '',
   state: () => ({ reports: S.reports, scrims: S.scrims, reviews: S.reviews || [], rosterChecks: S.rosterChecks || [], rosters: S.roster, matches: S.wecMatches, cards: S.oppCards, on: { reviews: FEAT.reviews } }) }));
 // V1.64 the weekly summary for leadership, one printed page (src/hub/summary_ui.js). Who may publish: the database rule.
 let WS = null;
 const wsUi = () => (WS ||= summaryUi({ S, esc, tag, banner, setMsg, render, sid, meName, today: () => today(), titles: () => PQ_ORDER.filter(titleVisible),
   canWrite: () => S.mode === 'live' && FEAT.coachAi && (!HUB_USER || HUB_USER.isAdmin || HUB_USER.roles.includes('head_coach')), ai: () => (FEAT.ai && FEAT.coachAiFn ? PLATFORM?.ai : null),
   state: () => ({ titles: PQ_ORDER.filter(titleVisible), reports: S.reports, scrims: S.scrims, cycle: S.cycle, matches: S.wecMatches, cards: S.oppCards, reviews: S.reviews || [], rosterChecks: S.rosterChecks || [], rosters: S.roster, on: { reviews: FEAT.reviews } }),
+  focus: async (t) => (await mdWait(t))?.focusLine(t, 'id') || '',
   details: LEADERSHIP_ONLY ? null : (asOf) => { S.briefDate = asOf; return `<details class="fold panel noprint"><summary>All counts of the week, for the staff</summary><div class="toolbar"><button class="btn small" type="button" id="brCopy">Copy text</button><button class="btn small" type="button" id="brDl">Download .md</button><span class="msg" id="brMsg"></span></div><div class="brief" data-no-tr>${mdHtml(briefText())}</div></details>`; } }));
 // V1.64 is there a backup that works (src/hub/backup_ui.js): admins only, read once when the hub opens.
 let BK = null;
@@ -217,16 +218,23 @@ const GD = lazyPart(() => import('./guide.js'), () => render());
 const MD = lazyPart(() => import('./model_ui.js'), () => render());
 let MU = null;
 const mdUi = () => { const p = MD.now(); return p ? (MU ||= p.modelUi({ S, esc, tag, setMsg, render, meName: () => meName(), today: () => localDay(), moments: () => kmUi(), data: (t) => modelData(t),
-  canWrite: (t) => S.mode !== 'demo' && !LEADERSHIP_ONLY && (!HUB_USER || canWriteSession(HUB_USER, t)), reportTab: (t) => REPORT_TAB[t], modelTab: (t) => MODEL_TAB(t), saveNote: (r) => saveMeta(r), addDrill: (t, b) => addDrill(t, b), heroes: (t) => heroesFor(t)?.names || [], enemyTab: (t) => `${TEAM_TAB[t]}-enemy`,
+  canWrite: (t) => S.mode !== 'demo' && !LEADERSHIP_ONLY && (!HUB_USER || canWriteSession(HUB_USER, t)), reportTab: (t) => REPORT_TAB[t], modelTab: (t) => MODEL_TAB(t), saveNote: (r) => saveMeta(r), addDrill: (t, b) => addDrill(t, b), heroes: (t) => heroesFor(t)?.names || [], enemyTab: (t) => `${TEAM_TAB[t]}-enemy`, event: (t) => nextEvent(localDay(), [t]),
   field: (t) => ({ groups: fieldOf(t, S.rivals).groups, partners: S.partners.filter((x) => x.title === t).map((x) => x.name) }) })) : null; };
 const modelPart = (draw) => { const ui = mdUi(); return ui ? draw(ui) : `<div class="panel">${lazyNote(MD)}</div>`; };
 const hasModel = (t) => momentsOf(t).length > 0;
+// What the models say on other pages. The first view of a page does not wait for their part: it is fetched a moment later
+// and the page is drawn again. Records only, so the demo sandbox shows nothing.
+let MD_SOON = null;
+const mdSoon = (t) => { if (!hasModel(t) || S.mode === 'demo') return null; if (MD.ready()) return mdUi(); MD_SOON ||= setTimeout(() => MD.now(), 1200); return null; };
+const mdLine = (t) => mdSoon(t)?.dayLine(t) || '';
+const mdFacts = (t, nation, lang) => (nation ? mdSoon(t)?.facts(t, nation, lang) || null : null);   // { n, last, lines } or null
+const mdWait = async (t) => (hasModel(t) && S.mode !== 'demo' ? MD.wait().then(() => mdUi(), () => null) : null);   // for the material of the AI
 const lazyNote = (part = DN) => (part.failed() ? banner('block', `<div>${esc(LOST)} <button type="button" class="btn small" data-reload>Reload the page</button></div>`) : '<p class="note" role="status">Loading…</p>');
 // V1.62 Coach Donny's athlete panel (his screen, src/readiness/donny/wearables.tsx): made once, moved into the page.
 let WP = null;
 const wrUi = () => (WR ||= wearableUi({ S, esc, tag, setMsg, render, PLATFORM, today: () => localDay(), panelMount: () => (WP ||= DN.now()?.mountWearPanel() || null), panelWait: () => lazyNote() }));
 const supUi = () => (SU ||= supportUi({ S, esc, tag, banner, setMsg, val, render, PLATFORM, HUB_USER, FEAT, wearPanel: () => wrUi().donnyPanel(), checkins: () => S.checkins, today: () => localDay(), meName: () => meName(), titles: () => WEC_TITLES.map((t) => t.id) }));
-const coUi = () => (CO ||= coachAiUi({ S, esc, tag, banner, setMsg, val, render, sid, PLATFORM, HUB_USER, CAN_APPROVE, today: () => today(),
+const coUi = () => (CO ||= coachAiUi({ modelReady: (t) => mdWait(t), S, esc, tag, banner, setMsg, val, render, sid, PLATFORM, HUB_USER, CAN_APPROVE, today: () => today(),
   titles: () => PQ_ORDER, titleVisible: (t) => titleVisible(t), cardFor: (t, n) => prepCardFor(t, n), meName: () => meName(), prepImage: (f) => capUiReal().prepImage(f),
   saveScrims: (xs) => saveScrimList(xs), propose: (t, label, w) => proposeWeakness(t, label, w), onSaved: (rows) => savePubgmRows(rows),
   aiOn: () => FEAT.ai && FEAT.coachAi && FEAT.coachAiFn && !!PLATFORM?.ai, afterOn: () => FEAT.recapAi }));
@@ -617,20 +625,24 @@ V.today = () => {
   const d = dotaTeam();
   const pd = pubgmData(); const p = pubgmRun(pd);
   // V1.63: what each team trains, one row a team, next to the work it needs (was a panel per title at the bottom).
+  const ownCards = TITLE_COACH && HUB_USER.titles.length <= 2;
   const objectives = (title) => {
     let L; let head = '';
     if (title === 'Dota 2' && !focusOn()) { L = todayList(S.cycle, d.recs, 'Dota 2'); head = CLUB_BANNER; }
     else if (title === 'PUBG Mobile' && !focusOn()) { L = todayList(S.cycle, p.insufficient ? [] : p.recs, 'PUBG Mobile'); if (p.insufficient) head = banner('block', `<div><b>Not enough operational evidence.</b> ${esc(p.insufficient)} <a href="#pubgm-log">Log scrims</a>.</div>`); }
     else L = todayList(S.cycle, [], title);
-    return `<li><b class="r-n" data-no-tr>${esc(title)}</b><div class="r-m">${head}${L.length ? `<ul class="plain today">${L.map(todayCard).join('')}</ul>` : '<span class="note">No objective yet: add what you see in VOD or scrims.</span>'}</div><a class="btn small" href="#${TEAM_TAB[title] || 'mlbb'}">Add observation</a></li>`;
+    const model = ownCards ? '' : mdLine(title);   // a coach with the card at the top does not read it twice
+    return `<li><b class="r-n" data-no-tr>${esc(title)}</b><div class="r-m">${head}${L.length ? `<ul class="plain today">${L.map(todayCard).join('')}</ul>` : model ? '' : '<span class="note">No objective yet: add what you see in VOD or scrims.</span>'}${model}</div><a class="btn small" href="#${TEAM_TAB[title] || 'mlbb'}">Add observation</a></li>`;
   };
   const titles = me.id === 'donny' ? [] : me.id === 'fayad' ? ['PUBG Mobile', 'eFootball', 'MLBB Women', 'Dota 2', 'MLBB'] : me.focus;
   const ownBriefs = HUB_USER && FEAT.coachAi && !HUB_USER.seesAllTitles && HUB_USER.titles.length <= 2 ? HUB_USER.titles.filter((t) => GAME_SPEC[t]).map((t) => coUi().briefCard(t)).join('') : '';
+  // A coach's own page: the place is kept while the part loads, so nothing jumps under the finger.
+  const ownModels = ownCards ? HUB_USER.titles.filter(hasModel).map((t) => { const ui = mdUi(); return ui ? ui.dayCard(t) : MD.failed() ? '' : '<div class="panel mdwait"><p class="note" role="status">Loading…</p></div>'; }).join('') : '';
   const ownWeeks = TITLE_COACH ? HUB_USER.titles.filter((t) => GAME_SPEC[t]).map((t) => wkUi().mine(t)).join('') : '';
   const camp = () => { const x = plUi().todayLine(); return `<div class="panel"><h2>Pelatnas</h2><ul class="plain"><li>${esc(x.campText)}</li><li>${x.open ? `<b>${x.open}</b> player${x.open === 1 ? '' : 's'} have not answered about availability. <a href="#pel-avail">Availability</a>` : 'Every player has answered about availability.'}</li><li>${x.sessions ? `Attendance taken for ${x.taken} of ${x.sessions} session${x.sessions === 1 ? '' : 's'} today. <a href="#pel-day">Take attendance</a>` : 'No sessions planned today.'}</li></ul></div>`; };
   return `<div class="panel"><div class="lead">What do we <em>train today</em>?</div>
     <p>Accepted objectives first. Anything not yet reviewed is a proposal, not a training decision.</p></div>
-    ${duo(`${ownBriefs}${ownWeeks}${attentionPanel(me)}
+    ${duo(`${ownBriefs}${ownModels}${ownWeeks}${attentionPanel(me)}
       ${titles.length ? `<div class="panel"><h2>Objectives by team</h2><ul class="plain rows teams">${titles.map(objectives).join('')}</ul></div>` : ''}
       ${TITLE_COACH ? '' : comingUpPanel(me) + dayPanel(me)}`,
     `${supUi().noticesPanel(me.focus || [])}${TITLE_COACH ? comingUpPanel(me) : ''}${TITLE_COACH && HUB_USER.titles.length === 1 ? '' : reportsTodayPanel(me)}${TITLE_COACH ? '' : queueHtml(me.id)}
@@ -904,7 +916,7 @@ function scrimsPanel(title) {
     <label class="field wide" for="spFo-${fid}">Focus of the session (optional)<input type="text" id="spFo-${fid}" maxlength="200" placeholder="e.g. Vision before lord" value="${esc(pf?.focus || '')}"></label>
     <label class="field wide" for="spDr-${fid}">Drill (optional)<input type="text" id="spDr-${fid}" maxlength="300" value="${esc(pf?.drill || '')}"></label>
     <label class="field wide" for="spMe-${fid}">How we will know it worked (optional)<input type="text" id="spMe-${fid}" maxlength="200"></label></div>
-    ${blockRows(fid)}
+    ${mdSoon(title)?.suggest(title) || ''}${blockRows(fid)}
     ${objs.length ? `<fieldset class="objpick"><legend class="note">Objectives to practise</legend>${objs.map((o) => `<label><input type="checkbox" name="spObj-${fid}" value="${esc(o.id)}"> ${esc(o.rec.problem)}</label>`).join('')}</fieldset>` : '<p class="note">No accepted objective for this title yet: the scrim will be logged without one.</p>'}
     <div class="toolbar"><button class="btn primary" type="button" data-scrim-plan="${esc(title)}">Add to plan</button><span class="msg" id="spMsg-${fid}"></span></div></div>`}
   <div class="cols"><div class="panel"><h2>Upcoming${Sm.overdue.length ? ' and overdue' : ''}</h2>${[...Sm.overdue, ...Sm.upcoming].map(card).join('') || '<p class="empty">Nothing planned.</p>'}</div>
@@ -1638,7 +1650,7 @@ function teamPage(title) {
   const matches = S.wecMatches.filter((m) => m.title === title && m.date >= t0 && !m.result).sort((a, b) => a.date.localeCompare(b.date));
   return `${S.mode === 'demo' ? `<div class="panel"><div class="lead">${esc(title)}</div></div>` : isExtra(title) ? ntUi().panel(title, base) : ''}${duo(`<div class="panel"><h2>Squad</h2>${squadHtml(title, squad)}${FEAT.reviews && S.mode !== 'demo' ? rcUi().line(title) : ''}
       <p class="note">Focus owner: ${esc(ownerNote(title))}.</p></div>
-    <div class="panel"><h2>Objectives</h2>${objs.length ? `<ul class="plain">${objs.map((o) => `<li>${tag(`s-${o.status}`, o.status)} ${esc(o.rec.problem)} <span class="note">— ${esc(nextStep(o, S.rules))}</span></li>`).join('')}</ul>` : '<p class="empty">No objectives yet.</p>'}
+    <div class="panel"><h2>Objectives</h2>${mdLine(title)}${objs.length ? `<ul class="plain">${objs.map((o) => `<li>${tag(`s-${o.status}`, o.status)} ${esc(o.rec.problem)} <span class="note">— ${esc(nextStep(o, S.rules))}</span></li>`).join('')}</ul>` : '<p class="empty">No objectives yet.</p>'}
     <p class="note">What staff see in VOD or scrims enters the coaching cycle as a staff observation.</p>
     ${S.mode === 'demo' ? '' : `<details><summary class="btn">Add a staff observation</summary>${observationForm(title)}</details>`}</div>`,
     `<div class="panel"><h2>Scrim reports, last 7 days</h2>${Sm.sessions ? `<p><b>${spec.mode === 'points' ? (spec.unit === 'races' ? `${Sm.points} points in ${Sm.matches} races` : `${Sm.points} points in ${Sm.matches} matches`) : `${Sm.won}-${Sm.lost}${Sm.drawn ? `-${Sm.drawn}` : ''}`}</b> over ${Sm.sessions} session${Sm.sessions > 1 ? 's' : ''}${Sm.progress != null ? ` · plan followed ${Sm.progress}/5` : ''} ${trendTag(Sm.trend)}</p>${ldUi().line(title)}` : '<p class="empty">No report in the last 7 days.</p>'}
@@ -2351,7 +2363,7 @@ function askMaterial(title, b) {
     matches: S.wecMatches.filter((m) => m.title === title), asOf: today() });
   const meta = metaOf(S.rivals, title).slice(0, 30).map((e, i) => ({ id: `M${i + 1}`, text: `${e.category}: ${e.item}${e.text ? ` — ${e.text}` : ''} (${e.source}${e.check ? ', to confirm' : ''})` }));
   const rank = /^MLBB/.test(title) ? [{ id: 'R1', text: `Official ranked-play stats (${MLBB_RANK.source}, ${MLBB_RANK.scope}, read ${MLBB_RANK.read}): ${MLBB_RANK.rows.map((r) => `${r.hero} win ${r.win}% pick ${r.pick}% ban ${r.ban}%`).join('; ')}` }] : [];
-  let m = { WORKSPACE: ctx, META: [...meta, ...rank], SHOTS: b.shots || [], ...brainMaterial(title, b), PURPOSE: b.purpose === 'opponent' ? `answer the coach's question about ${b.nation}` : "answer the coach's question" };
+  let m = { WORKSPACE: ctx, META: [...meta, ...rank], SHOTS: b.shots || [], MODEL: mdUi()?.material(title) || [], ...brainMaterial(title, b), PURPOSE: b.purpose === 'opponent' ? `answer the coach's question about ${b.nation}` : "answer the coach's question" };
   const dp = b.purpose === 'opponent' ? draftPlanOf(title, b.nation) : null;
   if (dp && dp.lines.length) m.DRAFT_PLAN = dp.lines.map((l, i) => { const t = lineText(l, 'en'); return { id: `D${i + 1}`, text: `${t.text}: ${t.evidence}${l.low ? ' (low sample)' : ''}` }; });
   // The AI function takes up to 50,000 characters of material: practice detail goes first when it is too much.
@@ -2682,7 +2694,7 @@ function prepCardFor(title, nation) {
   const games = latestGames((S.games || []).filter((g) => g.title === title));
   const standIn = gameOf(title) ? standInRecord(games, nation, { reports: S.reports, scrims: S.scrims, partners: S.partners }) : null;
   const book = (S.dr_books || []).find((b) => b.title === title && b.opponent === nation && b.status === 'approved') || null;
-  return { card: { ...auto, plan: S.oppCards[rosterKey(title, nation)] || null }, standIn, book, partners: S.partners.filter((p) => p.title === title) };
+  return { card: { ...auto, habits: mdFacts(title, nation, 'en'), plan: S.oppCards[rosterKey(title, nation)] || null }, standIn, book, partners: S.partners.filter((p) => p.title === title) };
 }
 async function saveScrimList(list) {
   for (const sc of list) { if (S.db) await S.db.collection('scrims').doc(sc.id).set(sc); else S.scrims.push(sc); }
@@ -2783,6 +2795,7 @@ function oppCardHtml(a, plan, ours, dp = null) {
       ${plan.theirPlan ? `<div class="h3">What they are likely to do</div><p>${esc(plan.theirPlan)}</p>` : ''}
       <div class="h3">Our answer</div><p><b>${esc(plan.ourAnswer)}</b></p>
       ${Object.keys(plan.focus).length ? `<div class="h3">One focus per player</div><ul class="plain">${Object.entries(plan.focus).map(([k, v]) => `<li><b>${esc(k)}</b>: ${esc(v)}</li>`).join('')}</ul>` : ''}` : `<p class="empty">The title coach writes three key points and our answer (form on this page).</p>`}
+    ${a.habits ? `<div data-no-tr><div class="h3">${L2(`What they do, from ${a.habits.n} matches`, `Kebiasaan mereka, dari ${a.habits.n} match`)}</div><ul class="plain">${a.habits.lines.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="noprint"><button type="button" class="linkbtn" data-md-pick="${esc(`${a.title}|${a.nation}`)}" data-md-open="1">${L2('Open the comparison with us', 'Buka perbandingannya dengan kita')}</button></p></div>` : ''}
     <div class="h3">Their roster${a.coach ? ` · coach ${esc(a.coach)}` : ''}</div>
     ${a.roster.length ? '' : `<p class="note" data-no-tr>${L2('None yet. Add it under <a href="#comp-rosters">Rosters & players</a>.', 'Belum ada. Tambahkan di <a href="#comp-rosters">Roster & pemain</a>.')}</p>`}${full.length ? `<div class="tw"><table><thead><tr><th>Player</th><th>Role / club</th>${a.title === 'Dota 2' ? '<th>Most played (club games since 7.41)</th>' : ''}</tr></thead><tbody>${full.map((p) => `<tr><td><b data-no-tr>${esc(p.ign)}</b>${p.captain ? ' (C)' : ''}${p.flags.length ? ' <span class="note">⚠</span>' : ''}</td><td>${esc([p.role, p.club].filter(Boolean).join(' · ') || '—')}${p.pool?.lane ? `<div class="note">${esc(p.pool.lane)}</div>` : ''}</td>${a.title === 'Dota 2' ? `<td>${p.pool?.n ? `${p.pool.top.map((h) => `${esc(h.name)} <span class="note">${h.games}</span>`).join(', ')}<div class="note">${p.pool.n} games${p.pool.probable ? ' · account probable' : ''}</div>` : '<span class="note">no data</span>'}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}${bare.length ? `<p data-no-tr>${bare.map((p) => `<b>${esc(p.ign)}</b>${p.captain ? ' (C)' : ''}${p.flags.length ? ' <span class="note">⚠</span>' : ''}`).join(', ')}${full.length ? ` <span class="note">${L2('no data yet', 'belum ada data')}</span>` : ''}</p>` : ''}${a.fromWec ? `<p class="note" data-no-tr>${L2(`WEC 2026 roster, checked ${esc(a.checked)}.`, `Roster WEC 2026, dicek ${esc(a.checked)}.`)}</p>` : ''}
     ${(() => { const bk = FEAT.draftRoom && ['MLBB', 'MLBB Women'].includes(a.title) ? drUi().bookFor(a.title, a.nation) : null; return bk ? `<div class="h3">Draft book (Draft Room, v${bk.version}, ${bk.status === 'approved' ? `approved by ${esc(bk.approvedBy)}` : 'draft, not approved'})</div><ul class="plain"><li>Bans: ${esc(bk.bans.join(', ') || '—')}</li><li>Protect: ${esc(bk.protect.join(', ') || '—')}</li><li>Flex: ${esc(bk.flex.join(', ') || '—')}</li>${bk.blue ? `<li>Blue: ${esc(bk.blue)}</li>` : ''}${bk.red ? `<li>Red: ${esc(bk.red)}</li>` : ''}</ul>` : ''; })()}
@@ -2811,6 +2824,7 @@ V['comp-card'] = () => {
   // An opponent the staff took off their own list again has no profile: its notes only.
   const per = nationProfile(n, compData()).per.find((x) => x.title === t) || { title: t, tier: 'not assessed', notes: S.rivals.filter((x) => isNote(x) && x.title === t && x.nation === n), vods: [], standIns: [], scrimsDone: 0, wecMatches: [] };
   const a = autoCard({ rivals: S.rivals, title: t, nation: n, per, team: rosterOf(t, n), data: DATA, heroes: S.heroes, ours: t === 'Dota 2' ? dotaTeam().pools : [], asOf: today() });
+  a.habits = mdFacts(t, n);
   const plan = S.oppCards[rosterKey(t, n)] || null; const ours = S.roster[t] || []; const dp = draftPlanOf(t, n);
   return `<div class="noprint">${compHead('Opponent card', 'One page per opponent for the opponent brief two hours before a match. The hub fills in what the staff already hold; the title coach writes three key points and our answer, and the focus owner approves it.')}
     <div class="panel"><div class="form">${restricted() && HUB_USER.titles.length === 1 ? '' : `<label class="field" for="ocT">Title${titleOpts('ocT', t, WEC_TITLES.map((x) => x.id).filter(titleVisible))}</label>`}<label class="field" for="ocN">Opponent<select id="ocN">${nationOpts(t, n)}</select></label></div>
@@ -3069,7 +3083,7 @@ async function onClick(e) {
       if (id === 'ocPrint') { window.print(); return; }
       if (id === 'ocDl') {
         const per = nationProfile(na, compData()).per.find((x) => x.title === ti);
-        const md = cardMarkdown(autoCard({ rivals: S.rivals, title: ti, nation: na, per, team: rosterOf(ti, na), data: DATA, heroes: S.heroes, ours: ti === 'Dota 2' ? dotaTeam().pools : [], asOf: today() }), S.oppCards[key] || null);
+        const md = cardMarkdown({ ...autoCard({ rivals: S.rivals, title: ti, nation: na, per, team: rosterOf(ti, na), data: DATA, heroes: S.heroes, ours: ti === 'Dota 2' ? dotaTeam().pools : [], asOf: today() }), habits: mdFacts(ti, na, 'en') }, S.oppCards[key] || null);
         const dl = await window.claude?.use?.('downloads'); if (!dl) throw new Error('Downloads are not available in this view; use Print.');
         await dl.save({ filename: `opponent-card-${sid(ti)}-${sid(na)}.md`, data: md }); setMsg('ocMsg', 'Saved.', 'ok'); return;
       }
@@ -3266,7 +3280,7 @@ async function onClick(e) {
       if (b.msgs.length >= BRAIN_MAX) throw new Error(`This session reached ${BRAIN_MAX} messages: copy it and start a new one.`);
       const nation = t.dataset.brSum ? b.nation : nationIn(question, fieldOf(title, S.rivals).all);
       b.purpose = nation ? 'opponent' : 'plan'; b.nation = nation;
-      const material = askMaterial(title, b); const nShots = (b.shots || []).length;
+      await mdWait(title); const material = askMaterial(title, b); const nShots = (b.shots || []).length;
       const history = b.msgs.map((m) => ({ role: m.role, text: m.text }));
       b.msgs.push({ role: 'staff', text: question, by: meName() || S.me, at: new Date().toISOString(), shots: nShots }); b.shots = []; render();
       setMsg(`brMsg-${fid}`, 'Thinking… (5–20 s)');
@@ -3318,7 +3332,7 @@ async function onClick(e) {
     try {
       const { title, nation } = S.sc; const match = (S.wecMatches || []).find((m) => m.id === S.sc.matchId) || null;
       const { standIn, book } = prepCardFor(title, nation);
-      const material = prematchMaterial({ brief: opponentBriefFor(title, nation), live: liveOf(allLive(), title, nation), standIn, book, rules: rulesMaterial(S.rules, title) });
+      await mdWait(title); const material = prematchMaterial({ brief: opponentBriefFor(title, nation), live: liveOf(allLive(), title, nation), standIn, book, rules: rulesMaterial(S.rules, title) });
       setMsg('scAIMsg', 'Drafting… (10–20 s)');
       const out = await PLATFORM.ai.call({ action: 'prematch', title, material });
       const g = { allowed: numbersIn(material), ids: materialIds(material) }; const raw = out.raw || {}; let dropped = 0;
@@ -3586,7 +3600,7 @@ async function onClick(e) {
     const title = t.dataset.wkDraft; const fid = sid(title);
     try {
       setMsg(`wkMsg-${fid}`, 'Drafting… (5–15 s)');
-      const material = weeklyMaterial(weeklyTrend(title, { reports: S.reports, wtags: S.wtags || [], asOf: today() }));
+      const material = { ...weeklyMaterial(weeklyTrend(title, { reports: S.reports, wtags: S.wtags || [], asOf: today() })), MODEL: (await mdWait(title))?.material(title) || [] };
       const out = await PLATFORM.ai.call({ action: 'weekly', title, material });
       // Lines with a number that is not in the trend are left out (the hub checks, not the AI).
       const allowed = new Set(JSON.stringify(material).match(/\d+(\.\d+)?/g) || []);
@@ -3607,7 +3621,17 @@ async function onClick(e) {
   if (t.dataset.rpProg) { fillReport(t.dataset.rpProg, { progress: t.dataset.v }); return; }
   if (ldUi().onClick(t)) return;
   if (t.dataset.km) { rowsInput(kmUi().onClick(t)); return; }
-  if (t.dataset.mdGo || t.dataset.mdDrill || t.dataset.mdLater || t.dataset.mdPick || t.dataset.mrSave || t.dataset.mrOff) { const ui = mdUi(); if (ui) await ui.onClick(t); return; }
+  // A drill of the model goes into the first free row of the plan being written; nothing is drawn again, so typed text stays.
+  if (t.dataset.mdFill) {
+    const [title, k, i] = t.dataset.mdFill.split('|'); const fid = sid(title); const b = mdUi()?.block(title, k, Number(i)); if (!b) return; const rows = [0, 1, 2, 3]; const put = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+    if (!rows.some((n) => val(`spBn${n}-${fid}`) === b.name)) {
+      const n = rows.find((x) => !val(`spBn${x}-${fid}`).trim()); if (n == null) { setMsg(`spMsg-${fid}`, 'All four drill rows are full. Clear one first.', 'err'); return; }
+      for (const [x, v] of [['n', b.name], ['m', b.minutes], ['o', b.objective], ['c', b.criterion], ['f', b.factor]]) put(`spB${x}${n}-${fid}`, v); if (!val(`spFo-${fid}`).trim()) put(`spFo-${fid}`, b.objective);
+      const more = document.getElementById(`spBn${n}-${fid}`)?.closest('details'); if (more) more.open = true;
+    }
+    t.classList.add('on'); t.setAttribute('aria-pressed', 'true'); setMsg(`spMsg-${fid}`, 'The drill is in this plan. "Add to plan" saves it.', 'ok'); return;
+  }
+  if (t.dataset.mdGo || t.dataset.mdDrill || t.dataset.mdLater || t.dataset.mdPick || t.dataset.mrSave || t.dataset.mrOff || t.dataset.mdRoad) { const ui = mdUi(); if (ui) await ui.onClick(t); return; }
   if (t.dataset.rpClear) { storeDraft(t.dataset.rpClear, {}); render(); return; }
   if (t.dataset.rpEdit) {
     const r = S.reports.find((x) => x.id === t.dataset.rpEdit); if (!r) return;
@@ -3761,7 +3785,9 @@ async function onClick(e) {
       setMsg(`psMsg-${fid}`, 'Thinking… (10–20 s)');
       const reports = S.reports.filter((r) => r.title === title).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 10)
         .map((r) => ({ id: r.id, date: r.date, partner: r.partner, result: resultText(r.result), focus: r.focus, progress: r.progress, worked: r.worked, failed: r.failed, adjust: r.adjust, prevAdjust: r.prevAdjust || '', fixCheck: r.fixCheck || '' }));
-      const findings = (S.findings || []).filter((x) => x.title === title && x.status !== 'wrong').slice(-8).map((x) => ({ id: x.id, claim: x.claim, status: x.status }));
+      // V1.65: the gaps the title's model sees come first; the AI function takes eight findings.
+      const gaps = (await mdWait(title))?.gaps(title) || [];
+      const findings = [...gaps, ...(S.findings || []).filter((x) => x.title === title && x.status !== 'wrong').slice(gaps.length - 8).map((x) => ({ id: x.id, claim: x.claim, status: x.status }))];
       const objectives = S.cycle.filter((o) => o.title === title && ['accepted', 'modified'].includes(o.status)).map((o) => o.rec.problem);
       // V1.26: unfixed adjustments, recurring weaknesses and VOD themes, so the AI can propose timed drills.
       const material = planMaterial(title, { reports: S.reports, wtags: S.wtags || [], vods: S.vods, asOf: today() });
@@ -3853,7 +3879,7 @@ async function onClick(e) {
 // arriving from the shared database, a filter, the language switch — keeps what is being typed.
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
-  KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset || ['mrOff', 'mdPick', 'mdDrill'].some((k) => k in b.dataset);
+  KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset || ['mrOff', 'mdPick', 'mdDrill', 'mdRoad'].some((k) => k in b.dataset);
   PRESSED = b ? focusMark(document) : null;
   try { await onClick(e); } finally { KEEP_FORMS = true; PRESSED = null; }
 });
@@ -3878,7 +3904,7 @@ document.addEventListener('change', async (e) => {
 });
 document.addEventListener('change', (e) => {
   if (rvUi().onChange(e.target) || wsUi().onChange(e.target)) return;
-  if (e.target.dataset?.mdOpp) { mdUi()?.onChange(e.target); return; }
+  if (e.target.dataset?.mdOpp || e.target.dataset?.mdRoad) { mdUi()?.onChange(e.target); return; }
   // V1.27 Brainstorm purpose and opponent.
   if (e.target.dataset?.brPurpose || e.target.dataset?.brNation) {
     const b = brainState(e.target.dataset.brPurpose || e.target.dataset.brNation);

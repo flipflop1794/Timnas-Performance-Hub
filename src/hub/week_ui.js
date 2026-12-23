@@ -4,7 +4,7 @@ import { weekStatus, openText, weekMessage, weekSummary } from '../core/week_che
 import { niceRange } from '../core/dates.js';
 import { MONO } from './icons.js';
 
-export function weekUi({ S, esc, setMsg, today, titles, state, reportTab, teamTab, base = '' }) {
+export function weekUi({ S, esc, setMsg, today, titles, state, reportTab, teamTab, base = '', focus = () => '' }) {
   const T = (en, id) => (S.lang === 'id' ? id : en); const lang = () => (S.lang === 'id' ? 'id' : 'en');
   const of = (title) => weekStatus(title, state(), today());
   const cells = (w) => (w.want ? `<span class="wk-c" role="img" aria-label="${T(`${w.reports} of ${w.want} scrim reports`, `${w.reports} dari ${w.want} laporan scrim`)}">${Array.from({ length: w.want }, (_, i) => `<i class="${i < w.reports ? 'on' : ''}"></i>`).join('')}</span>` : '');
@@ -30,7 +30,7 @@ export function weekUi({ S, esc, setMsg, today, titles, state, reportTab, teamTa
   }
   async function onClick(b) {
     const d = b.dataset; if (!d.wkOne && !d.wkAll) return false;
-    const text = d.wkOne ? weekMessage(of(d.wkOne), { lang: lang(), asOf: today(), link: link(d.wkOne) }) : weekSummary(titles().map(of), { lang: lang(), asOf: today() });
+    const text = d.wkOne ? weekMessage(of(d.wkOne), { lang: lang(), asOf: today(), link: link(d.wkOne), focus: focus(d.wkOne, lang()) }) : weekSummary(titles().map(of), { lang: lang(), asOf: today() });
     try { await navigator.clipboard.writeText(text); setMsg('wkCopyMsg', d.wkOne ? T(`Copied: paste it in the ${d.wkOne} group.`, `Tersalin: tempel di grup ${d.wkOne}.`) : T("Copied: paste it in the coaches' group.", 'Tersalin: tempel di grup pelatih.'), 'ok'); }
     catch { setMsg('wkCopyMsg', T('Copy did not work on this device.', 'Tidak bisa menyalin di perangkat ini.'), 'err'); }
     return true;

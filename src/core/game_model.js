@@ -257,6 +257,37 @@ export function readGame(model, o, r = reader(model.title, model.obs)) {
 }
 export const readerOf = (model) => reader(model.title, model.obs);
 
+// What the model expects from our team at given levels: wins in 100 games against the partners we play now (PUBG Mobile:
+// points per match). Points not named in `set` stay where we are; a point nobody has measured counts as average. Points
+// that describe the same thing twice (rounds by side and rounds by first kill, goals and the first goal) count once.
+export function outlook(model, set = {}, r = readerOf(model)) {
+  const w = model.world; const defs = momentsOf(model.title); const us = (f) => (f.measured ? f.us.v : f.avg ?? 0.5); const to = (f) => set[f.k] ?? us(f); const by = Object.fromEntries(model.factors.map((f) => [f.k, f]));
+  const weight = (k) => r.fit.mean[r.keys.indexOf(k) + r.offset]; const moments = model.factors.filter((f) => f.type === 'moment' && r.keys.includes(f.k));
+  if (w.engine === 'points') {
+    const up = (f) => (f.better === 'down' ? -1 : 1); const counted = model.factors.filter((f) => f.type === 'avg' && f.worth).reduce((a, f) => a + up(f) * (to(f) - us(f)) * f.worth, 0);
+    const habits = moments.reduce((a, f) => a + (to(f) - us(f)) * (defs.find((d) => d.k === f.k).kind === 'flag' ? 1 : 2) * weight(f.k), 0); const now = model.own.games >= MIN_OWN && model.own.pts != null ? model.own.pts : w.points.avg;
+    return Math.max(0, now + (Math.abs(counted) > Math.abs(habits) ? counted : habits));
+  }
+  const far = (a, b) => (Math.abs(a) > Math.abs(b) ? a : b); const own0 = r.fit.mean[0];
+  if (w.engine === 'goals') {
+    const half = (g, c) => { const o = goalOdds(Math.max(0.05, g), Math.max(0.05, c)); return o.win + o.draw / 2; }; const now = half(us(by.gf), us(by.ga));
+    return winsFor(Math.min(0.97, Math.max(0.03, now + far(half(to(by.gf), to(by.ga)) - now, moments.reduce((a, f) => a + (to(f) - us(f)) * (2 * sigmoid(weight(f.k)) - 1), 0)))));
+  }
+  if (w.engine === 'rounds') {
+    const kills = (v) => v(by.fk) * v(by.conv) + (1 - v(by.fk)) * v(by.sal); const sides = (v) => (v(by.ct) + v(by.t)) / 2; const p = kills(us) + far(kills(to) - kills(us), sides(to) - sides(us));
+    const map = mapChance(Math.min(0.9, Math.max(0.1, p))); return winsFor(sigmoid(Math.log(map / (1 - map)) + moments.reduce((a, f) => a + weight(f.k) * (2 * to(f) - 1), 0)));
+  }
+  // One game: every mix of moments we get and moments they get, each as likely as the levels say.
+  let sum = 0; for (let mix = 0; mix < 2 ** moments.length; mix++) { let q = 1; let z = own0; moments.forEach((f, i) => { const got = (mix >> i) & 1; q *= got ? to(f) : 1 - to(f); z += weight(f.k) * (got ? 1 : -1); }); sum += q * sigmoid(z); } return winsFor(sum);
+}
+// The same level looked at on earlier days, always on the last RECENT games before that day: are we getting closer?
+export function levelOverTime(model, k, { weeks = 10, step = 7 } = {}) {
+  const f = model.factors.find((x) => x.k === k); if (!f) return []; const def = f.type === 'moment' ? momentsOf(model.title).find((d) => d.k === k) : null; const min = f.type === 'share' ? 3 : MIN_OWN;
+  const seen = model.ours.filter((o) => (def ? momentValue(def, o.m[k]) != null : f.type === 'avg' ? !o.bare && valueOf(f, o) != null : true)); const out = []; let last = -1;
+  for (let i = weeks; i >= 0; i--) { const date = shiftDay(model.asOf, -i * step); const upTo = seen.filter((o) => o.date <= date); if (upTo.length === last && i) continue; const lv = levelOf(model.title, f, upTo.slice(-RECENT)); if (lv.games < min) continue; last = upTo.length; out.push({ date, v: lv.v, lo: lv.lo, hi: lv.hi, games: lv.games }); }
+  return out;
+}
+
 // The exam: each session is called from what the model knew the day before, then learned from. Only games with moments.
 export function exam(title, obs, { max = 60 } = {}) {
   const w = WORLD[title]; const linear = w.engine === 'points';

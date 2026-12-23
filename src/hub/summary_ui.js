@@ -12,7 +12,7 @@ import { MONO } from './icons.js';
 const EMPTY = () => ({ headline: '', lines: {}, attention: ['', '', ''], nextWeek: ['', '', ''], flags: {}, ai: false });
 const three = (xs) => Array.from({ length: LIMIT.items }, (_, i) => xs?.[i]?.text || '');
 
-export function summaryUi({ S, esc, tag, banner, setMsg, render, sid, today, titles, canWrite, meName, ai, state, details }) {
+export function summaryUi({ S, esc, tag, banner, setMsg, render, sid, today, titles, canWrite, meName, ai, state, details, focus: focusOf = async () => '' }) {
   S.wsWeek ||= null; S.wsDraft ||= {}; S.wsEdit ||= null;
   const T = (en, id) => (S.lang === 'id' ? id : en); const day = (iso) => niceDay(iso, S.lang);
   const week = () => S.wsWeek || currentWeek(today()); const range = (w) => niceRange(shiftDay(w, -6), w, S.lang);
@@ -116,7 +116,8 @@ export function summaryUi({ S, esc, tag, banner, setMsg, render, sid, today, tit
     if (b.wsAi) {
       setMsg('wsMsg', T('Writing… (10 to 20 seconds)', 'Menulis… (10 sampai 20 detik)'));
       try {
-        const asOf = w < today() ? w : today(); const st = state(); const material = summaryMaterial({ ...st, wecMatches: st.matches, tags: S.wtags }, asOf, nextEvent(asOf)); const out = await ai().call({ action: 'summary', title: '', material });
+        const asOf = w < today() ? w : today(); const st = state(); const focus = Object.fromEntries(await Promise.all(st.titles.map(async (t) => [t, await focusOf(t)])));
+        const material = summaryMaterial({ ...st, wecMatches: st.matches, tags: S.wtags, focus }, asOf, nextEvent(asOf)); const out = await ai().call({ action: 'summary', title: '', material });
         const r = briefFromAi(out.raw, material, meName()); const d = { ...EMPTY(), ai: true }; const put = (k, x) => { if (!x?.text) return; field(d, k).set(x.text); if (!x.ok) d.flags[k] = x.bad; };
         put('h', r.headline); r.titles.forEach((x) => put(`l-${sid(x.title)}`, x)); r.attention.forEach((x, i) => put(`a${i}`, x)); r.nextWeek.forEach((x, i) => put(`n${i}`, x)); S.wsDraft[w] = d; keep(w); render();
         setMsg('wsMsg', T('Read it, change what is not right, then publish.', 'Baca, ubah yang tidak tepat, lalu terbitkan.'), 'ok');

@@ -74,6 +74,7 @@ export function cardMarkdown(a, plan) {
     L.push('', '## Our answer', plan.ourAnswer);
     if (Object.keys(plan.focus).length) { L.push('', '## One focus per player'); for (const [k, v] of Object.entries(plan.focus)) L.push(`- ${k}: ${v}`); }
   }
+  if (a.habits) { L.push('', `## What they do (${a.habits.n} matches seen)`); for (const h of a.habits.lines) L.push(`- ${h}`); }
   L.push('', `## Their roster${a.coach ? ` (coach ${a.coach})` : ''}`);
   for (const p of a.roster) L.push(`- ${p.ign}${p.captain ? ' (C)' : ''}${p.role ? ` — ${p.role}` : ''}${p.club ? ` · ${p.club}` : ''}${p.pool?.n ? ` · ${p.pool.top.map((h) => `${h.name} ${h.games}`).join(', ')} (${p.pool.n} club games${p.pool.probable ? ', account probable' : ''})` : ''}`);
   if (a.contested?.length) { L.push('', '## Heroes both sides play (club data)'); for (const c of a.contested) L.push(`- ${c.hero}: ${c.them} ${c.theirGames} games, our ${c.us} ${c.ourGames}`); }

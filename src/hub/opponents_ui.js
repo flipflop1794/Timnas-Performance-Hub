@@ -107,16 +107,16 @@ export function opponentsUi(ctx, kit) {
     return `${lead}<div class="panel"><div class="form">${picker(title, B, name)}</div></div>
       ${br ? `<div class="duo"><div>${habitsPanel(title, m.model, name, d)}${lobbyPanel(title, B)}</div><div>${hitPanel(d)}${listPanel(title, d)}</div></div>` : `<div class="duo"><div>${meetPanel(title, m.model, name, d)}</div><div>${habitsPanel(title, m.model, name, d)}</div></div><div class="cols">${listPanel(title, d)}${hitPanel(d)}</div>`}${ctx.canWrite(title) ? form(title, name, d.h.n < MIN_SEEN) : ''}`;
   }
-  // The same knowledge in a few lines, for the opponent card, match day and the material of the AI.
-  function facts(title, m, name) {
-    const d = detail(title, m, name); const l = lang(); if (!d.h.n) return null; const heroes = (t) => t.list.filter((x) => x.n >= 2).slice(0, 4);
-    return { n: d.h.n, last: d.h.last, tells: d.h.tells.map((f) => X.habitText(title, f, l)), picks: heroes(d.h.picks), bans: heroes(d.h.bans), worst: d.meet.rows[0] && X.edgeOf(d.meet.rows[0]) === 'them' ? d.meet.rows[0] : null, best: d.meet.rows.at(-1) && X.edgeOf(d.meet.rows.at(-1)) === 'us' ? d.meet.rows.at(-1) : null, hit: X.hitText(d.hit, l), rows: d.meet.rows };
+  // The same knowledge in a few lines, for the opponent card, the brief before a match and the material of the AI. Null while
+  // too little is known: then those pages stay as they were.
+  function facts(title, m, name, language = lang()) {
+    const d = detail(title, m, name); if (d.h.n < MIN_SEEN) return null; const lines = X.rivalLines(title, d, language); return lines.length ? { n: d.h.n, last: d.h.last, lines } : null;
   }
 
   // ---------------------------------------------------------------- taps
   async function onClick(b) {
     const d = b.dataset;
-    if (d.mdPick) { const [title, name] = d.mdPick.split('|'); pick(title, name); return true; }
+    if (d.mdPick) { const [title, name] = d.mdPick.split('|'); pick(title, name); if (d.mdOpen) location.hash = ctx.enemyTab(title); return true; }
     if (d.mrSave) {
       const title = d.mrSave; const f = `mr-${sid(title)}`; const list = (slot, n) => Array.from({ length: n }, (_, i) => val(`${f}-${slot}${i}`)).filter((x) => x.trim());
       try {

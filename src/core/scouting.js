@@ -63,6 +63,7 @@ export function opponentBrief({ title, nation, card, live = [], standIn = null, 
   for (const n of (card.observed || []).slice(0, 4)) known.push({ text: n.note, src: `${n.source}, ${n.date}${n.stale ? ' (old: re-check)' : ''}` });
   for (const r of (card.results || []).slice(0, 3)) (r.check ? tbd : known).push({ text: `${r.event} (${r.date}): ${r.result}${r.check ? ' — to confirm' : ''}`, src: r.source });
   for (const v of card.vods || []) known.push({ text: `VOD ${v.event}: ${v.takeaway}`, src: 'Reviewed VOD' });
+  for (const h of card.habits?.lines || []) known.push({ text: h, src: `AI model, ${card.habits.n} matches seen` });
   if (standIn?.n) known.push({ text: `Our scrims against stand-ins for ${nation}: ${standIn.won}-${standIn.n - standIn.won} in ${standIn.n} game(s)${standIn.lowSample ? ' (small sample: a hint, not a conclusion)' : ''}`, src: 'Confirmed scrim games' });
   if (book) known.push({ text: `Approved draft book (version ${book.version || 1})`, src: `Draft Room, approved by ${book.approvedBy || '—'}` });
   for (const g of card.gaps || []) tbd.push({ text: g, src: 'Opponent card' });

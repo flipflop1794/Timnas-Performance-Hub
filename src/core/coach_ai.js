@@ -29,7 +29,7 @@ export function summaryMaterial(state, asOf, event) {
       record_7d: sm.sessions ? (spec.mode === 'points' ? `${sm.points} points in ${sm.matches} ${spec.unit}` : `${sm.won}-${sm.lost}${sm.drawn ? `-${sm.drawn}` : ''}`) : 'no report',
       plan_followed: sm.progress, results_trend: tr ? tr.verdict : 'no data', overdue_follow_ups: overdue,
       recurring_weaknesses: weaknessCounts(state.tags || [], title, asOf, 14).filter((w) => w.flagged).slice(0, 3).map((w) => `${w.tag} (${w.n} reports)`),
-      next_match: next ? `${next.date} vs ${next.opponent}` : 'none entered',
+      next_match: next ? `${next.date} vs ${next.opponent}` : 'none entered', ...(state.focus?.[title] ? { practice_focus: state.focus[title] } : {}),
     };
   });
   return { week_ending: asOf, next_event: event ? event.name : 'none with confirmed dates', ...(event ? { days_to_event: Math.max(0, gap(asOf, event.start)), event_dates: `${event.start} to ${event.end || event.start}`, event_titles: event.titles } : {}), titles };
@@ -60,6 +60,7 @@ export function prepMaterial({ match, card = {}, standIn = null, weaknesses = []
       ...(card.observed || []).map((n, i) => ({ id: id('CO', i), text: clip(n.text || n.note) })),
       ...(card.hypotheses || []).map((n, i) => ({ id: id('CH', i), text: clip(`(hypothesis) ${n.text || n.note}`) })),
       ...(card.vods || []).map((v, i) => ({ id: id('CV', i), text: clip(`VOD ${v.event}: ${v.takeaway}`) })),
+      ...(card.habits?.lines || []).map((h, i) => ({ id: id('CM', i), text: clip(`Counted over ${card.habits.n} of their matches: ${h}`) })),
       ...(card.banCandidates || []).map((b, i) => ({ id: id('CB', i), text: `Ban candidate ${b.hero} (${b.player}, ${b.games} of ${b.of} games)` })),
       ...(card.plan?.status === 'approved' ? [{ id: 'CP', text: clip(`Approved plan: ${(card.plan.keys || []).join('; ')}. Our answer: ${card.plan.ourAnswer}`, 600) }] : []),
     ],

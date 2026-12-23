@@ -146,3 +146,23 @@ export function hitText(h, lang) {
   return out;
 }
 export const heroText = (x, lang) => L(lang, `${x.n} of ${x.of}${x.known ? `, won ${num(x.won, lang)}` : ''}`, `${x.n} dari ${x.of}${x.known ? `, menang ${num(x.won, lang)}` : ''}`);
+
+// ---------------------------------------------------------------- short lines for other pages and for the AI
+// Our team in a few lines: what a coach would tell an assistant. Counted numbers only; what a point is worth and who wins
+// stay out, because the AI may not predict results. extra: { patterns, turning, block (a sentence about the running block) }.
+export function modelLines(model, { patterns = [], turning = null, block = '' } = {}, lang = 'en') {
+  const o = model.own; const u = (n) => unitWord(model.unit, n, lang); if (!o.games) return []; const out = [L(lang, `The hub's ${model.title} model knows ${o.games} of our ${u(2)}, ${o.noted} of them with key moments.`, `Model ${model.title} di hub mengenal ${o.games} ${u(2)} kita, ${o.noted} di antaranya dengan momen kunci.`)];
+  if (block) out.push(L(lang, `Training plan now: ${block}`, `Rencana latihan sekarang: ${block}`));
+  model.first.filter((f) => f.state !== 'champion').slice(0, 3).forEach((f, i) => out.push(`${L(lang, `Gap ${i + 1}`, `Jarak ${i + 1}`)}, ${low(nameOf(f, lang))}. ${gapText(model, f, lang)}`));
+  for (const f of model.factors.filter((x) => x.state === 'champion').slice(0, 2)) out.push(`${L(lang, 'Already at champion level', 'Sudah setingkat juara')}: ${low(nameOf(f, lang))}. ${gapText(model, f, lang)}`);
+  if (turning) { const t = turningText(model, turning, lang); if (t) out.push(t); }
+  for (const p of patterns.slice(0, 3)) out.push(`${patternText(p, lang)}${p.strong ? '' : ` ${L(lang, 'An early sign only.', 'Baru tanda awal.')}`}`);
+  return out;
+}
+// One opponent in a few lines; d is what the opponents page holds: { h: habits, meet }.
+export function rivalLines(title, d, lang = 'en') {
+  const { h, meet } = d; const heroes = (t) => t.list.filter((x) => x.n >= 2).slice(0, 4).map((x) => L(lang, `${x.name} (${x.n} of ${x.of})`, `${x.name} (${x.n} dari ${x.of})`)).join(', '); const out = h.tells.map((f) => `${habitText(title, f, lang)}.`);
+  for (const [t, en, id] of [[h.picks, 'They pick most', 'Paling sering mereka pick'], [h.bans, 'They ban most', 'Paling sering mereka ban'], [h.maps, 'Their maps', 'Map mereka']]) { const x = heroes(t); if (x) out.push(`${L(lang, en, id)}: ${x}.`); }
+  const [worst, best] = [meet.rows[0], meet.rows.at(-1)]; if (worst && edgeOf(worst) === 'them') out.push(L(lang, `Most dangerous for us: ${low(nameOf(worst.f, lang))}.`, `Paling berbahaya bagi kita: ${low(nameOf(worst.f, lang))}.`)); if (best && edgeOf(best) === 'us') out.push(L(lang, `Our best chance: ${low(nameOf(best.f, lang))}.`, `Peluang terbaik kita: ${low(nameOf(best.f, lang))}.`));
+  return out;
+}

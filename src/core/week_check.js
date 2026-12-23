@@ -42,11 +42,11 @@ export function openText(o, asOf) {
     roster: () => L('Confirm the roster', 'Konfirmasi roster') }[o.k]();
 }
 // The message for one team's group.
-export function weekMessage(w, { lang = 'id', asOf = localDay(), link = '' } = {}) {
+export function weekMessage(w, { lang = 'id', asOf = localDay(), link = '', focus = '' } = {}) {
   const id = lang === 'id'; const T = (en, i) => (id ? i : en);
   const count = w.want ? `${w.reports >= w.want ? '✅' : '⬜'} ${T(`Scrim reports: ${w.reports} of ${w.want}`, `Laporan scrim: ${w.reports} dari ${w.want}`)}` : `${T('Scrim reports this week', 'Laporan scrim minggu ini')}: ${w.reports}`;
   const rest = w.open.filter((o) => o.k !== 'reports').map((o) => `⬜ ${openText(o, asOf)[id ? 'id' : 'en']}`);
-  return [`*${w.title}, ${T('week of', 'minggu')} ${niceRange(w.from, w.to, id ? 'id' : 'en', asOf)}*`, count, ...rest, ...(w.open.length ? [] : [T('Everything is in. Thank you.', 'Semua sudah masuk. Terima kasih.')]), ...(w.open.length && link ? ['', link] : [])].join('\n');
+  return [`*${w.title}, ${T('week of', 'minggu')} ${niceRange(w.from, w.to, id ? 'id' : 'en', asOf)}*`, count, ...rest, ...(w.open.length ? [] : [T('Everything is in. Thank you.', 'Semua sudah masuk. Terima kasih.')]), ...(focus ? [`🎯 ${focus}`] : []), ...(w.open.length && link ? ['', link] : [])].join('\n');
 }
 // One line per team, for the coaches' group.
 export function weekSummary(ws, { lang = 'id', asOf = localDay() } = {}) {
