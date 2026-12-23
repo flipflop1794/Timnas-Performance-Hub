@@ -107,6 +107,13 @@ export async function dump(dir) {
 }
 
 // ---------- restore ----------
+// A newer pg_dump opens its file with settings that an older server does not have (17 brought transaction_timeout), and
+// the restore would stop at the first of them. Those lines are left out; the rows below them are never touched.
+export function fitHeader(buf, known) {
+  const i = buf.indexOf('\nCOPY '); const at = i < 0 ? buf.length : i + 1;
+  const head = buf.subarray(0, at).toString('utf8').replace(/^SET (\w+) = .*;\n/gm, (line, name) => (known.has(name) ? line : ''));
+  return Buffer.concat([Buffer.from(head), buf.subarray(at)]);
+}
 export async function restore(file, url) {
   const pass = passphrase(); const work = mkdtempSync(join(tmpdir(), 'hub-restore-'));
   try {
@@ -121,7 +128,8 @@ export async function restore(file, url) {
     // The database updates bring some rows of their own (games, first rosters), and a new account makes its own profile.
     // Those would stand in the way of the saved rows: the saved tables are emptied first, and triggers stay quiet.
     const pub = man.tables.filter((t) => t.name.startsWith('public.')).map((t) => t.name);
-    await run({ ...pg('psql', url, PSQL), name: 'psql' }, { input: ['begin;\nset session_replication_role = replica;\n', `truncate table ${pub.join(', ')} cascade;\n`, text('auth.sql'), '\n', text('public.sql'), '\ncommit;\n'] });
+    const known = new Set((await sql(url, 'select name from pg_settings;')).map(([n]) => n)); const part = (n) => fitHeader(text(n), known);
+    await run({ ...pg('psql', url, PSQL), name: 'psql' }, { input: ['begin;\nset session_replication_role = replica;\n', `truncate table ${pub.join(', ')} cascade;\n`, part('auth.sql'), '\n', part('public.sql'), '\ncommit;\n'] });
     const now = Object.fromEntries((await sql(url, `${STEADY};\n${FINGERPRINT(man.tables)};`)).map(([n, count, sum]) => [n, { count: Number(count), sum }]));
     const wrong = man.tables.filter((t) => now[t.name]?.count !== t.count || now[t.name]?.sum !== t.sum).map((t) => t.name);
     if (wrong.length) throw new Error(`Not the same after the restore: ${wrong.join(', ')}.`);
