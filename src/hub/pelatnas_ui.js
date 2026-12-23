@@ -99,7 +99,7 @@ export function pelatnasUi(ctx) {
         <p class="note">A ready message for WhatsApp. It asks for dates and a reason category only.</p>
         <div class="toolbar"><div class="drseg" role="group" aria-label="Language"><button type="button" aria-pressed="${S.pl.msgLang === 'id'}" data-pl-msglang="id">Bahasa Indonesia</button><button type="button" aria-pressed="${S.pl.msgLang === 'en'}" data-pl-msglang="en">English</button></div>
           <button class="btn primary" type="button" data-pl-copy="1">Copy message</button><span class="msg" id="msg-pl-copy" role="status"></span></div>
-        <textarea id="plMsg" rows="9" readonly>${esc(msg)}</textarea></div>
+        <textarea id="plMsg" rows="9" readonly aria-label="Message for the players">${esc(msg)}</textarea></div>
       ${playerPanel(title)}`;
   }
   function playerPanel(title) {

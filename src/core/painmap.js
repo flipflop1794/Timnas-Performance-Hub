@@ -142,6 +142,6 @@ export function bodySvg({ pain = [], counts = null, row = null, esc = (s) => s, 
     return `<circle class="${cls}" cx="${x}" cy="${p.y}" r="${r}"${!on && !counts ? ` style="fill:url(#${u}d)"` : ''}${tap}><title>${esc(tip)}</title></circle>
       <circle class="pm-shine" cx="${x - r * 0.32}" cy="${p.y - r * 0.36}" r="${Math.max(1.6, r * 0.3)}"/>`;
   }).join('');
-  return `<svg class="painmap${small ? ' pm-small' : ''}" viewBox="0 0 440 466" role="img" aria-label="${lang === 'id' ? 'Peta nyeri (kiri: belakang, kanan: depan)' : 'Pain map (left: back, right: front)'}">
+  return `<svg class="painmap${small ? ' pm-small' : ''}" viewBox="0 0 440 466" role="${row != null ? 'group' : 'img'}" aria-label="${lang === 'id' ? 'Peta nyeri (kiri: belakang, kanan: depan)' : 'Pain map (left: back, right: front)'}">
     ${defs()}<rect x="0" y="0" width="440" height="466" rx="18" style="fill:url(#${u}bg)"/>${figure(CX.back, 'back')}${figure(CX.front, 'front')}${dots}</svg>`;
 }

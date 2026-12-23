@@ -177,5 +177,8 @@ export function mountDonny({ db, sid, person, demo, onError }: { db: HubDb | nul
   else if (!db) seedStructure(store!);
   const root = createRoot(body);
   root.render(<Shell store={store!} person={person} demo={demo} saved={!demo && !!db} />);
+  // The hub's page already is the main part of the document: his screens are a named part of it.
+  const name = () => shadow.querySelectorAll('main:not([role])').forEach((m) => { m.setAttribute('role', 'region'); m.setAttribute('aria-label', "Coach Donny's Athlete Readiness System"); });
+  new MutationObserver(name).observe(body, { childList: true, subtree: true }); name();
   return { node, store: store!, root, unmount: () => root.unmount() };
 }

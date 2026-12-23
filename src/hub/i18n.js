@@ -1160,6 +1160,9 @@ Object.assign(EXACT, {
   'Import a match': 'Impor pertandingan', 'Save the page (Ctrl/Cmd+S) as <MATCH_ID>.json — or select all and copy.': 'Simpan halaman (Ctrl/Cmd+S) sebagai <MATCH_ID>.json, atau pilih semua lalu salin.', 'Open https://api.opendota.com/api/matches/<MATCH_ID> in any browser.': 'Buka https://api.opendota.com/api/matches/<MATCH_ID> di browser apa pun.',
   'Open https://www.opendota.com/matches/<MATCH_ID> and, if the page says the replay is not parsed, press "Request parse" and wait a few minutes.': 'Buka https://www.opendota.com/matches/<MATCH_ID> dan, jika replay belum diurai, tekan "Request parse" lalu tunggu beberapa menit.',
   'In the hub: Dota 2 → Post-match → "Load OpenDota JSON file", or paste into the box.': 'Di hub: Dota 2 → Pasca-pertandingan → "Muat file JSON OpenDota", atau tempel di kotak.',
+  // V1.64: only heard, or seen with the keyboard
+  'Skip the menu': 'Lewati menu', 'Message for the players': 'Pesan untuk pemain', Action: 'Tindakan',
+  finished: 'selesai', 'Periodisation deck (example)': 'Materi periodisasi (contoh)',
   // Pelatnas
   Attendance: 'Kehadiran', Present: 'Hadir', Late: 'Terlambat', Absent: 'Tidak hadir', Excused: 'Izin', 'Attendance, 7 days': 'Kehadiran, 7 hari', 'availability not known': 'ketersediaan belum diketahui', 'not available this day': 'tidak bisa hari ini', 'all answered': 'semua sudah menjawab', 'Asked, waiting': 'Sudah ditanya, menunggu',
   '‹ Previous day': '‹ Hari sebelumnya', 'Next day ›': 'Hari berikutnya ›', 'Record the camp dates': 'Catat tanggal pelatnas', 'Save dates': 'Simpan tanggal', 'Confirmed by PB ESI': 'Dikonfirmasi PB ESI', 'Proposed (not final)': 'Usulan (belum final)', 'Source (needed when confirmed)': 'Sumber (wajib jika sudah dikonfirmasi)',

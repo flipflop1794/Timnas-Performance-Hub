@@ -63,8 +63,8 @@ export function campPlanUi(ctx) {
       if (!day) return `<td class="cp-out${mine ? ' cp-event' : ''}"><span class="cp-n">${n}</span>${mine ? `<span class="cp-l">${esc(ev.short)}</span>` : ''}</td>`;
       const wi = C.weekIndex(plan, d); const first = d === C.addDays(plan.start, wi * 7);
       const cls = `cp-day cp-${day.level}${d === today ? ' cp-today' : ''}${d === sel ? ' cp-sel' : ''}${d < today && day.level !== 'off' && !day.status ? ' cp-miss' : ''}`;
-      return `<td><button type="button" class="${cls}" data-cp-day="${d}" aria-pressed="${d === sel}" aria-label="${esc(`${d}, ${C.LEVELS[day.level].label}${day.status ? `, ${C.STATUS_LABEL[day.status]}` : ''}`)}">
-        <span class="cp-n">${n}${day.status ? ` <b class="cp-m cp-m-${day.status}">${MARK[day.status]}</b>` : ''}</span>
+      return `<td><button type="button" class="${cls}" data-cp-day="${d}" aria-pressed="${d === sel}">
+        <span class="cp-n">${n}${day.status ? ` <b class="cp-m cp-m-${day.status}" aria-hidden="true">${MARK[day.status]}</b>` : ''}<span class="vh"> ${esc(new Date(`${d}T00:00:00Z`).toLocaleDateString(S.lang === 'id' ? 'id-ID' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }))}${day.status ? `, <span>${esc(C.STATUS_LABEL[day.status])}</span>` : ''}</span></span>
         <span class="cp-l" data-h="${day.level === 'off' ? (S.lang === 'id' ? 'Libur' : 'Off') : `${C.LEVELS[day.level].hours} ${S.lang === 'id' ? 'jam' : 'h'}`}">${esc(C.LEVELS[day.level].label)}</span>${first ? `<span class="cp-ph">W${wi + 1}<span class="cp-pn">${esc(C.PHASE[plan.weeks[wi].phase].label)}</span></span>` : ''}</button></td>`;
     };
     return `<div class="panel"><h2>Monthly timeline</h2>
@@ -132,7 +132,7 @@ export function campPlanUi(ctx) {
     const warn = C.warnings(plan);
     const exNote = plan.example ? banner('synth', `<div><b>Example — not saved, not anyone's data.</b> The camp from the periodisation deck (MOBA, 16 Nov – 12 Dec): phases, day levels and the daily unit template, with the days so far marked the way a real camp tends to go. Tap any day to see it. Each title's coach makes their own plan from that title's tab; it starts from this same model.</div>`) : '';
     return `${overviewPanel(today)}${seg}${exNote}
-      <div class="panel"><h2>${esc(title)} · ${esc(plan.start)} to ${esc(plan.end)}</h2>
+      <div class="panel"><h2 data-no-tr>${esc(plan.example && S.lang === 'id' ? 'Contoh (MOBA)' : title)}, ${esc(niceRange(plan.start, plan.end, S.lang))}</h2>
         <div class="stats"><div class="stat"><span class="k">Now</span><span class="v">${prog.current ? `W${prog.current.n}` : esc(prog.state)}</span><span class="note">${prog.current ? esc(C.PHASE[prog.current.phase].label) : ''}</span></div>
           <div class="stat"><span class="k">Days run as planned</span><span class="v">${pct(prog.adherence)}</span><span class="note">${prog.marked} of ${prog.past} days marked</span></div>
           <div class="stat"><span class="k">Days not marked</span><span class="v">${prog.unmarked}</span></div>

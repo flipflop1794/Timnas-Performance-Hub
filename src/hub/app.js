@@ -20,6 +20,7 @@ import { mmss, round, pct } from '../core/stats.js';
 import { STAFF, TITLES as WEC_TITLES, WELLBEING, owner, ownerNote, reviewersFor, queueFor } from '../core/staff.js';
 import { playersOf, coachesOf, nameLabel, person } from '../core/people.js';
 import { historyOf } from '../core/history.js';
+import { arrive, focusBack, focusMark, keepPlaces, outline, sideways, tabTitle, toTitle, visited } from './moves.js';
 // Website build: the signed-in account (src/web/main.ts). Absent in the Claude artifact build.
 const HUB_USER = (typeof window !== 'undefined' && window.__HUB_USER__) || null;
 const PLATFORM = (typeof window !== 'undefined' && window.__HUB_PLATFORM__) || null;
@@ -469,7 +470,7 @@ function renderNav(view) {
   $('#titles').innerHTML = home + groups.map(gbtn).join('') + who
     + (cn || SUPPORT_ONLY ? '' : `<button type="button" id="modeBtn" class="util mode ${S.mode}" aria-pressed="${S.mode === 'demo'}">${S.mode === 'demo' ? 'Leave demo sandbox' : 'Demo sandbox'}</button>`)
     + (HUB_USER && !SUPPORT_ONLY ? `<button type="button" id="focusBtn" class="util mode" aria-pressed="${!S.showAll}" title="${COACH_MENU ? 'The short menu shows the screens a title coach uses most' : 'Focus mode hides screens not in use yet'}">${COACH_MENU ? (S.showAll ? 'Short menu' : 'More') : S.showAll ? 'Focus mode' : 'Show all tools'}</button>` : '')
-    + `<button type="button" id="langBtn" class="util lang" aria-label="${S.lang === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'}"><b${S.lang === 'en' ? ' class="on"' : ''}>EN</b><b${S.lang === 'id' ? ' class="on"' : ''}>ID</b></button>`
+    + `<button type="button" id="langBtn" class="util lang"><b${S.lang === 'en' ? ' class="on"' : ''}>EN</b> <b${S.lang === 'id' ? ' class="on"' : ''}>ID</b><span class="vh" lang="${S.lang === 'id' ? 'en' : 'id'}" data-no-tr>, ${S.lang === 'id' ? 'switch to English' : 'ganti ke Bahasa Indonesia'}</span></button>`
     + out;
   $('#titles').style.setProperty('--n', rows); $('#titles').style.setProperty('--b', buttons);
   const folded = inCoach ? 0 : title.tabs.filter(([id]) => !SUB_OF[id] && !BAR_HIDE.has(id) && !REMOVED.has(id) && !(SUPPORT_ONLY && !tabShown(id, view)) && focusHidden(id, view)).length;
@@ -750,7 +751,7 @@ function resultsEditor(title) {
       <label class="field" for="rrB-${fid}">By<input type="text" id="rrB-${fid}" value="${esc(meName())}"></label></div>
     <label class="field" for="rrR-${fid}">Result<input type="text" id="rrR-${fid}" placeholder="e.g. Gold: 3–1 over Malaysia"></label>
     <label class="field" for="rrS-${fid}">Source<input type="text" id="rrS-${fid}" placeholder="Link or publisher, read date"></label>
-    <div class="form"><label class="field" for="rrC-${fid}"><input type="checkbox" id="rrC-${fid}"> Club result (players may differ)</label><label class="field" for="rrK-${fid}"><input type="checkbox" id="rrK-${fid}"> To confirm (read from a summary)</label></div>
+    <div class="form"><label class="check" for="rrC-${fid}"><input type="checkbox" id="rrC-${fid}"> Club result (players may differ)</label><label class="check" for="rrK-${fid}"><input type="checkbox" id="rrK-${fid}"> To confirm (read from a summary)</label></div>
     <div class="toolbar"><button class="btn primary" type="button" data-result-save="${esc(title)}">Save result</button></div>
     <div class="form"><label class="field" for="rrX-${fid}">Retire a result<select id="rrX-${fid}"><option value="">—</option>${all.map((f) => `<option value="${esc(formKey({ ...f, title }))}">${esc(`${nationLabel(f.nation)} · ${publicEvent(f.event, S.lang)} (${niceDay(f.date, S.lang)})`)}</option>`).join('')}</select></label>
       <label class="field wide" for="rrW-${fid}">Why (required)<input type="text" id="rrW-${fid}" placeholder="Wrong, duplicate or superseded"></label></div>
@@ -2264,7 +2265,7 @@ function metaPage(title) {
       <label class="field wide" for="mtS-${fid}">Source<input type="text" id="mtS-${fid}" placeholder="Link, statistics, own observation"></label></div>
       <datalist id="mtHeroes-${fid}">${(heroesFor(title)?.names || []).map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
       <label class="field" for="mtT-${fid}">What it says<textarea rows="2" id="mtT-${fid}" maxlength="300"></textarea></label>
-      <label class="field" for="mtK-${fid}"><input type="checkbox" id="mtK-${fid}"> I checked it (confirmed)</label>
+      <label class="check" for="mtK-${fid}"><input type="checkbox" id="mtK-${fid}"> I checked it (confirmed)</label>
       <div class="toolbar"><button class="btn primary" type="button" data-mt-add="${esc(title)}">Save entry</button></div></details>
     <div class="form"><label class="field" for="mtR-${fid}">Retire<select id="mtR-${fid}"><option value="">—</option>${entries.map((e) => `<option value="${esc(e.id)}">${esc(`${META_LABEL[e.category]} · ${e.item}`)}</option>`).join('')}</select></label>
       <label class="field wide" for="mtW-${fid}">Why<input type="text" id="mtW-${fid}" placeholder="Outdated, wrong or duplicate"></label></div>
@@ -2281,7 +2282,7 @@ function metaPage(title) {
   ${title === 'Dota 2' ? `<div class="panel"><h2>Pro hero stats (OpenDota)</h2>
     <p class="note">Public professional matches over OpenDota's recent window: picks, bans and win rate per hero. Under ${OD_MIN} picks is a small sample. Pro play is not our scrims: use it as context.</p>
     <div class="toolbar"><button class="btn" type="button" data-mt-od="1">Load from OpenDota</button><span class="msg" id="mtODMsg" role="status"></span></div>
-    ${od?.length ? `<div class="tw"><table><thead><tr><th>Hero</th><th class="n">Picks</th><th class="n">Bans</th><th class="n">Win %</th><th></th></tr></thead><tbody>${od.slice(0, 20).map((r) => `<tr><td>${esc(r.hero)}${r.lowSample ? ` ${tag('c-Low', 'small sample')}` : ''}</td><td class="n">${r.picks}</td><td class="n">${r.bans}</td><td class="n">${r.winRate ?? '—'}</td>
+    ${od?.length ? `<div class="tw"><table><thead><tr><th>Hero</th><th class="n">Picks</th><th class="n">Bans</th><th class="n">Win %</th><th><span class="vh">Action</span></th></tr></thead><tbody>${od.slice(0, 20).map((r) => `<tr><td>${esc(r.hero)}${r.lowSample ? ` ${tag('c-Low', 'small sample')}` : ''}</td><td class="n">${r.picks}</td><td class="n">${r.bans}</td><td class="n">${r.winRate ?? '—'}</td>
       <td><button class="linkbtn small" type="button" data-mt-od-add="${esc(JSON.stringify({ hero: r.hero, text: `Pro: ${r.picks} picks, ${r.bans} bans, ${r.winRate ?? '—'}% won (OpenDota)` }))}">Add as strong</button></td></tr>`).join('')}</tbody></table></div>${S.metaODAt ? `<p class="note">Read ${esc(S.metaODAt)}.</p>` : ''}` : ''}</div>` : ''}
   <div class="panel"><h2>Good for us / bad for us</h2>
     <p class="note">The tracker against our own records: heroes our players used in confirmed scrim games (at least ${OURS_MIN} to count as "we play it") and the coaches' hero pools. Items we cannot judge from our data are TBD.</p>
@@ -2356,7 +2357,7 @@ V['tour-runbook'] = () => {
   const card = (m) => {
     const n = rb.filter((x) => m.done[x.id]).length;
     return `<div class="obj"><header><div><span class="note">${esc(m.date)}${m.time ? ` ${esc(m.time)}` : ''}${m.stage ? ` · ${esc(m.stage)}` : ''}${m.format ? ` · ${esc(m.format)}` : ''}</span><h3>vs ${esc(m.opponent)}</h3></div>${m.result ? tag(m.result.result === 'won' ? 'c-High' : m.result.result === 'lost' ? 'c-Blocked' : 'c-Medium', `${m.result.result}${m.result.score ? ` ${m.result.score}` : ''}`) : tag('c-Low', `${n}/${rb.length} ready`)}</header>
-      <ul class="plain check">${rb.map((x) => `<li><button type="button" class="tick ${m.done[x.id] ? 'on' : ''}" data-tick="${esc(m.id)}|${esc(x.id)}" aria-pressed="${!!m.done[x.id]}">${m.done[x.id] ? '✓' : ''}</button><b class="ck-t">${esc(tLabel(x.t))}</b><span>${esc(x.item)}${x.owner && x.owner !== '—' ? ` <span class="note">${esc(x.owner)}${m.done[x.id] ? ` · ticked by ${esc(m.done[x.id].by)}` : ''}</span>` : ''}</span></li>`).join('')}</ul>
+      <ul class="plain check">${rb.map((x) => `<li><button type="button" class="tick ${m.done[x.id] ? 'on' : ''}" data-tick="${esc(m.id)}|${esc(x.id)}" aria-pressed="${!!m.done[x.id]}" aria-labelledby="tk-${esc(m.id)}-${esc(x.id)}">${m.done[x.id] ? '✓' : ''}</button><b class="ck-t">${esc(tLabel(x.t))}</b><span id="tk-${esc(m.id)}-${esc(x.id)}">${esc(x.item)}${x.owner && x.owner !== '—' ? ` <span class="note">${esc(x.owner)}${m.done[x.id] ? ` · ticked by ${esc(m.done[x.id].by)}` : ''}</span>` : ''}</span></li>`).join('')}</ul>
       ${m.result ? `<p class="note">Result recorded by ${esc(m.result.by)}.</p>` : `<div class="form"><label class="field" for="wrR-${m.id}">Result<select id="wrR-${m.id}"><option value="">—</option><option>won</option><option>lost</option><option>draw</option><option>placed</option></select></label><label class="field" for="wrS-${m.id}">Score / placement<input type="text" id="wrS-${m.id}" placeholder="2-1 or 3rd, 45 pts"></label></div>`}
       <div class="toolbar">${m.result ? '' : `<button class="btn" type="button" data-wm-result="${esc(m.id)}">Save result</button>`}${m.opponent !== 'TBD' ? `<button class="btn" type="button" data-card="${esc(m.title)}|${esc(m.opponent)}">Opponent card</button>` : ''}<button class="btn" type="button" data-series="${esc(m.id)}">Between-games sheet (${m.games.length})</button><span class="msg" id="wmMsg-${m.id}"></span></div></div>`;
   };
@@ -2383,7 +2384,7 @@ V['tour-runbook'] = () => {
 function reportedPanel(t) {
   const rs = REPORTED_SCHEDULE[t]; if (!rs) return '';
   return `<div class="panel"><h2>Reported schedule — not official</h2><p class="note">${esc(rs.source)}</p>
-    <div class="tw"><table class="text"><thead><tr><th>Date</th><th>Stage</th><th>Opponent</th><th>Format</th><th></th></tr></thead><tbody>${rs.matches.map((r, i) => `<tr><td class="mono">${esc(r.date)}</td><td>${esc(r.stage)}<div class="note">${esc(r.when)}</div></td><td><b>${esc(r.opponent)}</b></td><td>${esc(r.format)}</td><td>${onTracker(S.wecMatches, t, r) ? '<span class="note">on the tracker</span>' : `<button class="btn small" type="button" data-wm-reported="${i}">Add to match tracker</button>`}</td></tr>`).join('')}</tbody></table></div>
+    <div class="tw"><table class="text"><thead><tr><th>Date</th><th>Stage</th><th>Opponent</th><th>Format</th><th><span class="vh">Action</span></th></tr></thead><tbody>${rs.matches.map((r, i) => `<tr><td class="mono">${esc(r.date)}</td><td>${esc(r.stage)}<div class="note">${esc(r.when)}</div></td><td><b>${esc(r.opponent)}</b></td><td>${esc(r.format)}</td><td>${onTracker(S.wecMatches, t, r) ? '<span class="note">on the tracker</span>' : `<button class="btn small" type="button" data-wm-reported="${i}">Add to match tracker</button>`}</td></tr>`).join('')}</tbody></table></div>
     <span class="msg" id="wmRepMsg"></span></div>`;
 }
 
@@ -2803,6 +2804,7 @@ V['comp-card'] = () => {
 
 // ---------- render & events ----------
 let KEEP_FORMS = true; let LAST_VIEW = null;
+let PRESSED = null;   // the button being handled: a button that waits is switched off, and then the keyboard is nowhere
 function captureForms() {
   const m = $('#main'); if (!m) return null;
   const vals = {};
@@ -2856,7 +2858,7 @@ function render() {
   checkinTick();
   const view = viewOf(); const route = location.hash;
   const sameRoute = route === LAST_VIEW;
-  const kept = KEEP_FORMS && sameRoute ? captureForms() : null;
+  const kept = KEEP_FORMS && sameRoute ? captureForms() : null; const mark = sameRoute ? focusMark(document) || PRESSED : null;
   renderNav(view); LAST = { recs: {} };
   document.documentElement.classList.toggle('demo', S.mode === 'demo'); document.documentElement.dataset.view = view;
   const head = S.mode === 'demo' ? null : viewTitle(view);
@@ -2878,8 +2880,10 @@ function render() {
   // V1.63: every day on screen reads "23 Nov" (last, so the translations above still match the original text).
   dateDom($('#main'), S.lang, localDay());
   labelCells($('#main'));
+  const pageTitle = outline($('#main')); document.title = tabTitle(document); sideways($('#main'));
   if (!sameRoute) centreTab();
   if (kept) { restoreForms(kept); restoreMsgs(); } else MSGS.clear();
+  if (sameRoute) focusBack(document, mark); else { if (LAST_VIEW !== null) arrive(window, pageTitle); visited(window); }
   if (!sameRoute) S.focusSessionHeading = view === 'daily-sessions' || viewParams().has('record');
   const heading = S.focusSessionHeading && $('#main [data-session-heading]');
   if (heading) {
@@ -2948,6 +2952,7 @@ async function cycleAct(act, id) {
 }
 async function onClick(e) {
   const t = e.target.closest('button, [data-go], [data-sup-pain]'); if (!t) return;
+  if (t.id === 'skipBtn') { toTitle($('#main [role="heading"][aria-level="1"], #main h2[aria-level="1"], #main h1')); return; }
   if (t.dataset.go) { location.hash = t.dataset.go; return; }
   if ('reload' in t.dataset) { location.reload(); return; }
   // V1.13 capture / patterns buttons only, so every other click stays synchronous until its own first await.
@@ -3806,7 +3811,8 @@ async function onClick(e) {
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset;
-  try { await onClick(e); } finally { KEEP_FORMS = true; }
+  PRESSED = b ? focusMark(document) : null;
+  try { await onClick(e); } finally { KEEP_FORMS = true; PRESSED = null; }
 });
 document.addEventListener('pointerover', (e) => showDay(e.target));   // mouse and touch: the caption of a chart follows the day
 for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(e.target); supUi().onInput(e.target); rvUi().onInput(e.target); wsUi().onInput(e.target); if (e.target?.closest?.('.ld')) ldUi().sync(); });
@@ -3877,8 +3883,11 @@ document.addEventListener('change', (e) => {
   if (id === 'mFile') { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => doImport(String(r.result), `OpenDota JSON file ${f.name}`); r.readAsText(f); }
   if (id === 'lMatchFile' || id === 'lFightFile') { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { (id === 'lMatchFile' ? $('#lMatches') : $('#lFights')).value = r.result; }; r.readAsText(f); }
 });
-document.addEventListener('keydown', (e) => { if (capEnter(e)) return; if (e.key === 'Enter' && e.target.id === 'dHero') $('#dLock')?.click(); else if (/^drHero$|^drDrillHero$/.test(e.target.id)) drUi().onKey(e); });
-window.addEventListener('hashchange', render);
+document.addEventListener('keydown', (e) => {
+  // Something drawn that works as a button (the points of the pain map) answers to Enter and the space bar like one.
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"]:not(button)')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return; }
+  if (capEnter(e)) return; if (e.key === 'Enter' && e.target.id === 'dHero') $('#dLock')?.click(); else if (/^drHero$|^drDrillHero$/.test(e.target.id)) drUi().onKey(e); });
+window.addEventListener('hashchange', render); keepPlaces(window);
 // Forms are read by the hub, never sent by the browser: Enter in a field must not load the page again and lose what is
 // typed. (An onsubmit attribute would not do: the website's security rules block handlers written into the page.)
 document.addEventListener('submit', (e) => e.preventDefault(), true);

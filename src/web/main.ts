@@ -20,6 +20,8 @@ function shell(html: string) {
   $('#titles').innerHTML = `<button type="button" class="util lang" id="authLang"><b${lang() === 'en' ? ' class="on"' : ''}>EN</b><b${lang() === 'id' ? ' class="on"' : ''}>ID</b></button>`;
   $('#tabs').innerHTML = '';
   $('#main').innerHTML = `<div class="panel auth">${html}</div>`;
+  document.documentElement.lang = lang(); $('#main h2')?.setAttribute('aria-level', '1');
+  document.title = `${$('#main h2')?.textContent || ''} | Timnas Performance Hub`;
 }
 const msg = (text: string, cls = '') => { const el = document.getElementById('authMsg'); if (el) { el.textContent = text; el.className = `msg ${cls}`; } };
 
