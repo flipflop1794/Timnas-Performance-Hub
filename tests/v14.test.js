@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { defaultRunbook, tLabel, wecMatch, tick, setResult, gameNote, markApplied } from '../src/core/matchday.js';
+import { defaultRunbook, tLabel, wecMatch, tick, setResult, gameNote, markApplied, nextGame } from '../src/core/matchday.js';
 import { vod, reviewVod, partner, partnerStats, goal, updateGoal } from '../src/core/library.js';
 import { weeklyBrief } from '../src/core/brief.js';
 import { DEFAULT_RULES } from '../src/core/rules.js';
@@ -28,6 +28,8 @@ test('between-games sheet: adjustment required, calls kept per player, applied m
   assert.throws(() => gameNote(m, { adjust: 'y', by: 'A' }), /worked or what failed/);
   m = gameNote(m, { side: 'Radiant', outcome: 'lost', failed: 'lost mid early', adjust: 'ban Puck first', calls: { Fbz: 'smoke at 6', Mikoto: ' ' }, by: 'Aufa Bassam' });
   assert.deepEqual(m.games[0].calls, { Fbz: 'smoke at 6' });
+  // Two coaches noted game 1 without a connection: the next note is still game 2.
+  assert.equal(nextGame({ games: [] }), 1); assert.equal(nextGame({ games: [{ game: 1 }, { game: 1 }] }), 2);
   m = gameNote(m, { worked: 'mid held', adjust: 'same draft', by: 'Aufa Bassam' });
   assert.equal(markApplied(m, 1, true).games[0].applied, true);
 });

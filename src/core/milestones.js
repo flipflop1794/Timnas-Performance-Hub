@@ -151,7 +151,7 @@ export const MILESTONES = [
 
   { n: 17, g: 'event', base: 'part', name: L('Match day without internet', 'Hari pertandingan tanpa internet'),
     test: L('Runbook, opponent card and notes open and save in flight mode for a whole match, and send themselves afterwards.', 'Runbook, kartu lawan, dan catatan bisa dibuka dan disimpan dalam mode pesawat selama satu pertandingan, lalu terkirim sendiri.'),
-    now: L('Drafts and live-scouting notes wait on the device. The hub itself still needs a connection to open.', 'Draf dan catatan scouting langsung menunggu di perangkat. Hub sendiri masih butuh koneksi untuk dibuka.') },
+    now: L('The hub opens, saves and sends later; checked in a browser with the network switched off. It passes after one rehearsal on a phone in flight mode.', 'Hub terbuka, menyimpan, dan mengirim belakangan; sudah diuji di browser dengan jaringan dimatikan. Lulus setelah satu gladi di ponsel dalam mode pesawat.') },
   { n: 18, g: 'event', base: 'part', name: L('Fast on any phone', 'Cepat di semua ponsel'),
     test: L('Every page fits a 360 px phone, the hub opens within 3 seconds on slow 4G, and a scrim report takes under 2 minutes.', 'Semua halaman muat di ponsel 360 px, hub terbuka dalam 3 detik di 4G lambat, dan laporan scrim selesai kurang dari 2 menit.'),
     now: L('Pages fit. Since V1.64 the first visit takes about 1 second on slow 4G (it was 4), and a return visit 1.3 seconds (simulated, on a slow phone). Reports are not timed yet.', 'Halaman sudah muat. Sejak V1.64 kunjungan pertama sekitar 1 detik di 4G lambat (tadinya 4), dan kunjungan berikutnya 1,3 detik (simulasi, ponsel lambat). Laporan belum diukur waktunya.') },

@@ -98,7 +98,7 @@ if (mode) {
   });
   // The template is a fragment (the artifact host adds the document shell); the website needs a full document.
   let page = `<!doctype html>\n<html lang="id">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex, nofollow">\n<meta name="referrer" content="strict-origin-when-cross-origin">\n<meta name="theme-color" content="#080D17">\n<link rel="manifest" href="/manifest.webmanifest">\n<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">\n<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="Timnas Hub">\n<meta name="mobile-web-app-capable" content="yes">\n</head>\n<body>\n${tpl()}\n</body>\n</html>\n`;
-  let size;
+  let size, shell = [];
   if (test) { const code = web.outputFiles[0].text; size = code.length; page = page.replace('/*__APP__*/', () => code.replace(/<\/script/gi, '<\\/script')); }
   else {
     const file = (p) => `/assets/${p.split('/').pop()}`; const outs = Object.fromEntries(Object.entries(web.metafile.outputs).map(([p, o]) => [file(p), o]));
@@ -115,11 +115,23 @@ if (mode) {
       ...[...first].filter((p) => p !== start).map((p) => `<link rel="modulepreload" href="${p}">`), `<meta name="hub-files" content="${next.join(' ')}">`].join('\n');
     page = page.replace(/<link[^>]*fonts\.(googleapis|gstatic)\.com[^>]*>\n/g, '').replace('</head>', () => `${head}\n</head>`).replace('<script>/*__APP__*/</script>', `<script type="module" src="${start}"></script>`);
     size = [...first].reduce((n, p) => n + outs[p].bytes, 0);
+    // V1.65 what the device keeps for a start without a connection (src/web/sw.js): every part but Coach Donny's screens
+    // and the scanner, which are of no use then.
+    const online = ['src/readiness/donny/part.ts', 'src/hub/scanner_part.js'].map((e) => { const p = of(e); if (!p) throw new Error(`${e} is no part of its own any more: see the list for sw.js`); return p; });
+    const kept = new Set(); const take = (p) => { if (kept.has(p) || online.includes(p)) return; kept.add(p); for (const i of outs[p].imports) if (!i.external) take(file(i.path)); }; take(start);
+    shell = [...kept, ...Object.values(fonts).filter((f) => f.endsWith('.woff2'))];
     const kb = (ps) => `${(ps.reduce((n, p) => n + outs[p].bytes, 0) / 1024).toFixed(0)} KB`;
     console.log(`parts: sign-in ${kb([...first])}, hub ${kb(next)}, opened later ${kb([...used].filter((p) => !first.has(p) && !next.includes(p)))}`);
   }
   const tmp = new URL(`index.${process.pid}.tmp`, outDir); writeFileSync(tmp, page); renameSync(tmp, new URL('index.html', outDir));
   // Home-screen install: manifest and icons (public/).
-  if (!test) cpSync(new URL('../public/', import.meta.url), outDir, { recursive: true });
+  if (!test) {
+    cpSync(new URL('../public/', import.meta.url), outDir, { recursive: true });
+    const small = ['/', '/manifest.webmanifest', ...readdirSync(new URL('../public/icons/', import.meta.url)).map((f) => `/icons/${f}`)]; const later = readdirSync(new URL('../public/mlbb-icons/', import.meta.url)).filter((f) => /\.(png|webp|jpg)$/.test(f)).map((f) => `/mlbb-icons/${f}`);
+    const print = createHash('sha256'); for (const f of [...small, ...later, ...shell]) print.update(f).update(readFileSync(new URL(f === '/' ? 'index.html' : f.slice(1), outDir)));
+    const sw = readFileSync(src('web/sw.js'), 'utf8').replace(/\/\*__BUILD__\*\/\{[^}]*\}/, () => JSON.stringify({ version: print.digest('hex').slice(0, 12), shell: [...small, ...shell], later }));
+    if (!sw.includes('/assets/start-')) throw new Error('The list of files did not reach sw.js.');
+    writeFileSync(new URL('sw.js', outDir), sw);
+  }
   console.log(`${test ? 'dist-web-test' : 'dist-web'}/index.html (${(size / 1024).toFixed(0)} KB script)`);
 }

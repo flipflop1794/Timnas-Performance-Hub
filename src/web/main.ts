@@ -5,6 +5,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createHubDb } from './db';
 import { T, lang, setLang } from './strings';
 import { EXPORT_TABLES, NOT_EXPORTED } from '../core/export_tables.js';
+import { idbStore, lastPerson, offlineDb, rememberPerson, wipe } from './offline.js';
 
 declare const __HUB_CONFIG__: { url: string; key: string };
 declare const __TEST_HOOKS__: boolean;
@@ -25,6 +26,19 @@ function shell(html: string) {
 }
 const msg = (text: string, cls = '') => { const el = document.getElementById('authMsg'); if (el) { el.textContent = text; el.className = `msg ${cls}`; } };
 
+// V1.65 what went wrong, in words that say what to do. Only a refused password is called a wrong password: with a bad
+// connection the form used to say so too.
+export function authWords(e: { name?: string; message?: string; status?: number } | null | undefined, otherwise: string): string {
+  const m = `${e?.name || ''} ${e?.message || ''}`; const st = e?.status || 0;
+  if (st === 429 || /rate limit|only request this|too many/i.test(m)) return 'Too many tries. Wait a minute, then try again.';
+  if (st >= 500) return 'The server does not answer right now. Try again in a minute.';
+  if (/Retryable|fetch|NetworkError|network connection|Load failed|offline|timed? ?out/i.test(m)) return 'No connection. Check it, then try again.';
+  if (/should be different|same.?password/i.test(m)) return 'Choose a password you have not used here before.';
+  if (/weak|easy to guess|pwned|should (be|contain) at least/i.test(m)) return 'This password is too easy to guess. Choose a longer one.';
+  if (/session|expired|invalid.*token|JWT/i.test(m)) return 'This link has expired. Ask for a new one with "Forgot password?" on the sign-in page.';
+  return otherwise;
+}
+
 function showLogin(client: SupabaseClient, note = '') {
   shell(`<h2>${T('Sign in')}</h2><p class="note">${T('Invite-only. Use the email your invitation was sent to.')}</p>
     <form id="loginForm" class="form1"><label class="field" for="authEmail">${T('Email')}<input type="email" id="authEmail" autocomplete="username" required></label>
@@ -35,14 +49,14 @@ function showLogin(client: SupabaseClient, note = '') {
     e.preventDefault(); msg(T('Signing in…'));
     const email = ($('#authEmail') as HTMLInputElement).value.trim(); const password = ($('#authPw') as HTMLInputElement).value;
     const { data, error } = await client.auth.signInWithPassword({ email, password });
-    if (error || !data.session) return msg(T('Email or password is not correct.'), 'err');
+    if (error || !data.session) return msg(T(authWords(error, 'Email or password is not correct.')), 'err');
     await start(client, data.session.user.id);
   };
   $('#forgotBtn').onclick = async () => {
     const email = ($('#authEmail') as HTMLInputElement).value.trim();
     if (!email) return msg(T('Type your email first.'), 'err');
     const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-    msg(error ? T('Could not send the email. Try again in a few minutes.') : T('If that email has an account, a link to set a new password is on its way.'), error ? 'err' : 'ok');
+    msg(error ? T(authWords(error, 'Could not send the email. Try again in a few minutes.')) : T('If that email has an account, a link to set a new password is on its way.'), error ? 'err' : 'ok');
   };
 }
 
@@ -57,7 +71,7 @@ function showSetPassword(client: SupabaseClient, userId: string) {
     if (a.length < 10) return msg(T('At least 10 characters.'), 'err');
     if (a !== b) return msg(T('The two passwords are different.'), 'err');
     const { error } = await client.auth.updateUser({ password: a });
-    if (error) return msg(error.message, 'err');
+    if (error) return msg(T(authWords(error, 'The password was not saved. Try again.')), 'err');
     history.replaceState(null, '', location.pathname);
     await start(client, userId);
   };
@@ -71,7 +85,7 @@ function showRetry() {
 }
 
 // V1.64 the hub's own code is fetched while a person is still signing in (tools/build.mjs lists its files in the page).
-let fetching = false;
+let fetching = false; let started: false | 'password' | 'session' | 'hub' = false;
 function fetchHub() {
   const files = document.querySelector<HTMLMetaElement>('meta[name="hub-files"]')?.content.split(' ').filter(Boolean) || [];
   if (fetching || !files.length) return; fetching = true;
@@ -293,55 +307,106 @@ export async function probeFeatures(client: SupabaseClient): Promise<Features> {
   return { capture, draftRoom, donny, pelatnas, ai: able.ai, aiPlan: can('plan'), coachAi, coachAiFn: can('prep'), practiceAi: can('meta_fit'), brainAi: can('brainstorm'), readAi: can('match_result'), support, supportAi: can('support_parse'), recapAi: can('after'), reviews, daily };
 }
 
-async function start(client: SupabaseClient, userId: string) {
-  shell(`<p>${T('Loading the hub…')}</p>`); fetchHub();
-  // V1.64 everything the start needs is asked at once: on a phone network every further round trip is felt.
+// V1.65 a match day without internet (src/web/offline.js): what the start needs to know about the person is kept on this
+// device, and the hub opens from it when no answer comes. Without a signed-in session on this device it never does.
+type Row = Record<string, any>;
+interface Person { me: HubUser; people: Row[]; roles: Row[]; titles: Row[]; features: Features | null; uid?: string; at?: number }
+const store = __TEST_HOOKS__ ? W.__HUB_OFFLINE_STORE__ || null : idbStore();
+const kept = async (id?: string): Promise<Person | null> => { try { const p = store && await lastPerson(store); return p && (!id || p.uid === id) ? p as Person : null; } catch { return null; } };
+const remember = (p: Person) => { if (store) rememberPerson(store, p.me.id, p).catch(() => {}); };
+const late = (ms: number) => new Promise<null>((ok) => setTimeout(() => ok(null), ms));
+const patience = () => (navigator.onLine === false ? 300 : 5000);
+const signedIn = async (client: SupabaseClient) => !!(await client.auth.getSession()).data.session;
+const sessionHere = (client: SupabaseClient) => { try { const k = (client.auth as unknown as { storageKey?: string }).storageKey; return !k || !!localStorage.getItem(k); } catch { return false; } };
+let leaving = false;   // "Sign out" was tapped: the device is emptied, also of what was not sent yet
+async function signOut(client: SupabaseClient) { leaving = true; const { error } = await client.auth.signOut(); if (error) await client.auth.signOut({ scope: 'local' }); }   // without a connection, this device still signs out
+
+// Everything the start needs, asked at once: on a phone network every further round trip is felt. null: no answer.
+async function ask(client: SupabaseClient, userId: string): Promise<Person | null> {
   const people3 = Promise.all([
     client.from('profiles').select('id, display_name, support_job'),
     client.from('user_roles').select('user_id, role'),
     client.from('user_titles').select('user_id, title'),
   ]);
   const probe = probeFeatures(client);
-  let me: HubUser;
-  try { me = await loadMe(client, userId); } catch { return showRetry(); }
-  if (!me.roles.length) {
-    shell(`<h2>${T('No access yet')}</h2><p>${T('Signed in as')} <b>${esc(me.email)}</b>. ${T('Your account has no role yet. Ask the admin to grant access, then reload this page.')}</p>
+  let me: HubUser; try { me = await loadMe(client, userId); } catch { return null; }
+  if (!me.roles.length) return (await signedIn(client)) ? { me, people: [], roles: [], titles: [], features: null } : null;
+  const [{ data: people }, { data: roles }, { data: titles }] = await people3;
+  return { me, people: people || [], roles: roles || [], titles: titles || [], features: await probe };
+}
+
+async function start(client: SupabaseClient, userId: string) {
+  shell(`<p>${T('Loading the hub…')}</p>`); fetchHub();
+  const old = await kept(userId); const asked = ask(client, userId);
+  const now = old ? await Promise.race([asked, late(patience())]) : await asked;
+  if (!now && !old) return showRetry();
+  if (now && !now.me.roles.length) {
+    if (store) wipe(store).catch(() => {});
+    shell(`<h2>${T('No access yet')}</h2><p>${T('Signed in as')} <b>${esc(now.me.email)}</b>. ${T('Your account has no role yet. Ask the admin to grant access, then reload this page.')}</p>
       <div class="toolbar"><button class="btn" type="button" id="noAccessOut">${T('Sign out')}</button></div>`);
-    $('#noAccessOut').onclick = () => client.auth.signOut();
+    $('#noAccessOut').onclick = () => signOut(client);
     return;
   }
-  const [{ data: people }, { data: roles }, { data: titles }] = await people3;
-  const directory = (people || []).map((p) => ({
-    id: p.id as string, name: (p.display_name || p.id) as string, supportJob: (p.support_job || null) as string | null,   // V1.46: who has not reported today
-    roles: (roles || []).filter((r) => r.user_id === p.id).map((r) => r.role as Role),
-    titles: (titles || []).filter((t) => t.user_id === p.id).map((t) => t.title as string),
+  if (now) remember(now); else asked.then(newer);
+  await open(client, (now || old)!);
+}
+// The hub was opened from the copy, and the answer came later: kept for the next start. An account without a role loses its copy.
+async function newer(p: Person | null) {
+  if (!p) return; if (p.me.roles.length) { remember(p); return; }
+  try { if (store) await wipe(store); } finally { location.reload(); }
+}
+
+async function open(client: SupabaseClient, p: Person) {
+  const { me, people, roles, titles } = p; if (started === 'hub') return; started = 'hub';
+  const directory = people.map((x) => ({
+    id: x.id as string, name: (x.display_name || x.id) as string, supportJob: (x.support_job || null) as string | null,   // V1.46: who has not reported today
+    roles: roles.filter((r) => r.user_id === x.id).map((r) => r.role as Role),
+    titles: titles.filter((t) => t.user_id === x.id).map((t) => t.title as string),
   })).filter((person) => person.roles.length);
   const actionOwners = [me, ...directory.filter((person) => person.id !== me.id)];
-  const names = Object.fromEntries((people || []).map((p) => [p.id, p.display_name]));
-  const db = createHubDb(client, { canWellbeing: me.canWellbeing, names });
+  const names = Object.fromEntries(people.map((x) => [x.id, x.display_name]));
+  const raw = createHubDb(client, { canWellbeing: me.canWellbeing, names, signedIn: () => signedIn(client) });
+  const db = store ? offlineDb(raw, { store, uid: me.id }) : raw;
   W.claude = { use: async (n: string) => (n === 'db' ? db : n === 'downloads' ? { save: download } : null) };
   W.__HUB_USER__ = me;
-  const features = await probe;
-  W.__HUB_PLATFORM__ = { signOut: () => client.auth.signOut(), admin: me.isAdmin ? adminApi(client) : null, download, ai: aiApi(client), whoop: whoopApi(client), checkins: checkinApi(client), features, actionOwners, warm: !__TEST_HOOKS__ };
+  W.__HUB_PLATFORM__ = { signOut: () => signOut(client), admin: me.isAdmin ? adminApi(client) : null, download, ai: aiApi(client), whoop: whoopApi(client), checkins: checkinApi(client), features: p.features, actionOwners, warm: !__TEST_HOOKS__, files };
   // @ts-ignore -- the hub is plain JavaScript; importing it starts it.
-  try { await import('../hub/app.js'); } catch (e) { console.error(e); if (!document.getElementById('tabs')?.children.length) showRetry(); }
+  try { await import('../hub/app.js'); } catch (e) { console.error(e); if (!document.getElementById('tabs')?.children.length) showRetry(); return; }
+  if (!__TEST_HOOKS__) setTimeout(() => files.keep(), 3000);
 }
+
+// V1.65 the hub's own files on this device (src/web/sw.js). ask: how many are there; fill: fetch the pictures too.
+const files = {
+  can: () => 'serviceWorker' in navigator,
+  keep: () => { if (files.can()) navigator.serviceWorker.register('/sw.js').catch(() => {}); },
+  async ask(type: 'ask' | 'fill'): Promise<{ have: number; of: number } | null> {
+    if (!files.can()) return null; const reg = await Promise.race([navigator.serviceWorker.ready, late(15000)]); const worker = reg?.active; if (!worker) return null;
+    if (type === 'fill') await navigator.storage?.persist?.().catch(() => false);   // asked for on a tap: the browser then keeps it longer
+    return new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = (e) => ok(e.data); setTimeout(() => ok(null), type === 'fill' ? 120000 : 5000); worker.postMessage(type, [c.port2]); });
+  },
+};
 
 export async function boot() {
   const client: SupabaseClient = __TEST_HOOKS__ && W.__HUB_TEST_CLIENT__ ? W.__HUB_TEST_CLIENT__
     : createClient(__HUB_CONFIG__.url, __HUB_CONFIG__.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('#authLang')) { setLang(lang() === 'id' ? 'en' : 'id'); location.reload(); } });
   const linkType = /type=(recovery|invite)/.exec(location.hash)?.[1];
-  let started = false;
   client.auth.onAuthStateChange((event, session) => {
-    if (event === 'SIGNED_OUT') { location.hash = ''; location.reload(); }
-    if (event === 'PASSWORD_RECOVERY' && session && !started) { started = true; showSetPassword(client, session.user.id); }
+    if (event === 'SIGNED_OUT') (store ? wipe(store, { unsentToo: leaving }).catch(() => {}) : Promise.resolve()).then(() => { location.hash = ''; location.reload(); });
+    if (event === 'PASSWORD_RECOVERY' && session && !started) { started = 'password'; showSetPassword(client, session.user.id); }
   });
-  const { data, error } = await client.auth.getSession();
+  const asked = client.auth.getSession(); const old = sessionHere(client) && !linkType ? await kept() : null;
+  const got = old ? await Promise.race([asked, late(patience())]) : await asked;
   if (started) return;
-  if (!data.session && error && /Retryable|fetch/i.test(`${error.name} ${error.message}`)) return showRetry();   // signed in, but the session could not be renewed without a connection
+  // Signed in, but the session could not be renewed without a connection: open from the copy, and look again when it is back.
+  if (!got || (!got.data.session && got.error && /Retryable|fetch/i.test(`${got.error.name} ${got.error.message}`))) {
+    if (!old) return showRetry();
+    shell(`<p>${T('Loading the hub…')}</p>`); if (!got) asked.then(({ data }) => (data.session ? ask(client, data.session.user.id).then(newer) : null)).catch(() => {});
+    return open(client, old);
+  }
+  const { data } = got;
   if (!data.session) { showLogin(client); setTimeout(fetchHub, 200); return; }
-  started = true;
+  started = 'session';
   if (linkType) return showSetPassword(client, data.session.user.id);   // invite or reset link: set a password first
   await start(client, data.session.user.id);
 }

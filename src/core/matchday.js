@@ -74,12 +74,14 @@ export function setResult(match, { result, score, by }) {
   return { ...match, result: { result, score: (score || '').trim(), by: by.trim(), at: new Date().toISOString() } };
 }
 
-// Between-games sheet: one entry per game in a series (or per match in a PUBGM day).
+// Between-games sheet: one entry per game in a series (or per match in a PUBGM day). Two coaches may have noted the same
+// game without a connection: the next one follows the highest number, not the number of notes (V1.65).
+export const nextGame = (match) => Math.max(0, ...match.games.map((g) => g.game || 0)) + 1;
 export function gameNote(match, x) {
   need(x.worked || x.failed, 'Write what worked or what failed.');
   need(x.adjust && x.adjust.trim(), 'Write the adjustment for the next game.');
   need(x.by && x.by.trim(), 'Who wrote it is required.');
-  const n = match.games.length + 1;
+  const n = nextGame(match);
   const calls = Object.fromEntries(Object.entries(x.calls || {}).filter(([, v]) => v && v.trim()).map(([k, v]) => [k, v.trim()]));
   const g = { game: n, side: x.side || '', outcome: x.outcome || '', worked: (x.worked || '').trim(), failed: (x.failed || '').trim(), adjust: x.adjust.trim(), calls, by: x.by.trim(), at: new Date().toISOString(), applied: null };
   return { ...match, games: [...match.games, g] };

@@ -36,6 +36,15 @@ test('signed in, but the session could not be renewed without a connection: not 
   assert.match((await open(c)).text(), /No connection to the hub/);
 });
 
+test('sign-in says what is wrong: only a refused password is called a wrong password', async () => {
+  const B = backend(); B.addUser(coach); const c = B.client(null); let error = { name: 'AuthRetryableFetchError', message: 'Failed to fetch', status: 0 }; const real = c.auth.signInWithPassword;
+  const p = await open(c, { until: /^$/ }); const say = async () => { p.d.getElementById('authEmail').value = coach.email; p.d.getElementById('authPw').value = 'pw'; p.d.getElementById('loginForm').dispatchEvent(new p.w.Event('submit', { cancelable: true })); await sleep(40); return p.d.getElementById('authMsg')?.textContent; };
+  c.auth.signInWithPassword = async () => ({ data: { session: null }, error });
+  assert.equal(await say(), 'No connection. Check it, then try again.'); error = { name: 'AuthApiError', message: 'Request rate limit reached', status: 429 }; assert.match(await say(), /^Too many tries/);
+  error = { name: 'AuthRetryableFetchError', message: '{}', status: 503 }; assert.match(await say(), /^The server does not answer/); error = { name: 'AuthApiError', message: 'Invalid login credentials', status: 400 }; assert.equal(await say(), 'Email or password is not correct.');
+  c.auth.signInWithPassword = real; await say(); await sleep(300); assert.doesNotMatch(p.text(), /Password/);
+});
+
 test('what the AI function can do is remembered: the next start does not wait for it', async () => {
   const B = backend(); B.addUser(coach); const c = B.client(coach.id); let answer; c.functions = { invoke: () => new Promise((ok) => { answer = () => ok({ data: { ai: true, actions: ['plan', 'match_result'] }, error: null }); }) };
   const first = await open(c, { until: /^$/ }); await sleep(300); assert.match(first.text(), /Loading the hub/, 'the very first time it waits'); answer(); await sleep(400); assert.doesNotMatch(first.text(), /Loading the hub/);

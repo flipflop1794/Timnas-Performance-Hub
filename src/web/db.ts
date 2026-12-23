@@ -42,6 +42,7 @@ export interface HubDbOptions {
   canWellbeing: boolean;
   names?: Record<string, string>;      // profile id -> display name, for "entered by"
   debounceMs?: number;
+  signedIn?: () => Promise<boolean>;   // V1.65 false while the sign-in could not be renewed without a connection
 }
 
 // Plain-language errors. Database triggers already return readable sentences; RLS refusals do not.
@@ -52,7 +53,7 @@ export function friendlyError(e: { code?: string; message?: string } | null | un
     text = /Only the Head Coach|cannot be changed|Only an admin|At least one admin|Approve button|writer of this version|history/.test(msg) ? msg : `You don't have permission to ${action} this record. Ask the Head Coach or admin to assign you to this title.`;
     code = 'permission_denied';
   } else if (/JWT|session|not signed in/i.test(msg) || code === 'PGRST301') { text = 'Your session has ended. Sign in again; what you typed is kept on this device.'; code = 'unauthenticated'; }
-  else if (/Failed to fetch|NetworkError|network|timeout/i.test(msg)) { text = 'Not saved: no connection. What you typed is still here; try again.'; code = 'network'; }
+  else if (/Failed to fetch|NetworkError|network|timeout|Load failed|appears to be offline|connection was lost/i.test(msg)) { text = 'Not saved: no connection. What you typed is still here; try again.'; code = 'network'; }
   else if (code === '23505') text = 'A record with this id already exists. Reload and try again.';
   else text = msg || `Could not ${action}.`;
   const err = new Error(text) as Error & { code: string }; err.code = code; return err;
@@ -82,20 +83,26 @@ export function createHubDb(client: SupabaseClient, opts: HubDbOptions) {
   const loaded = new Set<string>();                 // tables whose rows have been loaded at least once
   let seq = 0;
 
+  // V1.65 a question sent without a valid sign-in is answered with "nothing there": that is no answer, and must not be
+  // taken for one (it happens when the sign-in could not be renewed because the connection was away).
+  const here = async () => { if (opts.signedIn && !(await opts.signedIn())) throw friendlyError({ message: 'Failed to fetch' }, 'read'); };
+
   // One subscription per table, shared by every listener on it.
+  const reloads = new Set<() => void>();
   function watch(tables: string[], reload: (full?: boolean) => void): () => void {
     let timer: ReturnType<typeof setTimeout> | null = null; let full = false;
     const go = (f: boolean) => { full = full || f; if (timer) clearTimeout(timer); timer = setTimeout(() => { const x = full; full = false; reload(x); }, wait); };
-    const kick = () => go(false);
+    const kick = () => go(false); const again = () => go(true); reloads.add(again);
     const ch: RealtimeChannel = client.channel(`hub-${tables.join('-')}-${++seq}`);
     for (const t of tables) ch.on('postgres_changes' as never, { event: '*', schema: 'public', table: t } as never, kick as never);
     ch.subscribe();
     const onFocus = () => go(true);
     if (typeof window !== 'undefined') { window.addEventListener('focus', onFocus); window.addEventListener('online', onFocus); }
-    return () => { if (timer) clearTimeout(timer); client.removeChannel(ch); if (typeof window !== 'undefined') { window.removeEventListener('focus', onFocus); window.removeEventListener('online', onFocus); } };
+    return () => { reloads.delete(again); if (timer) clearTimeout(timer); client.removeChannel(ch); if (typeof window !== 'undefined') { window.removeEventListener('focus', onFocus); window.removeEventListener('online', onFocus); } };
   }
 
   async function loadReports(): Promise<QuerySnap> {
+    await here();
     const [reps, corr] = await Promise.all([
       selectAll(client, 'scrim_reports', 'id, data, created_by, created_at'),
       selectAll(client, 'scrim_report_corrections', 'report_id, text, by_name, created_by, created_at'),
@@ -121,6 +128,7 @@ export function createHubDb(client: SupabaseClient, opts: HubDbOptions) {
     const c = cache.get(table);
     // 5 s overlap: a save that committed a moment after a later-stamped one is not missed.
     const since = !full && c && c.newest ? new Date(Date.parse(c.newest) - 5000).toISOString() : '';
+    await here();
     const rows = await selectAll(client, table, 'id, data, updated_at', since);
     const keep = !full && c ? c.rows : new Map<string, Doc>();
     let newest = !full && c ? c.newest : '';
@@ -198,7 +206,7 @@ export function createHubDb(client: SupabaseClient, opts: HubDbOptions) {
         onSnapshot(next: Next<DocSnap>, fail?: Fail) {
           const load = async () => {
             try {
-              const { data, error } = await client.from('roster_players').select('title, ign, sort_order').order('sort_order', { ascending: true });
+              await here(); const { data, error } = await client.from('roster_players').select('title, ign, sort_order').order('sort_order', { ascending: true });
               if (error) throw error;
               const roster: Record<string, string[]> = {};
               for (const r of (data || []) as Doc[]) (roster[String(r.title)] ||= []).push(String(r.ign));
@@ -215,7 +223,7 @@ export function createHubDb(client: SupabaseClient, opts: HubDbOptions) {
       onSnapshot(next: Next<DocSnap>, fail?: Fail) {
         const load = async () => {
           try {
-            const { data, error } = await client.from('app_config').select('data, updated_at').eq('key', key).maybeSingle();
+            await here(); const { data, error } = await client.from('app_config').select('data, updated_at').eq('key', key).maybeSingle();
             if (error) throw error;
             loaded.add('app_config');
             if (data) versions.set(`app_config:${key}`, String((data as Doc).updated_at));
@@ -246,6 +254,25 @@ export function createHubDb(client: SupabaseClient, opts: HubDbOptions) {
       },
     };
   }
+  // V1.65 for what waited on the device (src/web/offline.js): one record as the database holds it now, and a save that goes
+  // through only on that version, or, without a version, only as a new record.
+  const place = (name: string, id: string) => (name.startsWith('config/') ? { table: 'app_config', col: 'key', id: name.slice(7) } : { table: TABLES[name], col: 'id', id });
+  async function pull(name: string, id: string): Promise<{ data: Doc; version: string } | null> {
+    await here(); const p = place(name, id);
+    const { data, error } = await client.from(p.table).select('data, updated_at').eq(p.col, p.id).maybeSingle();
+    if (error) throw friendlyError(error, 'read');
+    return data ? { data: (data as Doc).data as Doc, version: String((data as Doc).updated_at) } : null;
+  }
+  async function push(name: string, id: string, d: Doc, version?: string): Promise<void> {
+    await here(); const p = place(name, id); const clean = { ...d }; for (const k of ['_entered', '_version', '_edit']) delete clean[k];
+    const res = version ? await client.from(p.table).update({ data: clean }).eq(p.col, p.id).eq('updated_at', version).select('updated_at')
+      : await client.from(p.table).insert({ [p.col]: p.id, data: clean }).select('updated_at');
+    const changed = () => Object.assign(new Error('Changed meanwhile.'), { code: 'conflict' });
+    if (res.error) throw res.error.code === '23505' ? changed() : friendlyError(res.error);
+    if (!res.data?.length) throw changed();
+    versions.set(`${p.table}:${p.id}`, String((res.data[0] as Doc).updated_at)); if (name === 'scrim_reports') reportNotes.set(id, 0);
+  }
+  const refresh = () => { for (const f of reloads) f(); };
   // V1.16: approval of a draft book or opponent card happens in the database (approve_record), which records
   // the signed-in approver and refuses the writer of the version. Returns the approved record.
   async function approve(name: string, id: string): Promise<Doc> {
@@ -271,6 +298,7 @@ export function createHubDb(client: SupabaseClient, opts: HubDbOptions) {
   }
   return {
     collection,
+    pull, push, refresh,
     approve,
     supportSummary,
     history,

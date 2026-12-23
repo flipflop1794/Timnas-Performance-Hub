@@ -35,3 +35,12 @@ test('no page writes a handler into its HTML: the live site blocks those, so the
   const files = (d) => readdirSync(new URL(d, root), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(`${d}${f.name}/`) : [`${d}${f.name}`]));
   for (const f of files('src/').filter((x) => /\.(js|ts|tsx|jsx|html)$/.test(x) && !/data\.gen/.test(x))) for (const m of rd(f).matchAll(/<[a-z][^<>]*\son[a-z]+\s*=\s*\\?["']/gi)) assert.fail(`${f}: ${m[0].slice(0, 120)}`);
 });
+
+test('V1.65 what a device keeps for a start without a connection: complete, and without the parts that need one', () => {
+  const built = JSON.parse(/const BUILD = (\{.*?\});/.exec(rd('dist-web/sw.js'))[1]); const at = (p) => new URL(`dist-web${p === '/' ? '/index.html' : p}`, root);
+  for (const p of [...built.shell, ...built.later]) assert.ok(existsSync(at(p)), p); assert.ok(built.later.length > 120, 'the hero pictures, on request'); assert.equal(built.shell.filter((p) => p.endsWith('.woff2')).length, 6);
+  const js = built.shell.filter((p) => p.endsWith('.js')); for (const p of js) for (const m of rd(`dist-web${p}`).matchAll(/(?:from|import)\s*"\.\/([\w-]+\.js)"/g)) assert.ok(js.includes(`/assets/${m[1]}`), `${p} needs ${m[1]}`);
+  const text = js.map((p) => rd(`dist-web${p}`)).join(''); for (const mark of ['Papan Tim', 'local-worker.js', 'Minified React error']) assert.ok(!text.includes(mark), mark); for (const part of ['model_ui', 'athlete_ui', 'guide', 'roadmap_ui']) assert.ok(js.some((p) => p.includes(part)), part);
+  assert.match(built.version, /^[0-9a-f]{12}$/); assert.ok(built.shell.reduce((n, p) => n + readFileSync(at(p)).length, 0) < 2.6e6, 'at most 2.6 MB by itself');
+  const cache = JSON.parse(rd('vercel.json')).headers.find((h) => h.source === '/sw.js').headers[0]; assert.deepEqual(cache, { key: 'Cache-Control', value: 'no-cache' }, 'an update of the file keeper is seen at once');
+});

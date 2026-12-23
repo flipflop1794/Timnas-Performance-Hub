@@ -59,7 +59,7 @@ if (HUB_USER) assignedTitles(HUB_USER.titles);
 import { staffObservation, recommendationRecord } from '../core/records.js';
 import { TIERS, board as rivalBoard, rivalNote, crossTitle, nationProfile, coverage, formOf, fieldForm, FORM_READ, formKey, rivalResult, retireResult, isNote, fieldsOf, nextField, rosterWatch, rivalEvents, mainEvent, medalWeight, WATCH_DAYS } from '../core/competitors.js';
 import { planScrim, completeScrim, summary as scrimSummary, formatsOf, KINDS as SCRIM_KINDS } from '../core/scrims.js';
-import { defaultRunbook, tLabel, wecMatch, tick, setResult, gameNote, markApplied, REPORTED_SCHEDULE, onTracker } from '../core/matchday.js';
+import { defaultRunbook, tLabel, wecMatch, tick, setResult, gameNote, markApplied, REPORTED_SCHEDULE, onTracker, nextGame } from '../core/matchday.js';
 import { VOD_TAGS, vod, reviewVod, LEVELS, partner as partnerRec, partnerStats, AREAS, GOAL_STATUS, goal as goalRec, updateGoal, plan as newPlan } from '../core/library.js';
 import { weeklyBrief } from '../core/brief.js';
 import { localDay, shiftDay, niceDay, niceRange, niceDates, dayAt } from '../core/dates.js';
@@ -100,6 +100,7 @@ import { heroPool } from '../dota/proficiency.js';
 import { pelatnasUi } from './pelatnas_ui.js';
 import { squadUi } from './squad_ui.js';
 import { dayStatusUi } from './day_status_ui.js';
+import { offlineUi } from './offline_ui.js';
 import { reviewUi } from './review_ui.js';
 import { rosterUi } from './roster_ui.js';
 import { newTeamUi } from './new_team_ui.js';
@@ -232,6 +233,9 @@ const dsUi = () => (DS ||= dayStatusUi({ S, esc, tag, setMsg, render, meName: ()
 const atUi = () => { const p = AT.now(); return p ? (AU ||= p.athleteUi({ S, esc, tag, meName: () => meName(), today: () => localDay(), dayAt, titles: () => PQ_ORDER.filter(titleVisible), teamTab: (t) => TEAM_TAB[t], canWrite: (t) => !LEADERSHIP_ONLY && (!HUB_USER || canWriteSession(HUB_USER, t)),
   goals: (t, x) => S.plans[planKey(t, x)]?.goals || [], dayStatus: (t) => dsUi().readable(t), readiness: () => S.wellAccess === 'ok' && !!HUB_USER, pictures: PLATFORM ? () => (heroesFor('MLBB')?.names || []).map(heroKey) : null, camp: (t, x) => plUi().playerLine(t, x),
   publicPool: (t, x) => { const pl = t === 'Dota 2' && Object.values(S.players).find((y) => y.name === x || y.account === x); return pl?.games?.length ? { games: pl.games.length, won: pl.games.filter((g) => g.win).length, heroes: heroPool(pl, S.heroes).pool.slice().sort((a, b) => b.games - a.games) } : null; } })) : null; };
+// V1.65 a match day without internet (src/hub/offline_ui.js): the line above every page, and a part of the match-day page.
+let NU = null;
+const nUi = () => (NU ||= offlineUi({ S, esc, render, PLATFORM, today: () => localDay(), say: (x) => msgText('net', x), warm: () => [MD, AT, GD].forEach((p) => p.warm()) }));
 // What the models say on other pages. The first view of a page does not wait for their part: it is fetched a moment later
 // and the page is drawn again. Records only, so the demo sandbox shows nothing.
 let MD_SOON = null;
@@ -357,7 +361,7 @@ async function initCaps() {
   try {
     const db = await window.claude?.use?.('db');
     if (!db) { S.dbState = 'off'; render(); return; }
-    S.db = db; S.dbState = 'live';
+    S.db = db; S.dbState = 'live'; nUi().subscribe(db);
     const t = setTimeout(() => { S.dbState = 'slow'; render(); }, 10000);
     const fail = () => { S.dbState = 'off'; render(); };
     // V1.16: a failed load shows a notice instead of looking like "no records yet" (cleared by the next good load).
@@ -2433,7 +2437,7 @@ V['tour-runbook'] = () => {
   return `<div class="panel"><div class="lead">Tournament <em>week</em></div>
     <p>One match-day runbook per title, then one card per match with the checklist ticked by whoever did it.</p>
     ${!ev ? banner('info', `<div data-no-tr>${esc(TL(`No event with confirmed dates for ${t} yet.`, `Belum ada event dengan tanggal pasti untuk ${t}.`))}</div>`) : over ? '' : banner('info', '<div><b>Bracket, match times and format not published.</b> Enter each match when the organiser announces it; nothing here is a schedule until then.</div>')}
-    <div class="form"><label class="field" for="tourT">Title${titleSelect('tourT', t)}</label>${evs.length ? `<label class="field wide" for="wmE">Event<select id="wmE" data-no-tr>${evs.map((x) => `<option value="${esc(x.id)}" ${x === ev ? 'selected' : ''}>${esc(x.name)}, ${esc(sqUi().when(x))}</option>`).join('')}</select></label>` : ''}</div></div>
+    <div class="form"><label class="field" for="tourT">Title${titleSelect('tourT', t)}</label>${evs.length ? `<label class="field wide" for="wmE">Event<select id="wmE" data-no-tr>${evs.map((x) => `<option value="${esc(x.id)}" ${x === ev ? 'selected' : ''}>${esc(x.name)}, ${esc(sqUi().when(x))}</option>`).join('')}</select></label>` : ''}</div>${nUi().prep()}</div>
   ${duo(`<div class="panel"><h2>Matches — ${esc(t)}</h2>${ms.map(card).join('') || '<p class="empty">No match entered for this title yet.</p>'}</div>
   ${ev ? `<div class="panel"><h2>Add a match</h2><div class="form">
     <label class="field" for="wmD">Date<input type="date" id="wmD" min="${ev.start}" max="${ev.end}" value="${ev.start}"></label><label class="field" for="wmTm">Time<input type="text" id="wmTm" placeholder="13:00 WIB"></label>
@@ -2469,15 +2473,15 @@ V['tour-series'] = () => {
   <div class="cols"><div class="panel"><h2>${esc(m.title)} vs ${esc(m.opponent)}</h2>${m.games.map((g) => `<div class="obj"><header><div><span class="note">Game ${g.game}${g.side ? ` · ${esc(g.side)}` : ''} · ${esc(g.by)}</span><h3>${esc(g.outcome || 'outcome not set')}</h3></div>${g.applied === null ? '' : tag(g.applied ? 'c-High' : 'c-Low', g.applied ? 'adjustment used' : 'not used')}</header>
       ${g.worked ? `<p><b>Worked:</b> ${esc(g.worked)}</p>` : ''}${g.failed ? `<p><b>Failed:</b> ${esc(g.failed)}</p>` : ''}<p><b>Next game:</b> ${esc(g.adjust)}</p>
       ${Object.keys(g.calls).length ? `<ul class="plain">${Object.entries(g.calls).map(([k, v]) => `<li><b>${esc(k)}</b>: ${esc(v)}</li>`).join('')}</ul>` : ''}
-      ${g.game < m.games.length + 1 && g.applied === null && m.games.some((x) => x.game === g.game + 1) ? `<div class="toolbar"><span class="note">Was it used in game ${g.game + 1}?</span><button class="btn small" type="button" data-applied="${esc(m.id)}|${g.game}|1">Yes</button><button class="btn small" type="button" data-applied="${esc(m.id)}|${g.game}|0">No</button></div>` : ''}</div>`).join('') || '<p class="empty">No game noted yet.</p>'}</div>
-  <div class="panel"><h2>Game ${m.games.length + 1} — note</h2><div class="form">
+      ${g.applied === null && m.games.some((x) => x.game === g.game + 1) ? `<div class="toolbar"><span class="note">Was it used in game ${g.game + 1}?</span><button class="btn small" type="button" data-applied="${esc(m.id)}|${g.game}|1">Yes</button><button class="btn small" type="button" data-applied="${esc(m.id)}|${g.game}|0">No</button></div>` : ''}</div>`).join('') || '<p class="empty">No game noted yet.</p>'}</div>
+  <div class="panel"><h2>Game ${nextGame(m)} — note</h2><div class="form">
     <label class="field" for="gnSide">${m.title === 'PUBG Mobile' ? 'Map' : 'Side'}<select id="gnSide"><option value=""></option>${sides.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>
     <label class="field" for="gnOut">Outcome<select id="gnOut"><option value=""></option><option>won</option><option>lost</option><option>draw</option>${m.title === 'PUBG Mobile' ? '<option>top 4</option><option>outside top 4</option>' : ''}</select></label>
     <label class="field" for="gnBy">By<input type="text" id="gnBy" value="${esc(meName())}"></label></div>
     <label class="field" for="gnW">What worked<input type="text" id="gnW"></label><label class="field" for="gnF">What failed<input type="text" id="gnF"></label>
     <label class="field" for="gnA">The one adjustment for the next game (required)<input type="text" id="gnA" placeholder="${m.title === 'Dota 2' || m.title.startsWith('MLBB') ? 'e.g. ban X first phase; we pick Y last' : m.title.startsWith('CS2') ? 'e.g. stack B on their eco' : 'e.g. rotate early on edge'}"></label>
     ${roster.length ? `<fieldset class="objpick"><legend class="note">One call per player (optional)</legend>${roster.map((p, i) => `<label class="field" for="gnC-${i}">${esc(p)}<input type="text" id="gnC-${i}" data-player="${esc(p)}"></label>`).join('')}</fieldset>` : `<p class="note">No roster entered for ${esc(m.title)}; add it under Players → Wellbeing check to get one line per player.</p>`}
-    <div class="toolbar"><button class="btn primary" type="button" id="gnSave">Save game ${m.games.length + 1}</button><span class="msg" id="gnMsg"></span></div></div></div>`;
+    <div class="toolbar"><button class="btn primary" type="button" id="gnSave">Save game ${nextGame(m)}</button><span class="msg" id="gnMsg"></span></div></div></div>`;
 };
 
 function vodPanel(title) {
@@ -2915,7 +2919,9 @@ function render() {
   const head = S.mode === 'demo' ? null : viewTitle(view);
   try { $('#main').innerHTML = (head && titleVisible(head) ? sqUi().teamHead(head, localToday()) : '') + V[view](); } catch (e) { $('#main').innerHTML = `<div class="panel">${banner('block', `<div>Something failed while building this view: ${esc(e.message)}</div>`)}</div>`; console.error(e); }
   const failed = S.mode === 'live' ? Object.keys(S.loadErr || {}) : [];
-  if (failed.length) $('#main').insertAdjacentHTML('afterbegin', `<div class="panel" data-load-error>${banner('block', `<div><b>Some records could not be loaded:</b> ${esc(failed.join(', '))}. This page may be incomplete. Check the connection, then reload.</div>`)}</div>`);
+  // Without internet some records are missing on purpose (health, support reports, screenshots): that is no failure.
+  if (failed.length) $('#main').insertAdjacentHTML('afterbegin', S.net?.offline ? `<div class="panel" data-load-error>${banner('info', `<div><b>Not kept on this device:</b> ${esc(failed.join(', '))}. They come back with the connection.</div>`)}</div>`
+    : `<div class="panel" data-load-error>${banner('block', `<div><b>Some records could not be loaded:</b> ${esc(failed.join(', '))}. This page may be incomplete. Check the connection, then reload.</div>`)}</div>`);
   // Notices about the reader's own access come before the translation, so they are translated too.
   if (LEADERSHIP_ONLY && view !== 'overview' && view !== 'brief') $('#main').insertAdjacentHTML('afterbegin', `<p class="note" data-readonly>Read-only view for leadership: forms here are for the coaching staff and will not save. <a href="#overview">Back to the Main dashboard</a></p>`);
   if (HUB_USER && !HUB_USER.seesAllTitles) {
@@ -2942,7 +2948,7 @@ function render() {
     document.scrollingElement?.scrollTo?.(0, 0);
     S.focusSessionHeading = false;
   }
-  LAST_VIEW = route;
+  LAST_VIEW = route; nUi().line();
   if (document.getElementById('drClock')) drUi().startTicker();
   attachDonny();
   if (WR) WR.attach();
@@ -2969,7 +2975,7 @@ function centreTab() {
 const ORIGINAL_LANG_VIEWS = /^(comp-nation|comp-card|comp-rosters|staff-sources|staff-rules)/;   // researched notes and sources: English as found
 // A message in the reader's language, with its dates written like everywhere else (V1.64).
 const msgText = (id, text) => niceDates(id === 'dailyMsg' ? dailyText(text, S.lang) : S.lang === 'id' ? (trId(text) ?? text) : plural(text), S.lang, localDay());
-const setMsg = (id, text, cls = '') => { const el = document.getElementById(id); if (el) { el.textContent = msgText(id, text); el.className = `msg ${cls}`; MSGS.set(id, { text: el.textContent, cls: el.className, at: Date.now() }); } };
+const setMsg = (id, text, cls = '') => { const el = document.getElementById(id); if (el) { el.textContent = (cls === 'ok' && nUi().saved()) || msgText(id, text); el.className = `msg ${cls}`; MSGS.set(id, { text: el.textContent, cls: el.className, at: Date.now() }); } };
 // V1.64: a save comes back as new data a moment later and redraws the page. What was just said ("Saved.", or what is
 // wrong with the form) stays readable then: eight seconds, a mistake one minute. A click or another page clears it.
 const MSGS = new Map();
@@ -3006,6 +3012,7 @@ async function onClick(e) {
   if (t.id === 'skipBtn') { toTitle($('#main [role="heading"][aria-level="1"], #main h2[aria-level="1"], #main h1')); return; }
   if (t.dataset.go) { location.hash = t.dataset.go; return; }
   if ('reload' in t.dataset) { location.reload(); return; }
+  if (t.dataset.net) { await nUi().onClick(t); return; }
   // V1.13 capture / patterns buttons only, so every other click stays synchronous until its own first await.
   if (Object.keys(t.dataset).some((k) => /^(cap|pat)[A-Z]/.test(k)) && await capUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^sup[A-Z]/.test(k)) && await supUi().onClick(t)) return;
@@ -3564,7 +3571,7 @@ async function onClick(e) {
     } catch (err) { setMsg(`rvMsg-${fid}`, err.message, 'err'); }
     return;
   }
-  if (id === 'signOutBtn') { await PLATFORM?.signOut(); return; }
+  if (id === 'signOutBtn') { if (!nUi().holdSignOut()) await PLATFORM?.signOut(); return; }
   if (id === 'adReload') { S.admin = { users: null, loading: false, error: '' }; render(); return; }
   if (id === 'stFind' || id === 'stPurge' || id === 'stCancel') {
     try {
@@ -3876,7 +3883,7 @@ async function onClick(e) {
 // arriving from the shared database, a filter, the language switch — keeps what is being typed.
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
-  KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset || ['mrOff', 'mdPick', 'mdDrill', 'mdRoad', 'ds', 'dsOpen', 'dsClose', 'dsSave'].some((k) => k in b.dataset);
+  KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset || ['mrOff', 'mdPick', 'mdDrill', 'mdRoad', 'ds', 'dsOpen', 'dsClose', 'dsSave', 'net'].some((k) => k in b.dataset);
   PRESSED = b ? focusMark(document) : null;
   try { await onClick(e); } finally { KEEP_FORMS = true; PRESSED = null; }
 });

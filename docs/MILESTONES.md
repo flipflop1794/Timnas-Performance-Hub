@@ -62,7 +62,7 @@ Does it hold up when it matters most?
 
 | # | Check | It passes when | Status | Where it stands |
 |---|---|---|---|---|
-| 17 | Match day without internet | Runbook, opponent card and notes open and save in flight mode for a whole match, and send themselves afterwards. | Under way | Drafts and live-scouting notes wait on the device. The hub itself still needs a connection to open. |
+| 17 | Match day without internet | Runbook, opponent card and notes open and save in flight mode for a whole match, and send themselves afterwards. | Under way | The hub opens, saves and sends later; checked in a browser with the network switched off. It passes after one rehearsal on a phone in flight mode. |
 | 18 | Fast on any phone | Every page fits a 360 px phone, the hub opens within 3 seconds on slow 4G, and a scrim report takes under 2 minutes. | Under way | Pages fit. Since V1.64 the first visit takes about 1 second on slow 4G (it was 4), and a return visit 1.3 seconds (simulated, on a slow phone). Reports are not timed yet. |
 | 19 | One page a week for leadership | The weekly summary is published 4 weeks in a row. | Under way | Counted live on the Roadmap page. |
 | 20 | Every event reviewed | Every team's written review within 14 days of each event: the result, what worked, what changes. | Under way | Counted live on the Roadmap page. |

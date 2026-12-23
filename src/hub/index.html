@@ -280,7 +280,7 @@ ul.rows.teams.short>li{align-items:center}ul.rows.teams.short>li>.r-n{padding-to
 .verdict ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 summary{cursor:pointer}summary.note{padding-block:3px}
 details.howto{margin:0}details.howto>summary{color:var(--muted);font-size:13px;font-weight:600}
-details.howto[open]>summary{margin-bottom:6px}
+details.howto[open]>summary{margin-bottom:6px}details.howto>p{margin:0 0 8px;max-width:72ch}
 details.fold>summary>:is(h2,h3){display:inline}details.fold[open]>summary{margin-bottom:8px}
 .panel>details:not([class])>summary:not(.btn,.note){padding:7px 0}
 .panel>details:not([class])+details:not([class]){border-top:1px solid var(--line)}
@@ -886,6 +886,11 @@ html.demo main{padding-top:14px;border-top:3px solid var(--medal)}
   .pl-nav{flex-wrap:nowrap}.pl-nav .w{display:none}.pl-nav .btn{min-width:46px;justify-content:center}.pl-nav input{flex:1;min-width:0}
   .cp-cal{border-spacing:3px}.cp-day{padding:5px 4px}.cp-day .cp-l{font-size:0}.cp-day .cp-l::before{content:attr(data-h);font-size:12px}.cp-pn{display:none}
 }
+/* V1.65 without internet: one line above the page, and the changes that need a decision */
+#net:empty{display:none}.net{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:16px;padding:10px 14px;border-radius:10px;background:var(--sunk);font-size:14px}.net p{margin:0;flex:0 1 auto}.net.off{background:var(--warn-soft)}.net.sent{background:var(--good-soft)}.net .linkbtn{font-weight:600}.net .toolbar{margin:0}
+.net-q{flex:1 1 100%;list-style:none;margin:6px 0 4px;padding:0;display:grid;gap:10px}.net-q li{padding:14px 16px;border-radius:10px;background:var(--surface);border:1px solid var(--line-2)}.net-q h3{margin:0 0 4px;font-size:16px}.net-q p{max-width:70ch}.net-q table{margin:10px 0 0;border-collapse:collapse}.net-q :is(th,td){padding:7px 22px 7px 0;border:0;background:none;text-align:left;vertical-align:top;overflow-wrap:anywhere}.net-q tbody tr{border-top:1px solid var(--line)}.net-q thead th{padding-top:0;color:var(--muted);font-weight:600;font-size:13px}.net-q tbody th{color:var(--muted);font-weight:400}.net-q td{font-weight:600}.net-q .toolbar{margin-top:12px}
+@media (max-width:640px){.net{margin-top:12px}.net-q table,.net-q tbody{display:block;width:100%}.net-q thead{display:block}.net-q :is(thead,tbody) tr{display:grid;grid-template-columns:84px minmax(0,1fr) minmax(0,1fr);gap:8px}.net-q :is(th,td){padding:7px 0}}
+@media print{#net{display:none}}
 /* 16px fields, so iOS does not zoom in on focus. */
 @media (max-width:640px){input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea,textarea[readonly]{font-size:16px}}
 @media (prefers-reduced-motion:no-preference){.btn,.chip,nav.tabs a,.titles button,.subnav a,.drseg button{transition:background-color .12s,border-color .12s,color .12s}.meter i{transition:width .3s}}
@@ -903,5 +908,5 @@ html.demo main{padding-top:14px;border-top:3px solid var(--medal)}
   </div>
   <nav class="tabs" id="tabs" aria-label="Views"></nav>
 </header>
-<div class="wrap"><main id="main"><div class="panel"><p>Loading the hub…</p></div></main></div>
+<div class="wrap"><div id="net" role="status" data-no-tr></div><main id="main"><div class="panel"><p>Loading the hub…</p></div></main></div>
 <script>/*__APP__*/</script>

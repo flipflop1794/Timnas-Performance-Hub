@@ -2,6 +2,10 @@
 const ID: Record<string, string> = {
   'Sign in': 'Masuk', 'Invite-only. Use the email your invitation was sent to.': 'Hanya untuk yang diundang. Gunakan email yang menerima undangan.',
   Email: 'Email', Password: 'Kata sandi', 'Forgot password?': 'Lupa kata sandi?', 'Signing in…': 'Sedang masuk…',
+  'Too many tries. Wait a minute, then try again.': 'Terlalu banyak percobaan. Tunggu satu menit, lalu coba lagi.', 'The server does not answer right now. Try again in a minute.': 'Server sedang tidak menjawab. Coba lagi sebentar lagi.',
+  'No connection. Check it, then try again.': 'Tidak ada koneksi. Periksa, lalu coba lagi.', 'Choose a password you have not used here before.': 'Pilih kata sandi yang belum pernah Anda pakai di sini.',
+  'This password is too easy to guess. Choose a longer one.': 'Kata sandi ini terlalu mudah ditebak. Pilih yang lebih panjang.', 'This link has expired. Ask for a new one with "Forgot password?" on the sign-in page.': 'Tautan ini sudah kedaluwarsa. Minta yang baru lewat "Lupa kata sandi?" di halaman masuk.',
+  'The password was not saved. Try again.': 'Kata sandi belum tersimpan. Coba lagi.',
   'Email or password is not correct.': 'Email atau kata sandi salah.', 'Type your email first.': 'Isi email Anda dulu.',
   'Could not send the email. Try again in a few minutes.': 'Email tidak terkirim. Coba lagi beberapa menit lagi.',
   'If that email has an account, a link to set a new password is on its way.': 'Jika email itu punya akun, tautan untuk membuat kata sandi baru sedang dikirim.',
