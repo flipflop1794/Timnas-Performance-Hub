@@ -9,7 +9,7 @@ Each check says exactly when it passes. It passes on evidence, never because a p
 - **Under way:** the tool is there, the test is not met yet.
 - **Not started:** there is nothing to use yet, or a decision is missing.
 
-On 2026-12-22: **1 passed, 16 under way, 3 not started.** Checks 1, 5, 6, 7, 12, 13, 15, 19 and 20 are counted from the
+On 2026-12-22: **1 passed, 16 under way, 3 not started.** Checks 1, 2, 5, 6, 7, 12, 13, 15, 19 and 20 are counted from the
 hub's own records each time the page opens; a person looks at the others.
 
 ## Foundation
@@ -19,7 +19,7 @@ Can the staff rely on it?
 | # | Check | It passes when | Status | Where it stands |
 |---|---|---|---|---|
 | 1 | Counts down to the next event by itself | When an event ends, every countdown moves on to the next one and nobody has to touch it. | Passed | Counting down to FIFAe Finals 2026: 20 days. |
-| 2 | Backups that can be restored | A backup file 14 nights in a row, and one full restore done and timed. | Under way | The nightly job is set up. Both halves still have to be proven. |
+| 2 | Backups that can be restored | A copy restored and compared 14 nights in a row, with the time it took. | Under way | The nightly job restores its own copy and compares every row. Admins see the result under Users & access. |
 | 3 | Accounts without a technician | An admin invites someone from the hub, and the invite and the password email arrive within 5 minutes. | Under way | People can ask for a new password on the sign-in page. Invites are still sent from Supabase, a few emails an hour at most. |
 | 4 | Hosting fit for a national team | Plans that allow official use, and a database that does not pause after a quiet week. | Not started | Set up on free plans. This is a decision for PB ESI, not a feature. |
 
@@ -77,7 +77,7 @@ basketball platform the idea is taken from (links in [HUB_V1_63.md](HUB_V1_63.md
 
 | Feature | What it does | Size | Checks | Pattern from |
 |---|---|---|---|---|
-| Backup you can see | Admins see the date of the last good backup, and a warning when a night is missed. One timed restore. | Small | 2 |  |
+| Backup you can see (built, V1.64) | Every night the copy is restored and compared. Admins see the date, the time it took, and a warning when a night is missed. | Small | 2 |  |
 | Event review page (built, V1.64) | Result, three things that worked, three that change, with an owner and a date. WEC 2026 is the first. | Small | 20 |  |
 | "Roster is right" button (built, V1.64) | The coach taps it once a month, or corrects the list. The page shows who confirmed and when. | Small | 6 |  |
 | Effort inside the scrim report (built, V1.64) | Two taps at the end of the report (minutes, effort 1 to 10) replace the separate load form. | Small | 12, 16 | Catapult, KINEXON |

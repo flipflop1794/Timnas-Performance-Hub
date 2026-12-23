@@ -22,7 +22,10 @@ test('twenty checks, four in each of five groups, in both languages; every featu
 
 test('with no records nothing that is counted passes, except the calendar', () => {
   const R = roadmap({}, CHECKED_ON);
-  assert.deepEqual(R.items.filter((m) => m.live).map((m) => m.n), [1, 5, 6, 7, 12, 13, 15, 19, 20]); assert.deepEqual(LIVE_CHECKS, [1, 5, 6, 7, 12, 13, 15, 19, 20]);
+  assert.deepEqual(R.items.filter((m) => m.live).map((m) => m.n), [1, 5, 6, 7, 12, 13, 15, 19, 20]); assert.deepEqual(LIVE_CHECKS, [1, 2, 5, 6, 7, 12, 13, 15, 19, 20]);
+  // The backups are counted for admins only: for the others the check shows what was last written down.
+  const nights = (n) => roadmap({ now: new Date('2026-12-23T03:00:00Z'), backups: Array.from({ length: n }, (_, i) => ({ at: new Date(Date.UTC(2026, 11, 22 - i, 19, 20)).toISOString(), restore_seconds: 9 })) }, '2026-12-23').items[1];
+  assert.equal(R.items[1].live, false); assert.deepEqual([nights(0).status, nights(13).status, nights(14).status], ['part', 'part', 'done']); assert.match(nights(14).now.en, /^14 nights in a row\. .*23 Dec, in 9 seconds\.$/);
   assert.deepEqual(R.items.filter((m) => m.status === 'done').map((m) => m.n), [1]);
   assert.equal(R.done + R.part + R.none, 20); assert.equal(R.total, 20);
   assert.match(at(R, 5).now.en, /^5 of 13\. Missing: .*Honor of Kings men.*Arena of Valor\.$/);

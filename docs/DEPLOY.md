@@ -51,18 +51,48 @@ given to the person in person; they change it after signing in (Forgot password)
 
 ## 4. Backups and recovery
 
-- **Nightly encrypted backup** (`.github/workflows/backup.yml`, 02:00 WIB): add repository secrets `SUPABASE_DB_URL`
-  (Supabase → Connect → Session pooler string) and `BACKUP_PASSPHRASE` (store it in your password manager).
-  Run it once by hand: Actions → Nightly database backup → Run workflow. Files are kept 30 days.
-- **Manual export:** Staff → Users & access → Export all data (JSON). Contains wellbeing data: store securely.
-- **Restore** (new or same project):
-  1. Download the artifact; `gpg -d hub-backup-<stamp>.tgz.gpg > b.tgz && tar xzf b.tgz`.
-  2. New project: run both migrations (section 1.2).
-  3. `psql "$SUPABASE_DB_URL" -f auth.sql` then `psql "$SUPABASE_DB_URL" -c "set session_replication_role = replica;" -f public.sql`
-     (replica mode skips triggers so authors and dates are kept exactly).
-  4. Update the Vercel variables if the project changed; redeploy.
-- Supabase's own backups depend on the plan; the nightly dump above works on every plan.
-- Free projects pause after about a week without use: open the hub (or the Supabase dashboard) at least weekly.
+**Every night** (`.github/workflows/backup.yml`, 02:00 WIB) a job copies the database, encrypts the copy and keeps it at
+GitHub for 30 days. Then it opens that copy again, restores it into an empty database and compares every row. Only when all
+rows are the same does it write one line into `backup_checks`. Admins see the last 14 nights under **Staff → Users &
+access**, and on **My day** when a night is missing.
+
+**Set it up once**
+
+1. GitHub → Settings → Secrets and variables → Actions:
+   - `SUPABASE_DB_URL`: Supabase → Connect → Session pooler, the whole string, with the database password in place of
+     `[YOUR-PASSWORD]`. (Forgotten it? Supabase → Project Settings → Database → Reset database password. The hub does not
+     use this password, so nothing else changes.)
+   - `BACKUP_PASSPHRASE`: at least 20 random characters. Keep it in a password manager too: without it no copy opens.
+2. Actions → Nightly database backup → Run workflow. Green means copied, restored and compared. A red run says in one line
+   what is wrong.
+3. The hub shows the result after the V1.64 database update (`20261223120000_event_reviews.sql`).
+
+GitHub switches a scheduled job off after 60 days without a commit in a public repository. The warning in the hub covers that
+too: press **Enable workflow** on the Actions page.
+
+**Restore into a new project**
+
+1. Actions → the last green run → download `hub-backup` and unzip it.
+2. Create the new Supabase project and copy its Session pooler string.
+3. In a checkout of this repository, with Node 22, `gpg`, and `psql` 17 (or Docker: add `PG_IMAGE=postgres:17`):
+
+   ```bash
+   TARGET_DB='postgresql://…' BACKUP_PASSPHRASE='…' node tools/backup.mjs restore hub-backup-….tgz.gpg
+   ```
+
+   It runs the database updates, loads accounts and records, and compares every row. It refuses a project that already has
+   accounts.
+4. Deploy the server functions and set their secrets again (docs/HUB_V1_13.md, steps 2–3; docs/HUB_V1_51.md, step 2 for Whoop).
+5. Vercel → Environment Variables: the new `SUPABASE_URL` and `SUPABASE_ANON_KEY`, then redeploy.
+
+Drill, 23 December 2026: 36,650 made-up rows in 55 tables, Postgres 17. Copied in 2 seconds, restored and compared in 8.
+
+**Not in a backup:** the screenshot files (the games read from them are in it), the secrets of the server functions, and the
+settings made in the Supabase and Vercel dashboards.
+
+**By hand:** Staff → Users & access → Export all data (JSON). Contains wellbeing data: store it securely.
+
+Free projects pause after about a week without use: open the hub (or the Supabase dashboard) at least weekly.
 
 ## 5. Rollback
 
@@ -78,4 +108,4 @@ given to the person in person; they change it after signing in (Forgot password)
 4. A coach of another title does not see it and cannot file for that title.
 5. Fayad opening Performance → Wellbeing check sees "Restricted"; Donny sees the page.
 6. All seven title sections open. EN | ID switch works.
-7. GitHub → Actions: CI green on the deployed commit; backup run succeeded.
+7. GitHub → Actions: CI green on the deployed commit. Staff → Users & access: last night's backup is proven.

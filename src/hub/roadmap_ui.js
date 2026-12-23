@@ -1,6 +1,6 @@
 // V1.63 Staff → Roadmap: the 20 checks of src/core/milestones.js with what each one stands at today, and the features
 // that would pass them. For the people who run the hub (admins, Head Coach, assistant coaches). Text in both languages here.
-import { GROUPS, FEATURES, STAGES, SIZES, CHECKED_ON, LIVE_CHECKS, roadmap } from '../core/milestones.js';
+import { GROUPS, FEATURES, STAGES, SIZES, CHECKED_ON, roadmap } from '../core/milestones.js';
 import { niceDay } from '../core/dates.js';
 
 export function roadmapUi({ S, esc, tag, banner }) {
@@ -22,8 +22,8 @@ export function roadmapUi({ S, esc, tag, banner }) {
       <p>${T('Twenty checks that say whether the hub does its job. A check passes on evidence, not because a page exists.', 'Dua puluh pemeriksaan yang menunjukkan apakah hub menjalankan tugasnya. Sebuah pemeriksaan lulus karena bukti, bukan karena halamannya ada.')}</p>
       ${broken ? banner('block', `<div>${T('Sessions or reports could not be loaded, so the checks counted from them are incomplete.', 'Sesi atau laporan gagal dimuat, jadi pemeriksaan yang dihitung darinya belum lengkap.')}</div>`) : ''}
       <div class="rm-top"><div class="rm-sum"><b>${R.done}</b><span>${T(`of ${R.total} passed`, `dari ${R.total} lulus`)}</span><span class="note">${T(`${R.part} under way, ${R.none} not started`, `${R.part} berjalan, ${R.none} belum mulai`)}</span></div>${strip(R)}</div>
-      <details class="howto"><summary>${T('What the words mean', 'Arti istilahnya')}</summary><p class="note">${T(`Passed: the test is met. Under way: the tool is there, the test is not met yet. Not started: there is nothing to use yet, or a decision is missing. ${LIVE_CHECKS.length} checks are counted from the records each time this page opens. A person looks at the others, last on ${niceDay(CHECKED_ON, 'en')}.`,
-    `Lulus: ujinya terpenuhi. Berjalan: alatnya ada, ujinya belum terpenuhi. Belum mulai: belum ada yang bisa dipakai, atau keputusannya belum ada. ${LIVE_CHECKS.length} pemeriksaan dihitung dari data setiap halaman ini dibuka. Sisanya dicek oleh orang, terakhir ${niceDay(CHECKED_ON, 'id')}.`)}</p></details></div>
+      <details class="howto"><summary>${T('What the words mean', 'Arti istilahnya')}</summary><p class="note">${T(`Passed: the test is met. Under way: the tool is there, the test is not met yet. Not started: there is nothing to use yet, or a decision is missing. ${R.items.filter((m) => m.live).length} checks are counted from the records each time this page opens. A person looks at the others, last on ${niceDay(CHECKED_ON, 'en')}.`,
+    `Lulus: ujinya terpenuhi. Berjalan: alatnya ada, ujinya belum terpenuhi. Belum mulai: belum ada yang bisa dipakai, atau keputusannya belum ada. ${R.items.filter((m) => m.live).length} pemeriksaan dihitung dari data setiap halaman ini dibuka. Sisanya dicek oleh orang, terakhir ${niceDay(CHECKED_ON, 'id')}.`)}</p></details></div>
     ${GROUPS.map((g) => `<div class="panel" data-no-tr><h2>${t(g.name)}</h2><p class="note">${t(g.ask)}</p><ol class="rm">${R.items.filter((m) => m.g === g.id).map(row).join('')}</ol></div>`).join('')}
     <div class="panel" data-no-tr><h2>${T('What to build', 'Yang perlu dibangun')}</h2><p class="note">${T('In this order. Every feature is here because it would pass one or more of the checks. Small: one page or button. Medium: a page and a database change. Large: several pages, new accounts or outside approval.',
     'Sesuai urutan. Setiap fitur ada karena bisa meluluskan satu pemeriksaan atau lebih. Kecil: satu halaman atau tombol. Sedang: satu halaman dan perubahan database. Besar: beberapa halaman, akun baru, atau persetujuan dari luar.')}</p>

@@ -11,6 +11,8 @@ export const LANGS = { en: 'English', id: 'Bahasa Indonesia' };
 const EXACT = {
   // V1.64 event review, roster confirmation, weekly reminder
   'Weekly reminders to send': 'Pengingat mingguan yang harus dikirim', 'Copy the messages': 'Salin pesannya',
+  'Nights without a proven backup': 'Malam tanpa cadangan yang terbukti', 'See what is wrong': 'Lihat masalahnya',
+  'Support staff reports (V1.34)': 'Laporan staf pendukung (V1.34)', 'Event reviews, roster confirmation, backup check (V1.64)': 'Evaluasi event, konfirmasi roster, pemeriksaan cadangan (V1.64)',
   'Roster changes to apply': 'Perubahan roster yang harus diterapkan', 'Rosters to confirm': 'Roster yang perlu dikonfirmasi', 'Open the roster': 'Buka roster', 'Confirm the roster': 'Konfirmasi roster',
   'Event review': 'Evaluasi event', 'Preparation packs': 'Paket persiapan', 'Event review not written yet': 'Evaluasi event belum ditulis', 'Write the review': 'Tulis evaluasi',
   'Changes from the event review to finish': 'Perubahan dari evaluasi event yang harus selesai', 'Open the review': 'Buka evaluasi',

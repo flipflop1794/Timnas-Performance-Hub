@@ -4,6 +4,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createHubDb } from './db';
 import { T, lang, setLang } from './strings';
+import { EXPORT_TABLES, NOT_EXPORTED } from '../core/export_tables.js';
 
 declare const __HUB_CONFIG__: { url: string; key: string };
 declare const __TEST_HOOKS__: boolean;
@@ -86,6 +87,9 @@ function download({ filename, data }: { filename: string; data: BlobPart }) {
   return Promise.resolve({ status: 'saved' as const });
 }
 
+// The database has not had the update that brings this table.
+const isAbsent = (error: { code?: string; message?: string }) => /PGRST205|42P01|does not exist|Could not find the table/i.test(`${error.code || ''} ${error.message || ''}`);
+
 // Admin: read and change roles and title assignments (the database allows this to admins only).
 function adminApi(client: SupabaseClient) {
   return {
@@ -144,21 +148,28 @@ function adminApi(client: SupabaseClient) {
       }
       return removed;
     },
+    // V1.64: the last proven backups, newest first (written by the nightly job; admins only).
+    async backups() {
+      const { data, error } = await client.from('backup_checks').select('at, tables, restore_seconds').order('at', { ascending: false }).limit(60);
+      if (error) throw new Error(error.message);
+      return data || [];
+    },
     // Everything this account can read, as one JSON file (admins can read every table).
     async exportAll() {
-      const tables = ['profiles', 'user_roles', 'user_titles', 'disciplines', 'roster_players', 'app_config', 'scrim_sessions', 'scrim_reports', 'scrim_report_corrections',
-        'coaching_objectives', 'scouting_notes', 'rival_tiers', 'rival_rosters', 'rival_vods', 'opponent_cards', 'sparring_partners', 'wec_matches', 'player_plans',
-        'pubgm_logs', 'dota_matches', 'dota_pools', 'wellbeing_checkins', 'wellbeing_loads', 'scrim_games', 'scrim_captures', 'pattern_findings', 'player_aliases', 'ai_usage', 'draft_pools', 'draft_books', 'mock_drafts', 'draft_drills', 'pro_games', 'readiness_store'];
       const out: Record<string, unknown> = { exported_at: new Date().toISOString(), note: 'Timnas Performance Hub export. Contains wellbeing data if exported by an admin: store securely.' };
-      for (const tb of tables) {
+      const absent: string[] = [];   // tables of an update this database has not had yet
+      for (const [tb, by] of Object.entries(EXPORT_TABLES)) {
         const rows: unknown[] = [];
         for (let from = 0; ; from += 1000) {
-          const { data, error } = await client.from(tb).select('*').range(from, from + 999);
+          let q = client.from(tb).select('*'); for (const col of by.split(',')) q = q.order(col);
+          const { data, error } = await q.range(from, from + 999);
+          if (error && isAbsent(error)) { absent.push(tb); break; }
           if (error) throw new Error(`${tb}: ${error.message}`);
           rows.push(...(data || [])); if (!data || data.length < 1000) break;
         }
-        out[tb] = rows;
+        if (!absent.includes(tb)) out[tb] = rows;
       }
+      out.not_in_this_file = { closed_to_every_account: NOT_EXPORTED, not_in_this_database_yet: absent };
       return JSON.stringify(out, null, 1);
     },
   };
@@ -233,7 +244,7 @@ export async function probeFeatures(client: SupabaseClient): Promise<Features> {
   const has = async (table: string) => {
     try {
       const { error, status } = await client.from(table).select('id').limit(1);
-      return !error || !(status === 404 || /PGRST205|42P01|does not exist|Could not find the table/i.test(`${(error as { code?: string }).code || ''} ${error.message || ''}`));
+      return !error || !(status === 404 || isAbsent(error));
     } catch { return false; }
   };
   const ai = async () => {

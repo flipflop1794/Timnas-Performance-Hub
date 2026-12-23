@@ -31,7 +31,7 @@
 1. Custom SMTP sender for invites and resets.
 2. Invite people from the admin page (needs a small Supabase Edge Function with the service key kept server-side).
 3. Coach Donny's readiness system: API provider or embed (docs/READINESS_INTEGRATION.md).
-4. Restore drill: restore last night's backup into a scratch project once, and time it.
+4. Restore: the nightly job restores and compares its own copy (V1.64). Restore into a real new Supabase project once, and time it.
 5. Decide wellbeing visibility (Head Coach) and widen the rule if agreed.
 
 17. Balance review (7 Nov 2026) re-checked the engines' statistics; it did not re-validate the thresholds themselves (rule-of-thumb load ratio 1.5, wellness 1 SD, 5-game pattern bar) against Indonesian team data. Revisit after the first two pelatnas weeks.

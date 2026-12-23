@@ -9,6 +9,7 @@ import { nextEvent, daysUntil, playedEvents } from './season.js';
 import { reviewBoard, REVIEW_DAYS } from './event_review.js';
 import { rosterState, ROSTER_DAYS } from './roster_check.js';
 import { loadBetween } from './load.js';
+import { backupState, NIGHTS } from './backup_state.js';
 import { shiftDay, niceDay } from './dates.js';
 
 const L = (en, id) => ({ en, id });
@@ -46,11 +47,18 @@ const perTitle = (rows) => rows.map((r) => `${r.title} ${r.weeks}`).join(', ');
 const weeksBack = (asOf) => Array.from({ length: WEEKS }, (_, i) => ({ from: shiftDay(asOf, -7 * i - 6), to: shiftDay(asOf, -7 * i) }));
 const both = (f) => L(f('en'), f('id'));
 
+// A check counted live gives its state and the evidence; null means these records are not for this account to read, and
+// the check then shows what a person last wrote down (base, now).
 const LIVE = {
   1: (s, asOf) => {
     const e = nextEvent(asOf); if (!e) return { status: 'part', now: L('No event with confirmed days is on the calendar. Add the next one.', 'Belum ada event dengan tanggal pasti di kalender. Tambahkan event berikutnya.') };
     const d = daysUntil(asOf, e.start);
     return { status: 'done', now: d > 0 ? L(`Counting down to ${e.name}: ${d} ${d === 1 ? 'day' : 'days'}.`, `Menghitung mundur ke ${e.name}: ${d} hari.`) : L(`${e.name} is on now.`, `${e.name} sedang berlangsung.`) };
+  },
+  2: (s) => {
+    if (!Array.isArray(s.backups)) return null; const x = backupState(s.backups, s.now || new Date());
+    return { status: x.streak >= NIGHTS ? 'done' : 'part', now: x.last ? L(`${x.streak} ${x.streak === 1 ? 'night' : 'nights'} in a row. The last copy was restored and compared on ${niceDay(x.day, 'en')}, in ${x.seconds} seconds.`, `${x.streak} malam berturut-turut. Salinan terakhir dipulihkan dan dibandingkan ${niceDay(x.day, 'id')}, dalam ${x.seconds} detik.`)
+      : L('No night has been proven yet.', 'Belum ada malam yang terbukti.') };
   },
   5: () => {
     const on = SEA_EVENTS.filter((e) => e.title), off = SEA_EVENTS.filter((e) => !e.title);
@@ -99,8 +107,8 @@ export const MILESTONES = [
   { n: 1, g: 'base', name: L('Counts down to the next event by itself', 'Menghitung mundur ke event berikutnya sendiri'),
     test: L('When an event ends, every countdown moves on to the next one and nobody has to touch it.', 'Saat satu event selesai, semua hitung mundur pindah ke event berikutnya tanpa ada yang mengubahnya.') },
   { n: 2, g: 'base', base: 'part', name: L('Backups that can be restored', 'Cadangan data yang bisa dipulihkan'),
-    test: L('A backup file 14 nights in a row, and one full restore done and timed.', 'File cadangan 14 malam berturut-turut, dan satu pemulihan penuh dilakukan dan dicatat waktunya.'),
-    now: L('The nightly job is set up. Both halves still have to be proven.', 'Tugas malamnya sudah disiapkan. Keduanya masih harus dibuktikan.') },
+    test: L(`A copy restored and compared ${NIGHTS} nights in a row, with the time it took.`, `Salinan dipulihkan dan dibandingkan ${NIGHTS} malam berturut-turut, dengan waktunya.`),
+    now: L('The nightly job restores its own copy and compares every row. Admins see the result under Users & access.', 'Tugas malam memulihkan salinannya sendiri dan membandingkan setiap baris. Admin melihat hasilnya di Pengguna & akses.') },
   { n: 3, g: 'base', base: 'part', name: L('Accounts without a technician', 'Akun tanpa bantuan teknisi'),
     test: L('An admin invites someone from the hub, and the invite and the password email arrive within 5 minutes.', 'Admin mengundang orang dari hub, dan email undangan serta kata sandi tiba dalam 5 menit.'),
     now: L('People can ask for a new password on the sign-in page. Invites are still sent from Supabase, a few emails an hour at most.', 'Kata sandi baru bisa diminta di halaman masuk. Undangan masih dikirim dari Supabase, maksimal beberapa email per jam.') },
@@ -163,7 +171,7 @@ export const MILESTONES = [
 export const STAGES = { first: L('First', 'Pertama'), then: L('Then', 'Berikutnya'), sea: L('Before SEA Games 2027', 'Sebelum SEA Games 2027') };
 export const SIZES = { S: L('Small', 'Kecil'), M: L('Medium', 'Sedang'), L: L('Large', 'Besar') };
 export const FEATURES = [
-  { when: 'first', size: 'S', checks: [2], name: L('Backup you can see', 'Cadangan yang terlihat'), what: L('Admins see the date of the last good backup, and a warning when a night is missed. One timed restore.', 'Admin melihat tanggal cadangan terakhir yang berhasil, dan peringatan saat satu malam terlewat. Satu pemulihan yang dicatat waktunya.') },
+  { when: 'first', size: 'S', checks: [2], built: 'V1.64', name: L('Backup you can see', 'Cadangan yang terlihat'), what: L('Every night the copy is restored and compared. Admins see the date, the time it took, and a warning when a night is missed.', 'Setiap malam salinannya dipulihkan dan dibandingkan. Admin melihat tanggal, lama waktunya, dan peringatan saat satu malam terlewat.') },
   { when: 'first', size: 'S', checks: [20], built: 'V1.64', name: L('Event review page', 'Halaman evaluasi event'), what: L('Result, three things that worked, three that change, with an owner and a date. WEC 2026 is the first.', 'Hasil, tiga hal yang berhasil, tiga yang diubah, dengan penanggung jawab dan tanggal. WEC 2026 yang pertama.') },
   { when: 'first', size: 'S', checks: [6], built: 'V1.64', name: L('"Roster is right" button', 'Tombol "Roster sudah benar"'), what: L('The coach taps it once a month, or corrects the list. The page shows who confirmed and when.', 'Pelatih mengetuknya sebulan sekali, atau memperbaiki daftarnya. Halaman menampilkan siapa yang mengonfirmasi dan kapan.') },
   { when: 'first', size: 'S', checks: [12, 16], built: 'V1.64', from: 'Catapult, KINEXON', name: L('Effort inside the scrim report', 'Tingkat usaha di laporan scrim'), what: L('Two taps at the end of the report (minutes, effort 1 to 10) replace the separate load form.', 'Dua ketukan di akhir laporan (menit, usaha 1 sampai 10) menggantikan formulir beban yang terpisah.') },
@@ -184,7 +192,7 @@ export const FEATURES = [
 // The roadmap for a day. state: { reports, scrims, cycle, briefs, matches, cards, reviews, rosterChecks, rosters }, the hub's own records.
 export function roadmap(state = {}, asOf) {
   const s = { reports: [], scrims: [], cycle: [], briefs: [], matches: [], reviews: [], rosterChecks: [], rosters: {}, cards: {}, ...state };
-  const items = MILESTONES.map((m) => (LIVE[m.n] ? { ...m, live: true, ...LIVE[m.n](s, asOf) } : { ...m, live: false, status: m.base }));
+  const items = MILESTONES.map((m) => { const live = LIVE[m.n]?.(s, asOf); return live ? { ...m, live: true, ...live } : { ...m, live: false, status: m.base }; });
   const count = (k) => items.filter((m) => m.status === k).length;
   return { items, done: count('done'), part: count('part'), none: count('none'), total: items.length };
 }

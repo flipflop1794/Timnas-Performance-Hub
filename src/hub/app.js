@@ -98,6 +98,7 @@ import { reviewUi } from './review_ui.js';
 import { rosterUi } from './roster_ui.js';
 import { loadUi } from './load_ui.js';
 import { weekUi } from './week_ui.js';
+import { backupUi } from './backup_ui.js';
 import { campPlanUi } from './camp_plan_ui.js';
 import { guidePage } from './guide.js';
 import { dailySessionsUi, dailyLink } from './daily_sessions_ui.js';
@@ -170,6 +171,10 @@ const ldUi = () => (LD ||= loadUi({ S, esc, today: () => localDay(), trendSvg: (
 let WK = null;
 const wkUi = () => (WK ||= weekUi({ S, esc, setMsg, today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), reportTab: (t) => REPORT_TAB[t], teamTab: (t) => TEAM_TAB[t], base: PLATFORM ? `${location.origin}/` : '',
   state: () => ({ reports: S.reports, scrims: S.scrims, reviews: S.reviews || [], rosterChecks: S.rosterChecks || [], rosters: S.roster, matches: S.wecMatches, cards: S.oppCards, on: { reviews: FEAT.reviews } }) }));
+// V1.64 is there a backup that works (src/hub/backup_ui.js): admins only, read once when the hub opens.
+let BK = null;
+const bkUi = () => (BK ||= backupUi({ S, esc, banner }));
+const loadBackups = () => { if (FEAT.reviews && HUB_USER?.isAdmin && PLATFORM?.admin?.backups) PLATFORM.admin.backups().then((r) => { S.backups = r; }, () => { S.backups = null; }).then(() => render()); };
 let RV = null;
 // V1.64 the review of an event, one per team (src/hub/review_ui.js).
 const rvUi = () => (RV ||= reviewUi({ S, esc, tag, banner, setMsg, render, meName, today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), canWrite: (t) => S.mode !== 'demo' && (!HUB_USER || canWriteSession(HUB_USER, t)), stored: () => !!FEAT.reviews }));
@@ -332,6 +337,7 @@ async function initCaps() {
     if (FEAT.coachAi) try { coUi().subscribe(db); } catch { /* older store without the V1.20 collections */ }
     try { supUi().subscribe(db); } catch { /* support tables not in the database yet */ }
     if (FEAT.reviews) try { rvUi().subscribe(db); rcUi().subscribe(db); } catch { /* older store without the V1.64 reviews */ }
+    loadBackups();
     on(db.collection('wec_matches'), 'WEC matches', (snap) => { S.wecMatches = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational'); render(); });
     on(db.doc('config/runbooks'), 'Runbooks', (d) => { const x = d.data(); if (x?.runbooks) S.runbooks = x.runbooks; render(); });
     on(db.collection('vods'), 'VOD library', (snap) => { S.vods = snap.docs.map((d) => ({ ...d.data(), id: d.id })).filter((x) => x?.origin === 'operational'); render(); });
@@ -503,6 +509,7 @@ function attentionItems(me) {
   const late = S.scrims.filter((x) => mine.includes(x.title) && x.status === 'planned' && x.date < t0);
   const lateTitles = [...new Set(late.map((x) => x.title))];
   add('now', 'Scrim results not logged', late.length, lateTitles.join(', '), `#${SCRIMS_TAB[firstTitle(lateTitles)] || 'today'}`, 'Log results');
+  if (HUB_USER?.isAdmin) { const x = bkUi().missed(); if (x) add('now', 'Nights without a proven backup', x.nights, '', '#admin-users', 'See what is wrong'); }
   const q = queueParts(me.id);
   add('now', 'Decisions due after a logged session', q.toDecide.length, '', '#staff-cycle', 'Decide');
   add('today', 'Proposals waiting for your review', q.reviews.length, '', '#staff-cycle', 'Review');
@@ -1490,6 +1497,8 @@ function featuresPanel() {
     ${row(f.draftRoom, 'Draft Room (V1.14)', 'same SQL file')}
     ${row(f.donny, "Coach Donny's readiness system (V1.15)", 'same SQL file')}
     ${row(f.pelatnas, 'Pelatnas board: dates, availability, attendance (V1.16)', 'apply <code>supabase/migrations/20261116120000_pelatnas.sql</code> in Supabase → SQL Editor')}
+    ${row(f.support, 'Support staff reports (V1.34)', 'apply <code>supabase/migrations/20261130120000_support_role.sql</code>, then <code>20261130120100_support_reports.sql</code>')}
+    ${row(f.reviews, 'Event reviews, roster confirmation, backup check (V1.64)', 'apply <code>supabase/migrations/20261223120000_event_reviews.sql</code> in Supabase → SQL Editor')}
     ${row(f.ai, 'AI: read screenshots, Say it once, Look for patterns', 'deploy the <code>scrim-ai</code> function and set the Claude API key (docs/HUB_V1_13.md, steps 2–3)')}
   </ul><p class="note">Pending parts are hidden for everyone, and the rest of the hub works as before. Reload after switching something on.</p></div>`;
 }
@@ -1548,7 +1557,7 @@ V['admin-users'] = () => {
     <div class="toolbar"><button class="btn" type="button" id="adReload">Reload list</button><button class="btn" type="button" id="adExport">Export all data (JSON)</button><span class="msg" id="adExportMsg" role="status"></span></div>
     ${S.admin.error ? banner('block', `<div>${esc(S.admin.error)}</div>`) : ''}</div>
   <div class="panel"><h2>People (${users.length})</h2><div class="persons">${S.admin.loading && !users.length ? '<p>Loading…</p>' : people.map(row).join('') || '<p class="empty">Nobody yet.</p>'}</div></div>
-  ${duo(`${usagePanel(S.admin.usage)}${aiFeedbackPanel()}`, `${featuresPanel()}${storagePanel(S.admin.storage, S.admin.old)}`)}`;
+  ${duo(`${usagePanel(S.admin.usage)}${aiFeedbackPanel()}`, `${FEAT.reviews ? bkUi().panel() : ''}${featuresPanel()}${storagePanel(S.admin.storage, S.admin.old)}`)}`;
 };
 // Title coaches and analysts see only their assigned games (the database hides the rest anyway).
 const restricted = () => !!HUB_USER && !HUB_USER.seesAllTitles;
@@ -1945,7 +1954,7 @@ V['staff-quality'] = () => {
 let RM;
 V['staff-roadmap'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">The roadmap uses operational records only.</p></div>`;
-  return (RM ||= roadmapUi({ S, esc, tag, banner })).page(today(), { reports: S.reports, scrims: S.scrims, cycle: S.cycle, briefs: S.briefs || [], matches: S.wecMatches, cards: S.oppCards, reviews: S.reviews || [], rosterChecks: S.rosterChecks || [], rosters: S.roster },
+  return (RM ||= roadmapUi({ S, esc, tag, banner })).page(today(), { reports: S.reports, scrims: S.scrims, cycle: S.cycle, briefs: S.briefs || [], matches: S.wecMatches, cards: S.oppCards, reviews: S.reviews || [], rosterChecks: S.rosterChecks || [], rosters: S.roster, backups: S.backups || null },
     { broken: S.scrimLoad === 'error' || S.reportLoad === 'error' });
 };
 // V1.33: proposals the hub draws from the Dota 2 club data (were on the Dota Team page), next to the review queue.

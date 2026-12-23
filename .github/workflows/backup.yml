@@ -1,49 +1,56 @@
 name: Nightly database backup
-# Encrypted dump of the production database, kept as a workflow artifact for 30 days.
+# Every night: an encrypted copy of the production database, kept here as a workflow artifact for 30 days. The same job
+# then opens the copy again, restores it into an empty database, compares every row, and writes the result where admins
+# see it (Staff → Users & access). A night that is not proven fails, and the hub says so.
 # Needs two repository secrets (Settings → Secrets and variables → Actions):
-#   SUPABASE_DB_URL     Supabase → Connect → Session pooler connection string (with the DB password)
-#   BACKUP_PASSPHRASE   a long random passphrase, also stored in your password manager (needed to restore)
+#   SUPABASE_DB_URL     Supabase → Connect → Session pooler connection string, with the database password filled in
+#   BACKUP_PASSPHRASE   a random passphrase of at least 20 characters, also in your password manager (needed to restore)
+# What the steps do: tools/backup.mjs. The log names no person and gives no number of records.
 on:
   schedule:
     - cron: '0 19 * * *'   # 02:00 WIB
   workflow_dispatch:
+permissions:
+  contents: read
+concurrency: backup
 jobs:
   backup:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PG_IMAGE: postgres:17   # not older than the database itself
+    services:
+      empty:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: proof
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - name: Check secrets
-        id: check
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Check both secrets
+        run: node tools/backup.mjs check
         env:
           DB: ${{ secrets.SUPABASE_DB_URL }}
-          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
-        run: |
-          if [ -z "$DB" ] || [ -z "$PASS" ]; then echo "::warning::Backup skipped: SUPABASE_DB_URL or BACKUP_PASSPHRASE is not set."; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
-      - name: Dump and encrypt
-        if: steps.check.outputs.ok == 'true'
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      - name: Copy and encrypt
+        run: node tools/backup.mjs dump out
         env:
           DB: ${{ secrets.SUPABASE_DB_URL }}
-          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
-        run: |
-          set -euo pipefail
-          # Tolerate a pasted value with spaces, line breaks or quotes around it.
-          DB=$(printf '%s' "$DB" | tr -d '\r\n' | sed -E "s/^[[:space:]\"']+//; s/[[:space:]\"']+\$//")
-          case "$DB" in
-            postgres://*|postgresql://*) ;;
-            *) echo "::error::SUPABASE_DB_URL must be the Session pooler connection string, starting with postgresql://"; exit 1 ;;
-          esac
-          case "$DB" in *YOUR-PASSWORD*) echo "::error::SUPABASE_DB_URL still contains [YOUR-PASSWORD]: put the database password in its place."; exit 1 ;; esac
-          echo "Connecting to: ${DB##*@}"
-          export DB
-          stamp=$(date -u +%Y%m%dT%H%MZ)
-          docker run --rm -e DB postgres:17 sh -c 'pg_dump "$DB" --data-only --schema=public --no-owner --no-privileges' > public.sql
-          docker run --rm -e DB postgres:17 sh -c 'pg_dump "$DB" --data-only --table=auth.users --table=auth.identities --no-owner --no-privileges' > auth.sql
-          tar czf "hub-backup-$stamp.tgz" public.sql auth.sql
-          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" --symmetric --cipher-algo AES256 -o "hub-backup-$stamp.tgz.gpg" "hub-backup-$stamp.tgz"
-          rm -f public.sql auth.sql "hub-backup-$stamp.tgz"
-          ls -la
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
       - uses: actions/upload-artifact@v5
-        if: steps.check.outputs.ok == 'true'
         with:
           name: hub-backup
-          path: hub-backup-*.tgz.gpg
+          path: out/hub-backup-*.tgz.gpg
+          if-no-files-found: error
           retention-days: 30
+      - name: Restore it into an empty database and compare
+        run: node tools/backup.mjs prove out/hub-backup-*.tgz.gpg
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          PROOF_DB: postgres://postgres:proof@localhost:5432/postgres
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
