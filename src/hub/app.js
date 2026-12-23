@@ -62,11 +62,10 @@ import { planScrim, completeScrim, summary as scrimSummary, formatsOf, KINDS as 
 import { defaultRunbook, tLabel, wecMatch, tick, setResult, gameNote, markApplied, REPORTED_SCHEDULE, onTracker, nextGame } from '../core/matchday.js';
 import { VOD_TAGS, vod, reviewVod, LEVELS, partner as partnerRec, partnerStats, AREAS, GOAL_STATUS, goal as goalRec, updateGoal, plan as newPlan } from '../core/library.js';
 import { weeklyBrief } from '../core/brief.js';
-import { localDay, shiftDay, niceDay, niceRange, niceDates, dayAt } from '../core/dates.js';
+import { localDay, shiftDay, niceDay, niceRange, niceDates, dayAt, clockAt } from '../core/dates.js';
 import { streak, coachBadges, newlyEarned } from '../core/streaks.js';
 import { countdown, eventById, nextEvent, matchEvents, FINISH, applySeason, assignedTitles, follow } from '../core/season.js';
 import { EXTRA, EVERY_TITLE, extraBy, isExtra } from '../core/titles.js';
-import { seasonUi } from './season_ui.js';
 import { scrimReport, addNote as reportNote, byDay as reportDays, reportSummary, reportsCsv, reportsSheets, tableCsv, scrimLogCsv, resultText, reportWhatsApp, GAME_SPEC, PROGRESS, ROSTER_PLAYED, FIX_CHECK } from '../core/reports.js';
 import { isScrimLog, TIME_SLOTS } from '../core/scrim_log.js';
 import { makeXlsx } from '../core/xlsx.js';
@@ -94,7 +93,7 @@ import { sessionBlocks, drillResults, planMaterial, cameBack, weeklyTrend, weekl
 import { liveEntry, liveOf, liveSummary, opponentBrief, preMatchBrief, approveBrief, approvedBrief, briefShareText, LIVE_TYPES, LIVE_PHASES, POINT_MAX, prematchMaterial, materialIds, scoutDayMaterial, daySummaryRecord } from '../core/scouting.js';
 import { BRAIN_MAX, planBrainMaterial, checkReply, sessionText } from '../core/brainstorm.js';
 import { numbersIn, numbersOk, grounded, aiFeedback, aiEdit, feedbackFor, feedbackStats, FEEDBACK_RATINGS } from '../core/ai_feedback.js';
-import { draftRoomUi } from './draftroom_ui.js';
+import { draftRecords } from './draft_records.js';
 import { dropBroken, heroKey } from './hero_pic.js';
 import { heroPool } from '../dota/proficiency.js';
 import { pelatnasUi } from './pelatnas_ui.js';
@@ -116,7 +115,9 @@ import { dailyText } from './daily_sessions_strings.js';
 import { canAddDailyReport, canWriteSession, sessionFromReport } from '../core/daily_sessions.js';
 import { gameOf, latestGames } from '../core/capture.js';
 import { readGameOf, proposeMatch, confirmMatch, matchLine, FOOTBALL_LABEL, CS_LABEL } from '../core/match_read.js';
-import { rowKind, cleanRows, rowsFields, rowsText, tiesOf, tiesText, mapPool, placementPoints, snapMap, CS2_MAPS, PUBGM_POINTS, MOBA_SIDES, BR_MAPS, COMP_QUESTION } from '../core/comp_rows.js';
+import { rowKind, cleanRows, rowsFields, tiesOf, tiesText, mapPool, placementPoints, snapMap, CS2_MAPS, PUBGM_POINTS, MOBA_SIDES, BR_MAPS, COMP_QUESTION } from '../core/comp_rows.js';
+import { ownVideos } from '../core/video.js';
+import { reportGamesUi } from './report_games.js';
 import { gameBreakdown, breakdownText, BASE_MIN, FLAG_PCT, ownVod, addMark, vodThemes, THEME_AT, partnerPlan, STANDIN_DAYS, IDLE_DAYS, daySummary, dayText } from '../core/analyst.js';
 import { tagsOf, WEAKNESS_TAGS } from '../core/weakness.js';
 import { coachAiUi } from './coach_ai_ui.js';
@@ -156,7 +157,8 @@ const S = {
 // V1.13 AI capture, debrief, patterns and trails (src/hub/capture_ui.js). Created on first use, once
 // every helper below exists.
 let CAP = null;
-const capUiReal = () => (CAP ||= captureUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, fillReport, moments: () => kmUi(), localToday: localDay, shiftDay, PLATFORM: PLATFORM && !FEAT.ai ? { ...PLATFORM, ai: null } : PLATFORM, reportNote,
+let RG = null; const rgUi = () => (RG ||= reportGamesUi({ S, esc, moments: () => kmUi(), linkOf: (r, no) => (S.mode === 'demo' ? null : mdSoon(r.title)?.linkOf(r, no)), heroes: PLATFORM ? heroesFor('MLBB')?.names : [] }));   // the games of a saved report
+const capUiReal = () => (CAP ||= captureUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, fillReport, moments: () => kmUi(), gameBlocks: (r, list) => rgUi().blocks(r, list), gameList: (t, ids) => mdSoon(t)?.gameList(t, ids), localToday: localDay, shiftDay, PLATFORM: PLATFORM && !FEAT.ai ? { ...PLATFORM, ai: null } : PLATFORM, reportNote,
   // V1.52: the recap reader fills the result rows too (the form is redrawn with the rows, then the totals follow).
   recapOn: () => FEAT.recapAi, applyRows: (fid, title, read) => { const was = rrCollect(fid, title); const raw = read.map((x, i) => ({ ...x, m: was[i]?.m || '' })); storeDraft(fid, { ...rpDraft(fid), rows: JSON.stringify(raw), at: new Date().toISOString() }); render(); rrApply(fid, title, raw); },
   staffObservation, recommendationRecord, propose, saveObj, owner, rulesFor: (title) => snapshot(S.rules, title === 'PUBG Mobile' ? ['pubgm-scoring'] : title === 'Dota 2' ? ['dota-patch'] : []) }));
@@ -202,10 +204,12 @@ let RV = null;
 const rvUi = () => (RV ||= reviewUi({ S, esc, tag, banner, setMsg, render, meName, today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), canWrite: (t) => S.mode !== 'demo' && (!HUB_USER || canWriteSession(HUB_USER, t)), stored: () => !!FEAT.reviews }));
 // V1.64 the season calendar (src/hub/season_ui.js): changed by the Head Coach and admins (the database rule), read by all.
 let SN = null;
-const snUi = () => (SN ||= seasonUi({ S, esc, tag, banner, setMsg, render, meName, today: () => localDay(), canEdit: () => S.mode !== 'demo' && canSetDates(), stored: () => !!FEAT.reviews, when: (e) => sqUi().when(e), teamTab: (t) => TEAM_TAB[t],
-  saveDoc: async (doc) => { if (S.db) await S.db.doc('config/season').set(doc); S.season = doc; applySeason(doc); } }));
+const snUi = () => { const p = SNP.now(); return p ? (SN ||= p.seasonUi({ S, esc, tag, banner, setMsg, render, meName, today: () => localDay(), canEdit: () => S.mode !== 'demo' && canSetDates(), stored: () => !!FEAT.reviews, when: (e) => sqUi().when(e), teamTab: (t) => TEAM_TAB[t],
+  saveDoc: async (doc) => { if (S.db) await S.db.doc('config/season').set(doc); S.season = doc; applySeason(doc); } })) : null; };
 let DR = null;
-const drUi = () => (DR ||= draftRoomUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, focus: () => focusOn(), HUB_USER, CAN_APPROVE, pictures: !!PLATFORM }));
+const drUi = () => { drRec(); const p = DRP.now(); return p ? (DR ||= p.draftRoomUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, focus: () => focusOn(), HUB_USER, CAN_APPROVE, pictures: !!PLATFORM })) : null; };
+let DB = null;
+const drRec = () => (DB ||= draftRecords(S, () => render()));
 let PL = null;
 let CP = null;
 // V1.20 coach AI (src/hub/coach_ai_ui.js): weekly leadership summary, preparation packs, weaknesses, PUBGM screenshots.
@@ -214,6 +218,9 @@ let SU = null;
 let WR = null;
 // V1.64 Coach Donny's system loads when it is opened; until then a page says that it is loading.
 const DN = lazyPart(() => import('../readiness/donny/part.ts'), () => render());
+// V1.65 the Draft Room and the season calendar too: a few people, now and then.
+const DRP = lazyPart(() => import('./draftroom_ui.js'), () => render());
+const SNP = lazyPart(() => import('./season_ui.js'), () => render());
 // V1.65 the guide too: long texts, opened now and then.
 const GD = lazyPart(() => import('./guide.js'), () => render());
 // V1.65 the game models: their page, their numbers and their drills (src/hub/model_ui.js).
@@ -222,7 +229,7 @@ const MD = lazyPart(() => import('./model_ui.js'), () => render());
 const RP = lazyPart(() => import('./roadmap_ui.js'), () => render());
 let MU = null;
 const mdUi = () => { const p = MD.now(); return p ? (MU ||= p.modelUi({ S, esc, tag, setMsg, render, meName: () => meName(), today: () => localDay(), moments: () => kmUi(), data: (t) => modelData(t),
-  canWrite: (t) => S.mode !== 'demo' && !LEADERSHIP_ONLY && (!HUB_USER || canWriteSession(HUB_USER, t)), reportTab: (t) => REPORT_TAB[t], modelTab: (t) => MODEL_TAB(t), saveNote: (r) => saveMeta(r), addDrill: (t, b) => addDrill(t, b), heroes: (t) => heroesFor(t)?.names || [], enemyTab: (t) => `${TEAM_TAB[t]}-enemy`, event: (t) => nextEvent(localDay(), [t]),
+  canWrite: (t) => S.mode !== 'demo' && !LEADERSHIP_ONLY && (!HUB_USER || canWriteSession(HUB_USER, t)), reportTab: (t) => REPORT_TAB[t], modelTab: (t) => MODEL_TAB(t), saveNote: (r) => saveMeta(r), saveVod: (v) => saveVod(v), pictures: PLATFORM ? () => (heroesFor('MLBB')?.names || []).map(heroKey) : null, addDrill: (t, b) => addDrill(t, b), heroes: (t) => heroesFor(t)?.names || [], enemyTab: (t) => `${TEAM_TAB[t]}-enemy`, event: (t) => nextEvent(localDay(), [t]),
   field: (t) => ({ groups: fieldOf(t, S.rivals).groups, partners: S.partners.filter((x) => x.title === t).map((x) => x.name) }) })) : null; };
 const modelPart = (draw) => { const ui = mdUi(); return ui ? draw(ui) : `<div class="panel">${lazyNote(MD)}</div>`; };
 const hasModel = (t) => momentsOf(t).length > 0;
@@ -235,12 +242,14 @@ const atUi = () => { const p = AT.now(); return p ? (AU ||= p.athleteUi({ S, esc
   publicPool: (t, x) => { const pl = t === 'Dota 2' && Object.values(S.players).find((y) => y.name === x || y.account === x); return pl?.games?.length ? { games: pl.games.length, won: pl.games.filter((g) => g.win).length, heroes: heroPool(pl, S.heroes).pool.slice().sort((a, b) => b.games - a.games) } : null; } })) : null; };
 // V1.65 a match day without internet (src/hub/offline_ui.js): the line above every page, and a part of the match-day page.
 let NU = null;
-const nUi = () => (NU ||= offlineUi({ S, esc, render, PLATFORM, today: () => localDay(), say: (x) => msgText('net', x), warm: () => [MD, AT, GD].forEach((p) => p.warm()) }));
+const nUi = () => (NU ||= offlineUi({ S, esc, render, PLATFORM, today: () => localDay(), say: (x) => msgText('net', x), warm: () => [MD, AT, GD, DRP, SNP].forEach((p) => p.warm()) }));
 // What the models say on other pages. The first view of a page does not wait for their part: it is fetched a moment later
 // and the page is drawn again. Records only, so the demo sandbox shows nothing.
 let MD_SOON = null;
 const mdSoon = (t) => { if (!hasModel(t) || S.mode === 'demo') return null; if (MD.ready()) return mdUi(); MD_SOON ||= setTimeout(() => MD.now(), 1200); return null; };
 const mdLine = (t) => mdSoon(t)?.dayLine(t) || '';
+// A video of the library (src/core/video.js); on the page at once, without waiting for the database to send it back.
+async function saveVod(v) { if (S.db) await S.db.collection('vods').doc(v.id).set(v); S.vods = [...S.vods.filter((x) => x.id !== v.id), v]; }
 const mdFacts = (t, nation, lang) => (nation ? mdSoon(t)?.facts(t, nation, lang) || null : null);   // { n, last, lines } or null
 const mdWait = async (t) => (hasModel(t) && S.mode !== 'demo' ? MD.wait().then(() => mdUi(), () => null) : null);   // for the material of the AI
 const lazyNote = (part = DN) => (part.failed() ? banner('block', `<div>${esc(LOST)} <button type="button" class="btn small" data-reload>Reload the page</button></div>`) : '<p class="note" role="status">Loading…</p>');
@@ -390,7 +399,7 @@ async function initCaps() {
     });
     db.collection('scrim_reports').onSnapshot((snap) => { S.reports = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational'); S.reportLoad = 'ready'; render(); }, () => { S.reportLoad = 'error'; render(); });
     if (FEAT.capture) try { capUi().subscribe(db); } catch { /* older store without the V1.13 collections */ }
-    if (FEAT.draftRoom) try { drUi().subscribe(db); } catch { /* older store without the V1.14 collections */ }
+    if (FEAT.draftRoom) try { drRec().subscribe(db); } catch { /* older store without the V1.14 collections */ }
     if (FEAT.pelatnas) try { plUi().subscribe(db); } catch { /* older store without the V1.16 collections */ }
     if (FEAT.pelatnas) try { cpUi().subscribe(db); } catch { /* older store without the V1.35 camp plans */ }
     if (FEAT.coachAi) try { coUi().subscribe(db); } catch { /* older store without the V1.20 collections */ }
@@ -630,7 +639,7 @@ function wellTodayPanel() {
     ${rows.map((r) => `<tr><td>${esc(r.t)}</td><td class="n">${r.d.total ? `${r.d.done}/${r.d.total}` : 'roster not entered'}</td><td class="n">${r.d.toCheck.length}</td></tr>`).join('')}</tbody></table></div>
     ${flagged.length ? `<ul class="plain">${flagged.map((f) => `<li><b>${esc(f.player)}</b> (${esc(f.title)}): ${f.flags.filter((x) => x.level === 'check').map((x) => esc(x.text)).join(' ')}</li>`).join('')}</ul>` : '<p class="note">No flags today.</p>'}<div class="toolbar"><a class="btn" href="#well-day">Daily check</a></div></div>`;
 }
-V['tour-season'] = () => (S.mode === 'demo' ? `<div class="panel">${DEMO_BANNER}<p class="empty">Operational records only.</p></div>` : snUi().page());
+V['tour-season'] = () => (S.mode === 'demo' ? `<div class="panel">${DEMO_BANNER}<p class="empty">Operational records only.</p></div>` : (snUi() ? snUi().page() : `<div class="panel">${lazyNote(SNP)}</div>`));
 V['tour-review'] = () => (S.mode === 'demo' ? `<div class="panel">${DEMO_BANNER}<p class="empty">Operational records only.</p></div>` : rvUi().page());
 V['pel-plan'] = () => cpUi().page();
 V['pel-day'] = () => plUi().dayPage();
@@ -818,14 +827,14 @@ function breakdownPanel(title) {
 function ownVodPanel(title) {
   if (S.mode === 'demo') return '';
   const fid = sid(title); const t0 = today();
-  const vods = S.vods.filter((v) => v.kind === 'own' && v.title === title).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
+  const vods = ownVideos(S.vods, title).sort((a, b) => b.date.localeCompare(a.date) || (a.no || 0) - (b.no || 0)).slice(0, 15);
   const themes = vodThemes(S.vods, title, t0);
   const roster = ['Team', ...((S.roster[title] || []).map((p) => (typeof p === 'string' ? p : p.name || p.ign)).filter(Boolean))];
   const labels = tagsOf(title);
   return `<div class="panel"><h2>VOD review — our games</h2>
-    <p class="note">Analysts mark moments in our own scrim or match videos: time, player (or Team), a label from the same list as Weaknesses, and one line. The same label for the same player marked ${THEME_AT}+ times in two or more games in 28 days becomes a recurring theme, with links that open each moment.</p>
+    <p class="note">Analysts mark moments in our own scrim or match videos: time, player (or Team), a label from the same list as Weaknesses, and one line. The same label for the same player marked ${THEME_AT}+ times in two or more games in 28 days becomes a recurring theme, with links that open each moment. Videos pasted under a scrim report are in this list by themselves.</p>
     ${themes.length ? `<div class="h3">Themes (28 days)</div><ul class="plain">${themes.slice(0, 8).map((x) => `<li>${x.recurring ? tag('c-Blocked', 'recurring') : tag('k-observed', `${x.n}×`)} <b>${esc(x.player)}</b> · ${esc(x.tag)} <span class="note">${x.n} mark(s) in ${x.games} game(s)</span>
-      <details><summary class="note">Moments</summary><ul class="plain">${x.clips.slice(0, 6).map((c) => `<li><a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.t)}</a> ${esc(c.event)} — ${esc(c.note)}</li>`).join('')}</ul></details>
+      <details><summary class="note">Moments</summary><ul class="plain">${x.clips.slice(0, 6).map((c) => `<li><a class="clip" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.t)}</a> ${esc(c.event)}: ${esc(c.note)}</li>`).join('')}</ul></details>
       ${x.recurring ? `<button class="btn small" type="button" data-ov-theme="${esc(JSON.stringify({ title, player: x.player, tag: x.tag, n: x.n, games: x.games }))}">Turn into a proposal</button>` : ''}</li>`).join('')}</ul>` : '<p class="note">No marks in the last 28 days yet.</p>'}
     <details><summary class="btn">Add a VOD of our game</summary><div class="form">
       <label class="field" for="ovU-${fid}">Video link<input type="text" id="ovU-${fid}" placeholder="https://…"></label>
@@ -1038,15 +1047,22 @@ function reportDraft(r) {
     avg: pts && R.avgPlacement != null ? String(R.avgPlacement) : '', chicken: pts && R.wins ? String(R.wins) : '', focus: r.focus, progress: String(r.progress || ''), worked: r.worked || '', failed: r.failed || '',
     min: String(r.minutes || ''), eff: String(r.effort || ''), detail: r.detail || '', players: r.playerNotes || '', adjust: r.adjust || '', vod: r.vod || '', fix: r.fixCheck || '', rows: JSON.stringify(r.rows || []), comp: r.comp || '', at: new Date().toISOString() };
 }
+// One day of the list in words: "1 session, 45 points in 5 matches, plan 4/5".
+function dayLine(d, spec) {
+  const race = spec.unit === 'races'; const one = d.played === 1; const res = spec.mode === 'points' ? L2(`${d.points} points in ${d.played} ${race ? (one ? 'race' : 'races') : one ? 'match' : 'matches'}`, `${d.points} poin dalam ${d.played} ${race ? 'balapan' : 'match'}`) : `${d.won}-${d.lost}${d.drawn ? `-${d.drawn}` : ''}`;
+  return [L2(`${d.n} session${d.n > 1 ? 's' : ''}`, `${d.n} sesi`), res, d.progress != null ? L2(`plan ${d.progress}/5`, `rencana ${d.progress}/5`) : ''].filter(Boolean).join(', ');
+}
 function reportCard(r) {
   const spec = GAME_SPEC[r.title];
   const pl = PROGRESS.find(([n]) => n === r.progress)?.[1] || '';
-  return `<div class="obj"><header><div><span class="note">${esc(r.date)}${r.time ? ` ${esc(r.time)}` : ''}${r.format ? ` · ${esc(r.format)}` : ''} · ${esc(r.roster)} · written by ${esc(r.by)}${r._entered?.by && r._entered.by !== r.by ? ` (entered by ${esc(r._entered.by)}, ${esc(new Date(r._entered.at).toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }))} WIB)` : ''}</span><h3>vs ${esc(r.partner)}${r.partnerLevel ? ` <span class="note">(${esc(r.partnerLevel)})</span>` : ''}</h3></div>${r.progress != null ? tag(r.progress >= 4 ? 'c-Verified' : r.progress <= 2 ? 'c-Blocked' : 'c-Low', `Plan ${r.progress}/5`) : ''}</header>
-    <p><b>${esc(resultText(r.result))}</b>${r.minutes || r.effort ? ` · <span data-no-tr>${esc(ldUi().short(r))}</span>` : ''}${r.focus || pl ? ` · <span class="note">${[r.focus ? `Practised: ${esc(r.focus)}` : '', pl ? esc(pl) : ''].filter(Boolean).join(' · ')}</span>` : ''}</p>${r.rows?.length ? `<p class="note" data-no-tr>${esc(rowsText(r.title, r.rows))}</p>${kmUi().onReport(r.title, r.rows.map((x, i) => ({ label: `${RR_LABEL[rowKind(r.title)]} ${i + 1}`, m: x.m })))}` : ''}${r.ties ? `<p class="note">${esc(tiesText(r.ties))}</p>` : ''}${r.comp ? `<p class="note">${esc(r.comp === 'yes' ? 'Played on competitive settings.' : 'Not played on competitive settings.')}</p>` : ''}
+  const L = (x) => (S.lang === 'id' ? trId(x) ?? x : x); const typed = r._entered?.by && r._entered.by !== r.by ? r._entered : null;
+  const head = [`${niceDay(r.date, S.lang)}${r.time ? ` ${r.time}` : ''}`, L(r.format || ''), L(r.roster || ''), L2(`written by ${r.by}`, `ditulis ${r.by}`), typed ? L2(`entered by ${typed.by} on ${niceDay(localDay(new Date(typed.at)), 'en')}, ${clockAt(typed.at)}`, `dimasukkan ${typed.by} pada ${niceDay(localDay(new Date(typed.at)), 'id')}, ${clockAt(typed.at)}`) : ''].filter(Boolean).join(', ');
+  return `<div class="obj"><header><div><span class="note" data-no-tr>${esc(head)}</span><h3>vs ${esc(r.partner)}${r.partnerLevel ? ` <span class="note">(${esc(r.partnerLevel)})</span>` : ''}</h3></div>${r.progress != null ? tag(r.progress >= 4 ? 'c-Verified' : r.progress <= 2 ? 'c-Blocked' : 'c-Low', `Plan ${r.progress}/5`) : ''}</header>
+    <p><b>${esc(resultText(r.result))}</b>${r.minutes || r.effort ? ` · <span data-no-tr>${esc(ldUi().short(r))}</span>` : ''}${r.focus || pl ? ` · <span class="note">${[r.focus ? `Practised: ${esc(r.focus)}` : '', pl ? esc(pl) : ''].filter(Boolean).join(' · ')}</span>` : ''}</p>${r.rows?.length ? rgUi().rows(r) : ''}${r.ties ? `<p class="note">${esc(tiesText(r.ties))}</p>` : ''}${r.comp ? `<p class="note">${esc(r.comp === 'yes' ? 'Played on competitive settings.' : 'Not played on competitive settings.')}</p>` : ''}
     ${r.worked ? `<p><b>Worked:</b> ${esc(r.worked)}</p>` : ''}${r.failed ? `<p><b>Failed:</b> ${esc(r.failed)}</p>` : ''}
     ${r.detail ? `<p><b>${esc(spec.detail)}:</b> ${esc(r.detail)}</p>` : ''}${r.playerNotes ? `<p><b>Player notes:</b> ${esc(r.playerNotes)}</p>` : ''}
     ${r.prevAdjust ? `<p class="note"><b>Last adjustment</b> (${esc(r.prevAdjust)}): ${esc(r.fixCheck || 'not checked')}</p>` : ''}
-    <p class="rpnext"><b>Next session:</b> ${esc(r.adjust)}</p>${capUi().reportGames(r)}${safeUrl(r.vod) ? `<p class="note">VOD: <a href="${esc(safeUrl(r.vod))}" target="_blank" rel="noopener">${esc(r.vod)}</a></p>` : r.vod ? `<p class="note">VOD: ${esc(r.vod)}</p>` : ''}
+    <p class="rpnext"><b>Next session:</b> ${esc(r.adjust)}</p>${capUi().reportGames(r)}${mdSoon(r.title)?.videos(r) || ''}${safeUrl(r.vod) ? `<p class="note">VOD: <a href="${esc(safeUrl(r.vod))}" target="_blank" rel="noopener">${esc(r.vod)}</a></p>` : r.vod ? `<p class="note">VOD: ${esc(r.vod)}</p>` : ''}
     ${FEAT.coachAi ? coUi().afterNote(r) : ''}${scrimEditBar(r)}
     ${(r.notes || []).map((n) => `<p class="note">Correction ${esc(Number.isNaN(Date.parse(n.at)) ? String(n.at || '').slice(0, 10) : localDay(new Date(n.at)))} — ${esc(n.by)}: ${esc(n.text)}</p>`).join('')}
     ${S.mode === 'demo' ? '' : `<details><summary class="note">Add a correction</summary><label class="field" for="rpN-${r.id}">Correction or follow-up<textarea rows="2" id="rpN-${r.id}" placeholder="e.g. Score was 2-0, not 2-1"></textarea></label>
@@ -1224,7 +1240,7 @@ function reportsPanel(title) {
     ${!mine.length ? '<p class="empty">No report yet.</p>' : ''}
     <details class="howto"><summary>How to read this</summary><p class="note">Progress is the coach's rating of how closely the team followed the plan of the day. It is not computed, and ratings from different coaches are not directly comparable.</p></details></div>${reportTrends(title)}`;
   return `${wsTeamNav(title, 'reports')}${FEAT.coachAi ? coUi().afterTop(title) : ''}${duo(form ? `${ready}${form}` : status, form ? `${status}${repeatsPanel(title)}${achCard(title)}` : ready)}${rpHistOverlay()}
-  <div class="panel"><h2>Day by day</h2>${days.length ? days.slice(0, 14).map((d) => `<details ${d.date === t0 ? 'open' : ''}><summary><b>${esc(d.date)}</b> · ${d.n} session${d.n > 1 ? 's' : ''} · ${pts ? `${d.points} pts in ${d.played} ${spec.unit === 'races' ? spec.unit : 'm'}` : `${d.won}-${d.lost}${d.drawn ? `-${d.drawn}` : ''}`}${d.progress != null ? ` · plan ${d.progress}/5` : ''}${d.focus.length ? ` <span class="note">— ${esc(d.focus.join('; '))}</span>` : ''}</summary>${d.sessions.map(reportCard).join('')}</details>`).join('') : '<p class="empty">Nothing filed yet.</p>'}
+  <div class="panel"><h2>Day by day</h2>${days.length ? days.slice(0, 14).map((d) => `<details ${d.date === t0 ? 'open' : ''}><summary><b>${esc(d.date)}</b> <span data-no-tr>${dayLine(d, spec)}</span>${d.focus.length ? ` <span class="note" data-no-tr>${esc(d.focus.join('; '))}</span>` : ''}</summary>${d.sessions.map(reportCard).join('')}</details>`).join('') : '<p class="empty">Nothing filed yet.</p>'}
     ${days.length > 14 ? `<p class="note">${days.length - 14} older day(s) are in the Excel download.</p>` : ''}
     ${mine.length ? `<div class="toolbar"><button class="btn primary" type="button" data-report-xlsx="${esc(title)}">Download Excel</button><button class="btn" type="button" data-report-csv="${esc(title)}">CSV</button>${logMode(title) ? `<button class="btn" type="button" data-scrimlog-csv="${esc(title)}">Download games (Scrim Log format)</button>` : ''}<span class="msg" id="rpCsvMsg-${fid}"></span></div>` : ''}</div>`;
 }
@@ -1707,7 +1723,7 @@ for (const h of GAME_HUBS) {
   V[`${h.team}-trends`] = () => trendsPage(h.title) + weeklyPanel(h.title);
   V[`${h.team}-weak`] = () => coUi().weaknessPage(h.title) + ownVodPanel(h.title);
   if (gameOf(h.title)) V[`${h.team}-patterns`] = () => capUi().patternsPage(h.title) + breakdownPanel(h.title);
-  if (h.draftRoom) V[`${h.team}-draft`] = () => (FEAT.draftRoom ? drUi().page(h.title) : HUB_USER && !HUB_USER.isAdmin ? '<div class="panel"><p class="empty">Not available yet.</p></div>' : `<div class="panel">${banner('warn', '<div>The Draft Room switches on after the V1.14 database update.</div>')}</div>`);
+  if (h.draftRoom) V[`${h.team}-draft`] = () => (FEAT.draftRoom ? (drUi() ? drUi().page(h.title) : `<div class="panel">${lazyNote(DRP)}</div>`) : HUB_USER && !HUB_USER.isAdmin ? '<div class="panel"><p class="empty">Not available yet.</p></div>' : `<div class="panel">${banner('warn', '<div>The Draft Room switches on after the V1.14 database update.</div>')}</div>`);
   V[`${h.team}-rivals`] = () => competitorsPanel(h.title);
 }
 V['dota-scrims'] = () => scrimsPanel('Dota 2') + partnerPlanPanel('Dota 2');
@@ -2798,7 +2814,7 @@ function oppCardHtml(a, plan, ours, dp = null) {
     ${a.habits ? `<div data-no-tr><div class="h3">${L2(`What they do, from ${a.habits.n} matches`, `Kebiasaan mereka, dari ${a.habits.n} match`)}</div><ul class="plain">${a.habits.lines.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="noprint"><button type="button" class="linkbtn" data-md-pick="${esc(`${a.title}|${a.nation}`)}" data-md-open="1">${L2('Open the comparison with us', 'Buka perbandingannya dengan kita')}</button></p></div>` : ''}
     <div class="h3">Their roster${a.coach ? ` · coach ${esc(a.coach)}` : ''}</div>
     ${a.roster.length ? '' : `<p class="note" data-no-tr>${L2('None yet. Add it under <a href="#comp-rosters">Rosters & players</a>.', 'Belum ada. Tambahkan di <a href="#comp-rosters">Roster & pemain</a>.')}</p>`}${full.length ? `<div class="tw"><table><thead><tr><th>Player</th><th>Role / club</th>${a.title === 'Dota 2' ? '<th>Most played (club games since 7.41)</th>' : ''}</tr></thead><tbody>${full.map((p) => `<tr><td><b data-no-tr>${esc(p.ign)}</b>${p.captain ? ' (C)' : ''}${p.flags.length ? ' <span class="note">⚠</span>' : ''}</td><td>${esc([p.role, p.club].filter(Boolean).join(' · ') || '—')}${p.pool?.lane ? `<div class="note">${esc(p.pool.lane)}</div>` : ''}</td>${a.title === 'Dota 2' ? `<td>${p.pool?.n ? `${p.pool.top.map((h) => `${esc(h.name)} <span class="note">${h.games}</span>`).join(', ')}<div class="note">${p.pool.n} games${p.pool.probable ? ' · account probable' : ''}</div>` : '<span class="note">no data</span>'}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}${bare.length ? `<p data-no-tr>${bare.map((p) => `<b>${esc(p.ign)}</b>${p.captain ? ' (C)' : ''}${p.flags.length ? ' <span class="note">⚠</span>' : ''}`).join(', ')}${full.length ? ` <span class="note">${L2('no data yet', 'belum ada data')}</span>` : ''}</p>` : ''}${a.fromWec ? `<p class="note" data-no-tr>${L2(`WEC 2026 roster, checked ${esc(a.checked)}.`, `Roster WEC 2026, dicek ${esc(a.checked)}.`)}</p>` : ''}
-    ${(() => { const bk = FEAT.draftRoom && ['MLBB', 'MLBB Women'].includes(a.title) ? drUi().bookFor(a.title, a.nation) : null; return bk ? `<div class="h3">Draft book (Draft Room, v${bk.version}, ${bk.status === 'approved' ? `approved by ${esc(bk.approvedBy)}` : 'draft, not approved'})</div><ul class="plain"><li>Bans: ${esc(bk.bans.join(', ') || '—')}</li><li>Protect: ${esc(bk.protect.join(', ') || '—')}</li><li>Flex: ${esc(bk.flex.join(', ') || '—')}</li>${bk.blue ? `<li>Blue: ${esc(bk.blue)}</li>` : ''}${bk.red ? `<li>Red: ${esc(bk.red)}</li>` : ''}</ul>` : ''; })()}
+    ${(() => { const bk = FEAT.draftRoom && ['MLBB', 'MLBB Women'].includes(a.title) ? drRec().bookFor(a.title, a.nation) : null; return bk ? `<div class="h3">Draft book (Draft Room, v${bk.version}, ${bk.status === 'approved' ? `approved by ${esc(bk.approvedBy)}` : 'draft, not approved'})</div><ul class="plain"><li>Bans: ${esc(bk.bans.join(', ') || '—')}</li><li>Protect: ${esc(bk.protect.join(', ') || '—')}</li><li>Flex: ${esc(bk.flex.join(', ') || '—')}</li>${bk.blue ? `<li>Blue: ${esc(bk.blue)}</li>` : ''}${bk.red ? `<li>Red: ${esc(bk.red)}</li>` : ''}</ul>` : ''; })()}
     ${draftPlanHtml(dp)}
     ${a.contested.length ? `<div class="h3">Heroes both sides play (club data)</div><p class="note">A first-phase decision: ban it, or take it first. Not a verdict on who plays it better.</p>${bothPlay(a.contested)}` : ''}
     ${a.banCandidates.length ? `<div class="h3">Most-played heroes — ban candidates</div><ul class="plain">${a.banCandidates.map((b) => `<li><b data-no-tr>${esc(b.hero)}</b> — ${esc(b.player)}, ${b.games} of ${b.of} games${b.probable ? ' <span class="note">(account probable)</span>' : ''}</li>`).join('')}</ul><p class="note">Presence in club games, not proof they will draft it for the national team.</p>` : ''}
@@ -2860,6 +2876,20 @@ V['comp-card'] = () => {
 // ---------- render & events ----------
 let KEEP_FORMS = true; let LAST_VIEW = null;
 let PRESSED = null;   // the button being handled: a button that waits is switched off, and then the keyboard is nowhere
+// V1.65: the folds a person opened stay open through a redraw. By place while the page has as many as before, else by
+// their first words ("22 Dec", "Videos"): saving a correction or a video no longer closes the day it stands in. Folds the
+// page itself opened (the map being typed) are left to the page.
+const DRAWN_OPEN = new WeakSet();
+function foldsOf(m) {
+  const seen = {}; return [...m.querySelectorAll('details')].map((d) => {
+    const t = ([...(d.querySelector(':scope>summary')?.childNodes || [])].find((n) => n.textContent.trim())?.textContent || '').replace(/\s+/g, ' ').trim(); const k = /^\W*(\d{1,2} \p{L}{3}|[^\d(·]+)/u.exec(t)?.[1].trim() || t;
+    seen[k] = (seen[k] || 0) + 1; return { d, k: `${k}#${seen[k]}`, open: d.open, mine: d.open && !DRAWN_OPEN.has(d) };
+  });
+}
+function restoreFolds(m, before, exact) {
+  const now = foldsOf(m); const mine = new Set(before.filter((x) => x.mine).map((x) => x.k)); const same = now.length === before.length;
+  now.forEach((x, i) => { if (x.open) DRAWN_OPEN.add(x.d); if (same && exact) x.d.open = before[i].open; else if (same ? before[i].mine : mine.has(x.k)) x.d.open = true; });
+}
 function captureForms() {
   const m = $('#main'); if (!m) return null;
   const vals = {};
@@ -2875,7 +2905,7 @@ function captureForms() {
   }
   const a = document.activeElement;
   const focus = a && a.id && m.contains(a) ? { id: a.id, s: typeof a.selectionStart === 'number' ? a.selectionStart : null, e: typeof a.selectionEnd === 'number' ? a.selectionEnd : null } : null;
-  return { vals, open: [...m.querySelectorAll('details')].map((d) => d.open), focus };
+  return { vals, focus };
 }
 function restoreForms(st) {
   const m = $('#main');
@@ -2889,7 +2919,6 @@ function restoreForms(st) {
   }
   for (const b of m.querySelectorAll('[data-rp-prog]')) { const h = document.getElementById(`rp-${b.dataset.rpProg}-progress`); if (h) b.setAttribute('aria-pressed', String(h.value === b.dataset.v)); }
   ldUi().sync(m); kmUi().sync(m);
-  const ds = m.querySelectorAll('details'); if (ds.length === st.open.length) ds.forEach((d, i) => { d.open = st.open[i]; });
   if (st.focus) { const el = document.getElementById(st.focus.id); if (el) { el.focus({ preventScroll: true }); try { if (st.focus.s != null) el.setSelectionRange(st.focus.s, st.focus.e); } catch { /* not a text field */ } } }
 }
 // V1.59 daily login: the first render of each (Jakarta) day records that this person opened the hub, then loads the
@@ -2913,7 +2942,7 @@ function render() {
   checkinTick();
   const view = viewOf(); const route = location.hash;
   const sameRoute = route === LAST_VIEW;
-  const kept = KEEP_FORMS && sameRoute ? captureForms() : null; const mark = sameRoute ? focusMark(document) || PRESSED : null;
+  const kept = KEEP_FORMS && sameRoute ? captureForms() : null; const folds = sameRoute && $('#main') ? foldsOf($('#main')) : []; const mark = sameRoute ? focusMark(document) || PRESSED : null;
   renderNav(view); LAST = { recs: {} };
   document.documentElement.classList.toggle('demo', S.mode === 'demo'); document.documentElement.dataset.view = view;
   const head = S.mode === 'demo' ? null : viewTitle(view);
@@ -2939,6 +2968,7 @@ function render() {
   labelCells($('#main'));
   const pageTitle = outline($('#main')); document.title = tabTitle(document); sideways($('#main'));
   if (!sameRoute) centreTab();
+  restoreFolds($('#main'), folds, !!kept);
   if (kept) { restoreForms(kept); restoreMsgs(); } else MSGS.clear();
   if (sameRoute) focusBack(document, mark); else { if (LAST_VIEW !== null) arrive(window, pageTitle); visited(window); }
   if (!sameRoute) S.focusSessionHeading = view === 'daily-sessions' || viewParams().has('record');
@@ -2949,7 +2979,7 @@ function render() {
     S.focusSessionHeading = false;
   }
   LAST_VIEW = route; nUi().line();
-  if (document.getElementById('drClock')) drUi().startTicker();
+  if (document.getElementById('drClock')) drUi()?.startTicker();
   attachDonny();
   if (WR) WR.attach();
   if (CAP) CAP.attachLocalScanner();
@@ -3017,13 +3047,13 @@ async function onClick(e) {
   if (Object.keys(t.dataset).some((k) => /^(cap|pat)[A-Z]/.test(k)) && await capUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^sup[A-Z]/.test(k)) && await supUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^wr[A-Z]/.test(k)) && await wrUi().onClick(t)) return;
-  if (Object.keys(t.dataset).some((k) => /^dr[A-Z]/.test(k)) && await drUi().onClick(t)) return;
+  if (Object.keys(t.dataset).some((k) => /^dr[A-Z]/.test(k)) && await drUi()?.onClick(t)) return;
   if (FEAT.coachAi && Object.keys(t.dataset).some((k) => /^co[A-Z]/.test(k)) && await coUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^pl[A-Z]/.test(k)) && await plUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^cp[A-Z]/.test(k)) && await cpUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^rv[A-Z]/.test(k)) && await rvUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^rc[A-Z]/.test(k)) && await rcUi().onClick(t)) return;
-  if (Object.keys(t.dataset).some((k) => /^sn[A-Z]/.test(k)) && await snUi().onClick(t)) return;
+  if (Object.keys(t.dataset).some((k) => /^sn[A-Z]/.test(k)) && await snUi()?.onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^ds([A-Z]|$)/.test(k)) && await dsUi().onClick(t)) return;
   if ((t.dataset.wkOne || t.dataset.wkAll) && await wkUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^ws[A-Z]/.test(k)) && await wsUi().onClick(t)) return;
@@ -3487,7 +3517,7 @@ async function onClick(e) {
         const cur = S.vods.find((x) => x.id === val(`ovV-${fid}`)); if (!cur) throw new Error('Pick the VOD first.');
         v = addMark(cur, { t: val(`ovT-${fid}`), player: val(`ovP-${fid}`), tag: val(`ovL-${fid}`), note: val(`ovN-${fid}`), by: meName() || S.me });
       }
-      if (S.db) await S.db.collection('vods').doc(v.id).set(v); else S.vods = [...S.vods.filter((x) => x.id !== v.id), v];
+      await saveVod(v);
       render(); setMsg(`ovMsg-${fid}`, t.dataset.ovAdd ? 'VOD added. Now mark the moments.' : 'Mark added.', 'ok');
       if (t.dataset.ovMark) { const sel = document.getElementById(`ovV-${fid}`); if (sel) sel.value = v.id; }
     } catch (err) { setMsg(`ovMsg-${fid}`, err.message, 'err'); }
@@ -3635,7 +3665,7 @@ async function onClick(e) {
     }
     t.classList.add('on'); t.setAttribute('aria-pressed', 'true'); setMsg(`spMsg-${fid}`, 'The drill is in this plan. "Add to plan" saves it.', 'ok'); return;
   }
-  if (t.dataset.mdGo || t.dataset.mdDrill || t.dataset.mdLater || t.dataset.mdPick || t.dataset.mrSave || t.dataset.mrOff || t.dataset.mdRoad) { const ui = mdUi(); if (ui) await ui.onClick(t); return; }
+  if (t.dataset.mdGo || t.dataset.mdDrill || t.dataset.mdLater || t.dataset.mdPick || t.dataset.mrSave || t.dataset.mrOff || t.dataset.mdRoad || t.dataset.vdSave || t.dataset.vdCopy) { const ui = mdUi(); if (ui) await ui.onClick(t); return; }
   if (t.dataset.rpClear) { storeDraft(t.dataset.rpClear, {}); render(); return; }
   if (t.dataset.rpEdit) {
     const r = S.reports.find((x) => x.id === t.dataset.rpEdit); if (!r) return;
@@ -3926,7 +3956,7 @@ document.addEventListener('change', (e) => {
     if (e.target.id === 'scW') { S.sc.watch = v; return; }
     render(); return;
   }
-  if (e.target.dataset?.drBookopp || e.target.dataset?.drCsvfile) { drUi().onChange(e); return; }
+  if (e.target.dataset?.drBookopp || e.target.dataset?.drCsvfile) { drUi()?.onChange(e); return; }
   if (e.target.dataset?.plPickday) { plUi().onChange(e); return; }
   if (e.target.dataset?.coBrFile) { coUi().onChange(e); return; }
   if (e.target.dataset?.mrFile) { const title = e.target.dataset.mrFile; const files = [...(e.target.files || [])]; if (files.length) mrRead(title, files).catch((err) => { render(); setMsg(`mrMsg-${sid(title)}`, err.message, 'err'); }); return; }
@@ -3959,7 +3989,7 @@ document.addEventListener('change', (e) => {
 document.addEventListener('keydown', (e) => {
   // Something drawn that works as a button (the points of the pain map) answers to Enter and the space bar like one.
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"]:not(button)')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return; }
-  if (capEnter(e)) return; if (e.key === 'Enter' && e.target.id === 'dHero') $('#dLock')?.click(); else if (/^drHero$|^drDrillHero$/.test(e.target.id)) drUi().onKey(e); });
+  if (capEnter(e)) return; if (e.key === 'Enter' && e.target.id === 'dHero') $('#dLock')?.click(); else if (/^drHero$|^drDrillHero$/.test(e.target.id)) drUi()?.onKey(e); });
 window.addEventListener('hashchange', render); keepPlaces(window); dropBroken(document);
 // Forms are read by the hub, never sent by the browser: Enter in a field must not load the page again and lose what is
 // typed. (An onsubmit attribute would not do: the website's security rules block handlers written into the page.)

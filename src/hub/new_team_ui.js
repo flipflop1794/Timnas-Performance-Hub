@@ -7,7 +7,7 @@ export function newTeamUi({ S, esc, tag, canWrite, canSetDates, nationLabel, top
   const T = (en, id) => (S.lang === 'id' ? id : en);
   function steps(title, team) {
     const who = inCharge(title); const squad = (S.roster[title] || []).length; const on = (xs) => (xs || []).filter((x) => x.title === title).length;
-    const reports = on(S.reports); const planned = on(S.scrims); const notes = on(S.rivals) + on(S.vods); const top = topRival(title); const write = canWrite(title);
+    const reports = on(S.reports); const planned = on(S.scrims); const notes = on(S.rivals) + on((S.vods || []).filter((v) => v.kind !== 'own')); const top = topRival(title); const write = canWrite(title);
     const go = (href, label) => `<a class="btn small" href="#${href}">${label}</a>`;
     return [
       { done: !!who, name: T('Person in charge', 'Penanggung jawab'), text: who || T('Nobody is named in the season calendar yet.', 'Belum ada nama di kalender musim.'), act: canSetDates() ? go('tour-season', T('Name someone', 'Isi nama')) : '' },

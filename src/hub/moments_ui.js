@@ -38,10 +38,8 @@ export function momentsUi({ S, esc }) {
   const read = (id) => parse(document.getElementById(id)?.value);
   // One game in words: "First lord: Us. Gold at 8:00: Behind."
   const words = (title, m, team = '') => momentsOf(title).filter((d) => m?.[d.k] != null).map((d) => { const o = d.opts?.find(([v]) => v === m[d.k]); return `${name(d, team)}: ${o ? label(o, team) : m[d.k]}`; }).join('. ');
-  // On a saved report: which of its games have key moments, one line per game.
-  function onReport(title, list) {
-    const has = list.filter((x) => x.m && Object.keys(x.m).length); if (!has.length) return '';
-    return `<details class="kmr" data-no-tr><summary class="note">${T('Key moments', 'Momen kunci')} (${count(has.length, list.length)})</summary>${has.map((x) => `<p class="note"><b>${esc(x.label)}</b> ${esc(words(title, x.m))}.</p>`).join('')}</details>`;
-  }
-  return { field, onClick, onInput, sync, read, words, onReport };
+  // The same for the page of a saved report, each with a link into the video where its minute is known (at: src/hub/video_ui.js).
+  const small = (x) => (/^[A-Z]{1,2}$/.test(x) ? x : x.charAt(0).toLowerCase() + x.slice(1));   // "CT" stays
+  const line = (title, m, at, about) => momentsOf(title).filter((d) => m?.[d.k] != null).map((d) => { const o = d.opts?.find(([v]) => v === m[d.k]); return `<span class="km-w"><span>${esc(name(d, ''))}</span> <b>${esc(small(String(o ? label(o, '') : m[d.k])))}</b>${at ? at(d.k, `${about}, ${name(d, '')}`) : ''}</span>`; }).join(' ');
+  return { field, onClick, onInput, sync, read, words, line };
 }

@@ -14,7 +14,7 @@ const BOTH = new Set(['T', 'L', 'L2', 'say']);          // the text is given in 
 const VALUE = '\u0001', BREAK = '\u0002';
 const SAMPLES = ['3', 'X', '2026-12-23', 'Mon', 'Dota 2', ''];
 // Words that are the same in both languages, names, and examples typed the way coaches type them.
-const SAME = new Set(['EN', 'ID', 'Wellbeing', 'Pelatnas', 'Juara Umum', 'Tier 2', 'Runbook', 'Indonesia', 'Top-8', 'WWCD', 'TBD', 'Draft', 'Draft book', 'Pick', 'Damage', 'Blue', 'Drop', 'Blue · Indonesia', 'Red · Indonesia', 'Bahasa Indonesia', 'English', 'Switch to English', 'Ganti ke Bahasa Indonesia', 'Client ID', 'Client Secret', 'AU', 'scrim-ai', 'Blue pick', 'Red pick', '■ Stop', '🎙 Bicara (ID)', '🎙 Speak (EN)']);
+const SAME = new Set(['EN', 'ID', 'Video', 'Wellbeing', 'Pelatnas', 'Juara Umum', 'Tier 2', 'Runbook', 'Indonesia', 'Top-8', 'WWCD', 'TBD', 'Draft', 'Draft book', 'Pick', 'Damage', 'Blue', 'Drop', 'Blue · Indonesia', 'Red · Indonesia', 'Bahasa Indonesia', 'English', 'Switch to English', 'Ganti ke Bahasa Indonesia', 'Client ID', 'Client Secret', 'AU', 'scrim-ai', 'Blue pick', 'Red pick', '■ Stop', '🎙 Bicara (ID)', '🎙 Speak (EN)']);
 const FREE = [/^https?:/, /^supabase\//, /^\d{14}_\w+\.sql$/, /^\d\d:\d\d WIB$/, /^e\.g\. (Fokus|Lord) /, /^Catatan staf /];
 const NEUTRAL = /\b(vs|v|acc|Rosh|AI|K|D|A|W|TBD|Bans?|bans?|Protect|Flex|Blue|Red|VOD|Coach|Drill|drill|Pick|slot|Meta|Draft Room)\b/g;
 // Longer lines whose parts belong together: a real one that the template can become, with its Indonesian text.

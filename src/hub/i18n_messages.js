@@ -125,6 +125,12 @@ export const MESSAGES = {
   // importing matches
   'These rows are marked SYNTHETIC. Demo data cannot be imported as operational data.': 'Baris ini bertanda SYNTHETIC. Data demo tidak bisa diimpor sebagai data sungguhan.', 'Paste or load at least one CSV.': 'Tempel atau muat minimal satu CSV.', 'This match is already in the hub; it will be replaced with this copy.': 'Pertandingan ini sudah ada di hub; akan diganti dengan salinan ini.', 'Replay not parsed: no fights, gold timeline or lane gold at 10:00. Request a parse on opendota.com and import again for a full report.': 'Replay belum diproses: belum ada fight, grafik gold, atau gold lane di menit 10:00. Minta proses (parse) di opendota.com, lalu impor lagi untuk laporan lengkap.', 'No gold-advantage timeline: swing analysis will be skipped.': 'Tidak ada grafik selisih gold: analisis perubahan keunggulan dilewati.', 'No teamfights recorded in this match.': 'Tidak ada teamfight tercatat di pertandingan ini.', 'National players are on both sides of this match: analysis uses the side with more of them.': 'Pemain timnas ada di kedua sisi: analisis memakai sisi yang lebih banyak pemain timnasnya.', "None of the national players' accounts are in this match. Check the ID, or add the players' scrim accounts in the roster settings (see backlog).": 'Tidak ada akun pemain timnas di pertandingan ini. Periksa ID-nya, atau tambahkan akun scrim pemain di pengaturan roster.',
   'patch changed between windows': 'patch berubah di antara dua periode', 'scrim opponents were not of similar strength': 'kekuatan lawan scrim tidak sebanding',
+  // V1.65 videos (src/core/video.js); "Game 2: " may stand before them
+  'Paste the video link first; a time alone works from the second match on.': 'Tempel dulu tautan videonya; waktu saja baru bisa dipakai mulai match kedua.',
+  'Paste the video link first; a time alone works from the second game on.': 'Tempel dulu tautan videonya; waktu saja baru bisa dipakai mulai game kedua.',
+  'This link is too long. Copy it from the share button of the video.': 'Tautan ini terlalu panjang. Salin lewat tombol bagikan di videonya.',
+  'Time must look like 12:30 (or 1:02:30).': 'Waktunya ditulis seperti 12:30 (atau 1:02:30).',
+  'This time lies outside the game. Take it from the video, not from the game clock.': 'Waktu ini di luar game. Ambil dari waktu video, bukan jam di dalam game.',
 };
 
 // Messages with a name or a number in them. `tr` gives the Indonesian of a field's name, when there is one.
@@ -132,6 +138,7 @@ export const messageRules = (tr) => {
   const f = (s) => tr(s) ?? s; const or = (s) => s.replace(/ or /g, ' atau ');
   const UNIT = { game: 'game', match: 'pertandingan', map: 'map' };
   return [
+    [/^this is the same moment as (\w+) (\d+)\. Copy the link where (\w+) (\d+) starts\.$/, 'ini momen yang sama dengan $1 $2. Salin tautan di awal $3 $4.'],
     // V1.65 what the database refuses and what the server functions answer
     [/^You don't have permission to (save|read|approve|correct) this record\. Ask the Head Coach or admin to assign you to this title\.$/, (m, w) => `Anda tidak punya izin untuk ${{ save: 'menyimpan', read: 'membaca', approve: 'menyetujui', correct: 'mengoreksi' }[w]} catatan ini. Minta Pelatih Kepala atau admin menugaskan Anda ke title ini.`],
     [/^Only the Head Coach or (?:the assigned|an) assistant coach can (approve or reject a proposal|review a proposal|approve) for (.+)\.$/, (m, w, t) => `Hanya Pelatih Kepala atau asisten pelatih yang bisa ${{ 'approve or reject a proposal': 'menyetujui atau menolak usulan', 'review a proposal': 'meninjau usulan', approve: 'memberi persetujuan' }[w]} untuk ${t}.`],

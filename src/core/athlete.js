@@ -6,6 +6,7 @@ import { diffMeans, mean } from './stats.js';
 import { person } from './people.js';
 import { rowResult } from './comp_rows.js';
 import { shiftDay } from './dates.js';
+import { seconds, videoAt, ownVideos } from './video.js';
 
 const L = (en, id) => ({ en, id });
 export const WINDOW = 10;      // the last ten games …
@@ -88,10 +89,15 @@ export function soloRows(title, reports = []) {
   return reports.filter((r) => r.title === title && r.rows?.length).sort((a, b) => a.date.localeCompare(b.date) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
     .flatMap((r) => r.rows.map((x, i) => ({ id: `${r.id}#${i + 1}`, reportId: r.id, date: r.date, partner: r.partner || '', no: i + 1, result: { win: 'win', loss: 'loss', draw: 'draw' }[rowResult(title, x)] || '', hero: '', map: x.map || '', score: x.us != null && x.them != null ? `${x.us}–${x.them}` : '', stats: {} })));
 }
+// What the analyst marked about this player in our own videos, the newest first, each with its link.
+export function clipsOn(title, player, vods, { max = 6 } = {}) {
+  const me = String(player).toLowerCase(); const list = ownVideos(vods, title).flatMap((v) => (v.marks || []).filter((m) => String(m.player || '').toLowerCase() === me).map((m) => ({ date: v.date, event: v.event, t: m.t, s: seconds(m.t) || 0, tag: m.tag, note: m.note, by: m.by, href: videoAt(v.url, Math.max(0, (seconds(m.t) || 0) - 5)) })));
+  return list.sort((a, b) => b.date.localeCompare(a.date) || a.s - b.s).slice(0, max);
+}
 export function athleteSheet(title, player, data = {}, asOf) {
   const own = gamesOf(title, player, data.games); const rows = own.length || (data.squad || []).length !== 1 ? own : soloRows(title, data.reports); const goals = (data.goals || []).slice().sort((a, b) => Number(OPEN(b)) - Number(OPEN(a)) || Number(b.status === 'at risk') - Number(a.status === 'at risk') || String(a.due || '9').localeCompare(String(b.due || '9')));
   const sheet = { title, player, who: person(title, player), rows, last: rows.slice(-WINDOW), won: rows.slice(-WINDOW).filter((r) => r.result === 'win').length, changes: changes(title, rows), heroes: heroesOf(rows), notes: notesOn(title, player, data.reports, data.squad), goals, open: goals.filter(OPEN), presence: presence(title, player, data.attendance, asOf) };
-  return { ...sheet, talk: talk(sheet, asOf) };
+  return { ...sheet, clips: clipsOn(title, player, data.vods), talk: talk(sheet, asOf) };
 }
 
 // Up to three things worth saying in the next talk with this player, each with its number. Counted, not judged: the coach

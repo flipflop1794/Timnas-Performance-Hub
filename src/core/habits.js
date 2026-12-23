@@ -9,6 +9,7 @@ import { observations, levelOf, levelsOf, flip, isUs, recentOf } from './game_mo
 import { WORLD } from './model_world.js';
 import { sigmoid, logit, phi, goalOdds, mapChance, Z80 } from './learn.js';
 import { liveOf } from './scouting.js';
+import { seconds, readVideo, readTimes } from './video.js';
 
 const need = (c, m) => { if (!c) throw new Error(m); };
 const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ');
@@ -19,7 +20,8 @@ export const MAX_PICKS = 5;
 export const MAX_BANS = 7;       // Dota 2 Captains Mode has seven bans a side, MLBB five
 
 // ---------------------------------------------------------------- one opponent's match, as typed from a video
-// x: { title, nation (the team we look at), vs, event, date, first 'FP'|'SP', res 'win'|'loss', row {map, us, them, ct, place, kills}, moments, picks, bans, by }.
+// x: { title, nation (the team we look at), vs, event, date, first 'FP'|'SP', res 'win'|'loss', row {map, us, them, ct, place, kills}, moments, picks, bans, by,
+//      video: the pasted link, or only a time when the match is in the same video as the one before (lastVideo), times: { lord1: '1:12:10' } }.
 // Everything is seen from the team in `nation`: `us` in the taps is that team.
 // The checks of our own report speak of "our side"; here that side is the opponent.
 const theirs = (m) => m.replace('our side scored', 'they scored').replace(/\bour first kill/g, 'their first kill');
@@ -39,6 +41,10 @@ export function rivalGame(x, now = new Date()) {
     if (kind !== 'br') rec.result = row.us > row.them ? 'win' : row.us < row.them ? 'loss' : 'draw';
   }
   need(hasMoments(rec.moments) || (rec.picks || []).length || (rec.bans || []).length || kind !== 'moba', 'Tap at least one key moment, or type a pick or a ban.');
+  if (norm(x.video)) {
+    const t = seconds(x.video); need(!Number.isFinite(t) || x.lastVideo, 'Paste the video link first; a time alone works from the second match on.'); const v = Number.isFinite(t) ? { url: x.lastVideo, start: t } : readVideo(x.video);
+    const times = readTimes(title, x.times, { start: v.start || 0, moments: rec.moments }); rec.video = { url: v.url, start: v.start || 0, ...(Object.keys(times).length ? { times } : {}) };
+  }
   const stamp = now.toISOString(); return { id: `RG-${stamp.replace(/\D/g, '').slice(0, 14)}-${Math.random().toString(36).slice(2, 7)}`, ...rec, by: norm(x.by), at: stamp, origin: 'operational' };
 }
 export const retireRivalGame = (rec, by, now = new Date()) => ({ ...rec, retired: true, retiredBy: norm(by), retiredAt: now.toISOString() });

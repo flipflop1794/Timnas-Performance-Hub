@@ -88,8 +88,9 @@ basketball platform the idea is taken from (links in [HUB_V1_63.md](HUB_V1_63.md
 
 | Feature | What it does | Size | Checks | Pattern from |
 |---|---|---|---|---|
-| Squad availability board | Available, limited or out for everyone, set by the support staff each morning. Coaches see the status, never the reason. | Medium | 9 | Kitman Labs, Teamworks |
-| Athlete page | Role, last sessions, goals and availability in one place, and a fair comparison with players in the same role. | Medium | 8 | Kitman Labs, Hudl Statsbomb |
+| Squad availability board (built, V1.65) | Can train, limited or out: one tap per player each morning. Coaches see the status, never the reason. | Medium | 9 | Kitman Labs, Teamworks |
+| Athlete page (built, V1.65) | Last games, goals, notes and attendance in one place. Each player is compared with their own earlier games, never with a teammate. | Medium | 8 | Kitman Labs, Hudl Statsbomb |
+| A model for each of the seven games (built, V1.65) | It learns from every scrim report how far the team is from a champion, what to practise first, and what an opponent usually does. | Large | 13, 15 |  |
 | Seven more SEA Games teams (built, V1.64) | Honor of Kings men and women, PUBG PC, Gran Turismo 7, E-Racing, Identity V and Arena of Valor. A team gets its pages the moment the calendar says that Indonesia enters. | Large | 5 |  |
 | Season calendar editor (built, V1.64) | Admins and the Head Coach add, move or cancel an event, and write down which SEA Games events Indonesia enters. Every countdown follows. | Small | 1, 5 |  |
 | Invites from the hub | Invite, choose the role and resend from Users & access, through our own email sender. | Medium | 3 |  |
@@ -101,8 +102,8 @@ basketball platform the idea is taken from (links in [HUB_V1_63.md](HUB_V1_63.md
 | Feature | What it does | Size | Checks | Pattern from |
 |---|---|---|---|---|
 | Athlete check-in on the phone | Five questions in under a minute, on the athlete's own account, with consent. Only the readiness staff see the answers. | Large | 10, 16 | Teamworks |
-| Match day without internet | The match-day pages are kept on the device before the match and send what was typed when the connection is back. | Medium | 17 |  |
-| Clips linked to a report | A video link with a time on each finding, so a player sees the moment and not only the note. | Medium | 13, 15 | Synergy, Hudl |
+| Match day without internet (built, V1.65) | The match-day pages are kept on the device before the match and send what was typed when the connection is back. | Medium | 17 |  |
+| Clips linked to a report (built, V1.65) | One link per game, pasted under its report. Key moments, findings and an opponent's habits then open at their minute in the video. | Medium | 13, 15 | Synergy, Hudl |
 
 ## Decisions that are not features
 

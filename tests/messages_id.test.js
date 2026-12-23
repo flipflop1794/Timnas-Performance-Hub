@@ -72,7 +72,9 @@ test('what the database and the server functions answer exists in Indonesian', (
 
 test('every message exists in Indonesian', () => {
   const all = messages(); assert.ok(all.length > 400, `${all.length} messages found`);
-  const known = (text) => [text, text.replace('at least one 3 played', 'at least one match played')].some((x) => tr(x) != null || dailyText(x, 'id') !== x);
+  const known = (text) => [text, text.replace('at least one 3 played', 'at least one match played')].some((x) => tr(x) != null || dailyText(x, 'id') !== x) || inGame(text);
+  // "3paste the link" is "Game 2: paste the link": the game stands before the sentence.
+  const inGame = (text) => /^3[a-z]/.test(text) && tr(`Game 2: ${text.slice(1)}`) !== `Game 2: ${text.slice(1)}`;
   const missing = all.filter(({ text }) => !INSIDE.test(text) && !known(text));
   assert.deepEqual([...new Set(missing.map((m) => `${m.file}:${m.line} ${m.text}`))], []);
 });

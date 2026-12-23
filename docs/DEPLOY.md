@@ -85,7 +85,7 @@ too: press **Enable workflow** on the Actions page.
 4. Deploy the server functions and set their secrets again (docs/HUB_V1_13.md, steps 2–3; docs/HUB_V1_51.md, step 2 for Whoop).
 5. Vercel → Environment Variables: the new `SUPABASE_URL` and `SUPABASE_ANON_KEY`, then redeploy.
 
-Drill, 23 December 2026: 36,650 made-up rows in 55 tables, Postgres 17. Copied in 2 seconds, restored and compared in 8.
+Drill, 23 December 2026: 36,648 made-up rows in 55 tables, Postgres 17. Copied in 2 seconds, restored and compared in 8.
 
 **Not in a backup:** the screenshot files (the games read from them are in it), the secrets of the server functions, and the
 settings made in the Supabase and Vercel dashboards.

@@ -122,6 +122,8 @@ export function csRounds(o) {
 // coin throws would, so three rounds count as two.
 const SCATTER = 1.5;
 const SHARES = { fk: ['fk', 'total'], conv: ['fkw', 'fk'], sal: ['saved', 'lost'], ct: ['ctw', 'ctr'], t: ['tw', 'tr'] };
+// The share of one map alone, for the clips (null: not noted).
+export function shareIn(f, o) { const c = csRounds(o); const [a, b] = SHARES[f.k] || []; return c && a && c[a] != null && c[b] ? c[a] / c[b] : null; }
 function shareOf(f, obs, prior) {
   const [a, b] = SHARES[f.k]; let k = 0; let n = 0; let maps = 0;
   for (const o of obs) { const c = csRounds(o); if (c && c[a] != null && c[b]) { k += c[a]; n += c[b]; maps++; } }

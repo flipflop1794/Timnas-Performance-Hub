@@ -65,7 +65,7 @@ test('every one of them brings what a team page needs, and all of it exists in I
 const R = (x) => ({ date: '2026-12-22', by: 'Coach A', partner: 'Team X', adjust: 'Start in time', focus: '', worked: '', failed: '', ...x });
 test('racing is reported in races and points, in both languages', () => {
   applySeason(entries('enter')); const r = scrimReport(R({ title: 'Gran Turismo 7', played: '3', points: '30', avgPlacement: '2.3', chicken: '1' }), '2026-12-23');
-  assert.equal(r.result.unit, 'races'); assert.equal(resultText(r.result), '30 pts in 3 races, avg place 2.3, 1 win'); assert.equal(tr(resultText(r.result)), '30 poin dalam 3 balapan, rata-rata posisi 2.3, 1 menang'); assert.equal(unitOf('E-Racing', 1), 'race');
+  assert.equal(r.result.unit, 'races'); assert.equal(resultText(r.result), '30 pts in 3 races, avg place 2.3, 1 win'); assert.equal(tr(resultText(r.result)), '30 poin dalam 3 balapan, rata-rata posisi 2,3, 1 menang'); assert.equal(unitOf('E-Racing', 1), 'race');
   assert.match(reportWhatsApp(r, 'id'), /30 poin dari 3 balapan/); assert.deepEqual(lastResults([r], 'Gran Turismo 7').map((x) => [x.k, x.points, x.result]), [['p', 10, '30 / 3']]);
   for (const [x, re, id] of [[{ played: '', points: '10' }, /number of races is required/, 'Jumlah balapan wajib diisi (minimal 1).'], [{ played: '2', points: '10', chicken: '3' }, /Wins \(3\) cannot be more than races played \(2\)/, 'Kemenangan (3) tidak boleh lebih dari jumlah balapan (2).']]) {
     assert.throws(() => scrimReport(R({ title: 'E-Racing', ...x }), '2026-12-23'), (e) => re.test(e.message) && tr(e.message) === id, e => e); }

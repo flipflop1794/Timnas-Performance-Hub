@@ -46,7 +46,7 @@ test('CS2 report: taps are kept with their map, checked against the score, survi
   await p.click('[data-report-save="CS2"]'); await until(() => B.tables.scrim_reports.length);
   const rep = B.tables.scrim_reports[0].data;
   assert.deepEqual(plain(rep.rows[0].m), { p1: 'us', start: 'T', fk: 12, fkl: 3 }); assert.equal('m' in rep.rows[1], false, 'a map without taps stays as it was');
-  await until(() => /Key moments \(1 of 2\)/.test(p.text())); assert.match(p.text(), /Map 1\s*First pistol round: Us\. We started on: T\. Rounds with our first kill: 12\. Of those, rounds lost: 3\./);
+  await until(() => p.d.querySelector('.rg')); const maps = [...p.d.querySelectorAll('.rg>li')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()); assert.equal(maps.length, 2); assert.match(maps[0], /^WMap 1Mirage, 13-9 First pistol round us We started on T Rounds with our first kill 12 Of those, rounds lost 3$/); assert.match(maps[1], /^LMap 2Inferno, 7-13$/, 'a map without taps shows its score alone');
   await p.click(`[data-rp-edit="${rep.id}"]`); await sleep(120);
   assert.equal(p.d.querySelector('[data-km-for="rpr-CS2-0-m"][data-km="p1"][data-v="us"]').getAttribute('aria-pressed'), 'true', 'editing shows the taps again');
   await p.tap('rpr-CS2-1-m', 'p1', 'them'); await p.click('[data-report-save="CS2"]'); await until(() => B.tables.scrim_reports[0].data.rows[1].m);
@@ -75,7 +75,7 @@ test('MLBB: the check screen keeps the taps with the game, and a correction keep
   p.set('cg-MLBB-po', 'FP'); await p.click('[data-cap-confirm="MLBB"]');
   p.set('rp-MLBB-partner', 'Partner Q'); p.set('rp-MLBB-adjust', 'Vision before lord'); await p.click('[data-report-save="MLBB"]'); await until(() => B.tables.scrim_games.length);
   assert.deepEqual(plain(B.tables.scrim_games[0].data.moments), { gold8: 'behind', lord1: 'us' }, B.tables.scrim_games.length ? '' : p.text().slice(-400));
-  await until(() => /Key moments \(1 of 1\)/.test(p.text())); assert.match(p.text(), /Game 1\s*Gold at 8:00: Behind\. First lord: Us\./);
+  await until(() => p.d.querySelector('.rg-m')); assert.equal(p.d.querySelector('.rg-m').textContent.replace(/\s+/g, ' ').trim(), 'Gold at 8:00 behind First lord us');
   await p.click('[data-cap-fix]'); await until(() => p.d.getElementById('cg-MLBB-m'));
   assert.equal(p.d.querySelector('[data-km-for="cg-MLBB-m"][data-km="lord1"][data-v="us"]').getAttribute('aria-pressed'), 'true');
   await p.tap('cg-MLBB-m', 'gold8', 'even'); await p.click('[data-cap-confirm="MLBB"]'); await until(() => B.tables.scrim_games.length > 1);

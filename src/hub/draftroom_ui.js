@@ -7,9 +7,9 @@ import { fieldOf } from '../core/workspace.js';
 import { owner, TITLES as WEC_TITLES } from '../core/staff.js';
 import * as D from '../core/draftroom.js';
 import { heroKey, heroPic } from './hero_pic.js';
+import { COLL } from './draft_records.js';
 
 const SECTIONS = [['mock', 'Mock draft'], ['book', 'Draft books'], ['pools', 'Hero pools'], ['patterns', 'Draft patterns'], ['drills', 'Drills'], ['pro', 'Pro games']];
-const COLL = { pools: 'draft_pools', books: 'draft_books', mocks: 'mock_drafts', drills: 'draft_drills', pro: 'pro_games' };
 const RESULT = { win: ['Win', 'Menang'], loss: ['Loss', 'Kalah'], 'not played': ['Not played', 'Tidak dimainkan'] };
 const cap = (x) => String(x || '').replace(/^./, (c) => c.toUpperCase());
 const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
@@ -18,7 +18,6 @@ const mmss = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) 
 export function draftRoomUi(ctx) {
   const { S, esc, tag, banner, setMsg, val, render, meName, sid, HUB_USER = null, CAN_APPROVE = true } = ctx;
   S.dr ||= { section: {}, mock: {}, drill: {}, proPreview: {} };
-  for (const k of Object.keys(COLL)) S[`dr_${k}`] ||= [];
   const H = (title) => heroesFor(title);
   const known = ctx.pictures ? new Set(H('MLBB').names.map(heroKey)) : null;                 // portraits come with the website
   const T = (en, id) => (S.lang === 'id' ? id : en);
@@ -285,13 +284,5 @@ export function draftRoomUi(ctx) {
     if (e.key === 'Enter' && e.target.id === 'drDrillHero') { e.preventDefault(); document.querySelector('[data-dr-answer]')?.click(); return true; }
     return false;
   }
-  function subscribe(db) {
-    for (const [k, c] of Object.entries(COLL)) db.collection(c).onSnapshot((snap) => { S[`dr_${k}`] = snap.docs.map((x) => x.data()).filter((x) => x?.origin === 'operational'); render(); }, () => {});
-  }
-  // For the opponent card and the runbook: the approved (or latest) book for an opponent.
-  function bookFor(title, opponent) {
-    const b = mine('books', title).find((x) => x.opponent === opponent);
-    return b ? { status: b.status, version: b.version, approvedBy: b.approvedBy, bans: b.bans, protect: b.protect, flex: b.flex, blue: b.blue, red: b.red } : null;
-  }
-  return { page, onClick, onChange, onKey, subscribe, bookFor, startTicker };
+  return { page, onClick, onChange, onKey, startTicker };
 }

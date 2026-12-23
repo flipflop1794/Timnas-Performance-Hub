@@ -396,20 +396,18 @@ export function captureUi(ctx) {
       for (const [k, v] of Object.entries(p.stats)) if (q.stats[k] !== v) out.push(`${who} ${k} ${q.stats[k] ?? '—'} → ${v ?? '—'}`); });
     return out.length ? out.slice(0, 8).join('; ') + (out.length > 8 ? `; +${out.length - 8} more` : '') : 'no value changed';
   }
-  // Under a saved report: its games, each with a Fix button.
+  // Under a saved report: its games from the screenshots or the Scrim Log form, each with a Fix button (src/hub/report_games.js).
   function reportGames(r) {
     if (!gameOf(r.title)) return '';
-    const gs = gamesOf(r.title).filter((g) => g.reportId === r.id).sort((a, b) => a.gameNo - b.gameNo);
-    if (!gs.length) return '';
-    const fixed = S.games.filter((g) => g.reportId === r.id && g.supersedes).length;
-    const kda = (p) => (p.stats?.kills == null ? '' : ` <span class="note">${p.stats.kills}/${p.stats.deaths ?? '—'}/${p.stats.assists ?? '—'}</span>`);
+    const gs = gamesOf(r.title).filter((g) => g.reportId === r.id).sort((a, b) => a.gameNo - b.gameNo); if (!gs.length) return '';
+    const T = (en, id) => (S.lang === 'id' ? id : en); const SIDE = { blue: ['blue side', 'sisi biru'], red: ['red side', 'sisi merah'] };
     const ourPicks = (g) => { const d = (g.draft || []).filter((a) => a.team === 'ours' && a.action === 'pick'); const rows = g.players.filter((p) => p.team === 'ours'); return d.length ? d.map((a) => rows.find((p) => p.hero === a.hero)).filter(Boolean) : rows; };
-    const bans = (g, team) => (g.draft || []).filter((a) => a.team === team && a.action === 'ban').map((a) => esc(a.hero)).join(', ');
-    const km = ctx.moments ? ctx.moments().onReport(r.title, gs.map((g) => ({ label: `Game ${g.gameNo}`, m: g.moments }))) : '';
-    if (isScrimLog(r.title)) {
-      return `<div class="tw"><table class="repgames"><thead><tr><th>Game</th><th>Side</th><th>Map</th><th>Result</th><th>Time</th><th>Our picks (P1–P5)</th><th>Bans: ours / theirs</th><th>Notes</th>${S.mode === 'demo' ? '' : '<th><span class="vh">Action</span></th>'}</tr></thead><tbody>${gs.map((g) => `<tr><td>${g.gameNo}</td><td>${esc(g.pickOrder || '—')}</td><td>${esc(g.mapVariant || '—')}</td><td>${g.result === 'win' ? 'W' : 'L'}</td><td>${esc(durationText(g.durationS))}</td><td>${ourPicks(g).map((p) => `${esc(p.hero)} <span class="note" data-no-tr>(${esc(p.player || '—')})</span>${kda(p)}`).join(', ')}</td><td class="note">${bans(g, 'ours') || '—'} / ${bans(g, 'partner') || '—'}</td><td class="note">${esc(g.notes || '')}${g.vod ? ` <a href="${esc(g.vod)}" target="_blank" rel="noopener noreferrer">VOD</a>` : ''}</td>${S.mode === 'demo' ? '' : `<td><button type="button" class="linkbtn" data-cap-fix="${esc(`${g.title}|${g.id}`)}">Fix</button></td>`}</tr>`).join('')}</tbody></table></div>${km}${fixed ? `<p class="note">${fixed} game version(s) corrected; earlier versions are kept in the history.</p>` : ''}`;
-    }
-    return `<div class="tw"><table class="repgames"><thead><tr><th>Game</th><th>Result</th><th>Time</th><th>Our heroes (K/D/A)</th>${S.mode === 'demo' ? '' : '<th><span class="vh">Action</span></th>'}</tr></thead><tbody>${gs.map((g) => `<tr><td>${g.gameNo}${g.mapSide ? ` <span class="note">${esc(g.mapSide)}</span>` : ''}</td><td>${g.result === 'win' ? 'W' : 'L'}</td><td>${esc(durationText(g.durationS))}</td><td>${g.players.filter((p) => p.team === 'ours').map((p) => `${esc(p.hero)}${kda(p)}`).join(', ')}</td>${S.mode === 'demo' ? '' : `<td><button type="button" class="linkbtn" data-cap-fix="${esc(`${g.title}|${g.id}`)}">Fix</button></td>`}</tr>`).join('')}</tbody></table></div>${km}${fixed ? `<p class="note">${fixed} game version(s) corrected; earlier versions are kept in the history.</p>` : ''}`;
+    const bans = (g, team) => (g.draft || []).filter((a) => a.team === team && a.action === 'ban').map((a) => a.hero).join(', ');
+    const list = gs.map((g) => ({ no: g.gameNo, result: g.result, m: g.moments, note: g.notes || '', vod: g.vod || '', ours: bans(g, 'ours'), theirs: bans(g, 'partner'), fix: S.mode === 'demo' ? '' : `${g.title}|${g.id}`,
+      facts: [g.durationS ? durationText(g.durationS) : '', g.pickOrder || '', g.mapSide ? T(...(SIDE[g.mapSide] || [g.mapSide, g.mapSide])) : '', g.mapVariant && g.mapVariant !== 'Default Map' ? g.mapVariant : ''],
+      picks: ourPicks(g).map((p) => ({ hero: p.hero, player: p.player, kda: p.stats?.kills == null ? '' : `${p.stats.kills}/${p.stats.deaths ?? '–'}/${p.stats.assists ?? '–'}` })) }));
+    const fixed = S.games.filter((g) => g.reportId === r.id && g.supersedes).length;
+    return `${ctx.gameBlocks(r, list)}${fixed ? `<p class="note">${fixed} game version(s) corrected; earlier versions are kept in the history.</p>` : ''}`;
   }
 
   // ---------------------------------------------------------------- debrief dump
@@ -525,7 +523,7 @@ export function captureUi(ctx) {
     const on = !!ai();
     const card = (x) => `<div class="obj"><header><div><span class="note">${esc(x.period)} · ${esc(dayAt(x.createdAt))} · ${esc(x.kind)}${x.lowSample ? ' · early sign' : ''} · sample ${x.sampleN} game${x.sampleN === 1 ? '' : 's'}</span><h3>${esc(x.claim)}</h3></div>${tag(x.status === 'useful' || x.status === 'promoted' ? 'c-Verified' : x.status === 'wrong' ? 'c-Blocked' : x.status === 'known' ? 'k-observed' : 'c-Low', x.status === 'new' ? 'to review' : x.status)}</header>
       ${x.why ? `<p><b>Why it matters:</b> ${esc(x.why)}</p>` : ''}
-      <details><summary class="note">The numbers behind it</summary><ul class="plain">${x.facts.map((f) => `<li>${esc(f.label)}: ${f.won != null ? `${f.won}-${f.lost} (${f.winRate}%) in ${f.n} games` : f.count != null ? `${f.count} of ${f.n} drafts (${f.share}%)` : `${f.n} games; K ${f.kills ?? '—'} / D ${f.deaths ?? '—'} / A ${f.assists ?? '—'}${f.deathsInLosses != null ? `; deaths ${f.deathsInWins ?? '—'} in wins vs ${f.deathsInLosses} in losses` : ''}`}${f.lowSample ? ' — low sample' : ''}</li>`).join('')}</ul></details>
+      <details><summary class="note">The numbers behind it</summary><ul class="plain">${x.facts.map((f) => `<li>${esc(f.label)}: ${f.won != null ? `${f.won}-${f.lost} (${f.winRate}%) in ${f.n} games` : f.count != null ? `${f.count} of ${f.n} drafts (${f.share}%)` : `${f.n} games; K ${f.kills ?? '—'} / D ${f.deaths ?? '—'} / A ${f.assists ?? '—'}${f.deathsInLosses != null ? `; deaths ${f.deathsInWins ?? '—'} in wins vs ${f.deathsInLosses} in losses` : ''}`}${f.lowSample ? ' — low sample' : ''}</li>`).join('')}</ul>${ctx.gameList?.(title, x.games || []) || ''}</details>
       ${x.status !== 'new' ? `<p class="note">Marked ${esc(x.status)} by ${esc(x.statusBy)}, ${esc(dayAt(x.statusAt))}${x.promotedTo ? ` · proposal ${esc(x.promotedTo)}` : ''}</p>` : ''}
       ${x.status === 'promoted' ? '' : `<div class="toolbar">${['useful', 'known', 'wrong'].filter((s) => s !== x.status).map((s) => `<button class="btn small" type="button" data-pat-mark="${esc(`${x.id}|${s}`)}">${s === 'useful' ? 'Useful' : s === 'known' ? 'Already known' : 'Wrong'}</button>`).join('')}<span class="msg" id="patMsg-${x.id}"></span></div>
       <details><summary class="note">Turn into a coaching proposal</summary><div class="form"><label class="field" for="patD-${x.id}">Drill<input type="text" id="patD-${x.id}" value="${esc(x.why)}"></label><label class="field" for="patS-${x.id}">Success criterion (measurable)<input type="text" id="patS-${x.id}" placeholder="e.g. Win 3 of the next 5 games over 20 min"></label></div>

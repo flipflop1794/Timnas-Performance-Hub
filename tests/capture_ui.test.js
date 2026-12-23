@@ -92,7 +92,7 @@ test('without the website AI, games are typed the Scrim Log way and still feed t
   // A report without games is refused; with the game it saves 1-0 and lists the game the Scrim Log way.
   h.fillReport('ONIC'); await h.click('[data-report-save="MLBB"]');
   assert.match(h.d.getElementById('rpMsg-MLBB').textContent, /Report saved \(1-0 vs ONIC, 1 game/);
-  assert.match(h.text(), /Fanny \/ Ling/, 'bans: ours / theirs'); assert.match(h.text(), /Lord fight telat/);
+  assert.match(h.text(), /Our bans: Fanny\. Their bans: Ling\./); assert.match(h.text(), /Lord fight telat/);
   h.fillReport('RRQ'); await h.click('[data-report-save="MLBB"]');
   assert.match(h.d.getElementById('rpMsg-MLBB').textContent, /Add at least one game/);
 });

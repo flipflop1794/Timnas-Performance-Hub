@@ -3,6 +3,7 @@
 // is compared with, and small samples are left out rather than guessed.
 import { STAT_DEFS, latestGames, durationText } from './capture.js';
 import { tagsOf, weaknessCounts } from './weakness.js';
+import { readVideo, videoAt, ownVideos } from './video.js';
 import { rivalsOf } from './competitors.js';
 import { REPORT_TITLES, resultText, withRating } from './reports.js';
 import { hasContactNumber } from './pii.js';
@@ -67,11 +68,11 @@ const TIME = /^(\d{1,2}:)?\d{1,2}:\d{2}$/;
 export const toSeconds = (t) => String(t).split(':').map(Number).reduce((a, x) => a * 60 + x, 0);
 export function ownVod(x) {
   need(REPORT_TITLES.includes(x.title), 'Pick a title.');
-  need(/^https?:\/\/\S+$/.test((x.url || '').trim()), 'A full video link (https://…) is required.');
+  const link = readVideo(x.url);
   need(x.event && x.event.trim(), 'Say which game it is (e.g. "Scrim vs Team X, game 2").');
   need(/^\d{4}-\d{2}-\d{2}$/.test(x.date || ''), 'Date is required (YYYY-MM-DD).');
   need(x.by && x.by.trim(), 'Who added it is required.');
-  return { id: `OV-${x.date.replace(/-/g, '')}-${Math.random().toString(36).slice(2, 7)}`, kind: 'own', title: x.title, nation: '', url: x.url.trim(), event: x.event.trim(), date: x.date,
+  return { id: `OV-${x.date.replace(/-/g, '')}-${Math.random().toString(36).slice(2, 7)}`, kind: 'own', title: x.title, nation: '', url: link.url, start: link.start || 0, event: x.event.trim(), date: x.date,
     reportId: x.reportId || '', marks: [], by: x.by.trim(), reviewed: false, origin: 'operational', added: localDay() };
 }
 export function addMark(v, x) {
@@ -85,18 +86,14 @@ export function addMark(v, x) {
   need(x.by && x.by.trim(), 'Who marked it is required.');
   return { ...v, marks: [...(v.marks || []), { t: String(x.t).trim(), player: x.player.trim(), tag: x.tag, note, by: x.by.trim(), at: new Date().toISOString() }] };
 }
-// A link that opens the video at the mark (YouTube and Twitch understand t=).
-export function clipUrl(url, t) {
-  const s = toSeconds(t);
-  try { const u = new URL(url); if (/youtu\.?be|youtube\.com|twitch\.tv/.test(u.hostname)) { u.searchParams.set('t', /twitch/.test(u.hostname) ? `${s}s` : String(s)); return u.toString(); } } catch { /* not a URL */ }
-  return url;
-}
+// A link that opens the video at the mark, where the player can (src/core/video.js).
+export const clipUrl = (url, t) => videoAt(url, toSeconds(t));
 // Recurring themes: the same label for the same player (or the team) marked THEME_AT+ times in at least two
 // different games within the window.
 export const THEME_AT = 3;
 export function vodThemes(vods, title, asOf = localDay(), days = 28) {
   const from = shiftDay(asOf, -(days - 1));
-  const mine = vods.filter((v) => v.kind === 'own' && v.title === title && v.date >= from && v.date <= asOf);
+  const mine = ownVideos(vods, title).filter((v) => v.date >= from && v.date <= asOf);
   const groups = {};
   for (const v of mine) for (const m of v.marks || []) {
     const k = `${m.player}|${m.tag}`;

@@ -114,7 +114,7 @@ export const pageRules = (tr) => {
   const dota = (s) => { const x = String(s).replace(/\.$/, ''); return f(x); };
   return [
     // patterns, trends, reports
-    [/^(\d+) pts in (\d+) (match|race)(?:es|s)?(?:, avg place ([\d.]+))?(?:, (\d+) wins?)?$/, (m, p, n, u, a, w) => `${p} poin dalam ${n} ${u === 'race' ? 'balapan' : 'pertandingan'}${a ? `, rata-rata ${u === 'race' ? 'posisi' : 'peringkat'} ${a}` : ''}${w ? `, ${w} menang` : ''}`],
+    [/^(\d+) pts in (\d+) (match|race)(?:es|s)?(?:, avg place ([\d.]+))?(?:, (\d+) wins?)?$/, (m, p, n, u, a, w) => `${p} poin dalam ${n} ${u === 'race' ? 'balapan' : 'pertandingan'}${a ? `, rata-rata ${u === 'race' ? 'posisi' : 'peringkat'} ${a.replace('.', ',')}` : ''}${w ? `, ${w} menang` : ''}`],
     [/^Wins \((\d+)\) cannot be more than (matches|races) played \((\d+)\)\.$/, (m, w, u, n) => `Kemenangan (${w}) tidak boleh lebih dari jumlah ${u === 'races' ? 'balapan' : 'match'} (${n}).`],
     [/^Scoring: ([\d-]+) for places 1 to 8, then 0; \+1 per elimination\.$/, 'Poin: $1 untuk peringkat 1 sampai 8, lalu 0; +1 per eliminasi.'],
     [/^Played on (blue|red|radiant|dire) side$/i, (m, s) => `Main di sisi ${s}`], [/^under (\d+) games$/, 'kurang dari $1 game'], [/^Games under (\d+) min$/, 'Game di bawah $1 menit'], [/^Games over (\d+) min$/, 'Game di atas $1 menit'], [/^Games (\d+[–-]\d+) min$/, 'Game $1 menit'], [/^Games (\d+)\+ min$/, 'Game $1+ menit'],

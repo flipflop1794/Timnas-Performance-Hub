@@ -9,6 +9,7 @@ import * as X from '../core/model_text.js';
 import { niceDay } from '../core/dates.js';
 import { opponentsUi } from './opponents_ui.js';
 import { roadUi } from './road_ui.js';
+import { videoUi } from './video_ui.js';
 
 export { hasModel, MODEL_TITLES };
 export function modelUi(ctx) {
@@ -31,6 +32,8 @@ export function modelUi(ctx) {
   const examOf = (title) => more(title, 'exam', (m) => exam(title, m.model.obs));
   const weekOf = (title) => more(title, 'week', (m) => sinceLast(title, m.data, { asOf: today(), model: m.model }));
   const patternsOf = (title) => more(title, 'patterns', (m) => patterns(m.model));
+
+  const VD = videoUi({ ...ctx, modelOf: (title) => of(title).model });
 
   // ---------------------------------------------------------------- small pictures
   // One square per game: filled = won. Up to 40 games; more become a bar.
@@ -87,7 +90,7 @@ export function modelUi(ctx) {
     : `<p>${esc(t2(f.why))} ${T(`For an average team, a champion's level here is worth ${top}.`, `Untuk tim rata-rata, mencapai tingkat juara di sini bernilai ${top}.`)}</p>
         <p class="note">${model.own.games ? T(`The model has seen our results, but not yet how the ${X.unitWord(model.unit, 2, l)} went. Tap the key moments of ${MIN_OWN} ${X.unitWord(model.unit, 2, l)} and it answers for our team.`, `Model sudah melihat hasil kita, tapi belum tahu jalannya ${model.unit}. Ketuk momen kunci di ${MIN_OWN} ${model.unit} dan jawabannya menjadi untuk tim kita.`)
       : T('The model has not seen our team yet. The first scrim report teaches it.', 'Model belum pernah melihat tim kita. Laporan scrim pertama yang akan mengajarinya.')}</p>`}
-      ${rows ? groups(model, rows) : ''}${known ? `<p class="note">${esc(t2(f.why))}</p>` : ''}
+      ${rows ? groups(model, rows) : ''}${known ? `<p class="note">${esc(t2(f.why))}</p>${VD.behind(model, f, { ask: true })}` : ''}
       ${!known && can ? `<div class="toolbar">${withoutMoments(model, 1).length ? `<button type="button" class="btn" data-md-go="mdLater-${sid(model.title)}">${T('Tap key moments of saved games', 'Ketuk momen kunci game yang sudah tersimpan')}</button>` : `<a class="btn" href="#${esc(ctx.reportTab(model.title))}">${T('File a scrim report', 'Isi laporan scrim')}</a>`}</div>` : ''}
       <div class="h3">${T('How to practise it', 'Cara melatihnya')}</div>${drillsOf(model, f)}</div>`;
   }
@@ -98,7 +101,7 @@ export function modelUi(ctx) {
       return `<details class="mrow"><summary><span class="nm"><b>${esc(X.nameOf(f, l))}</b><small>${f.measured ? esc(X.basisText(model, f, l)) : esc(T(`not measured yet, ${f.us?.games || 0} of ${f.type === 'share' ? 3 : MIN_OWN} ${u}`, `belum terukur, ${f.us?.games || 0} dari ${f.type === 'share' ? 3 : MIN_OWN} ${u}`))}</small></span>
         ${lane(model, f)}<span class="vl"><b>${f.measured ? X.oursText(f, l) : '–'}</b><small>${T('champion', 'juara')} ${X.levelText(f, f.champ.v, l)}</small></span><span class="st">${f.measured ? stateTag(f) : ''}${gain ? `<small>${esc(gain)}</small>` : ''}</span></summary>
         <div class="mdt"><p>${esc(t2(f.why))}</p>${rows.length ? groups(model, rows) : ''}${overTime(model, f)}${f.type === 'moment' ? `<p class="note">${esc(X.learnedText(model, f, l))}</p>` : ''}
-          ${f.late ? `<p class="note">${t2(X.LATE)}</p>` : ''}${champLine(f)}
+          ${f.late ? `<p class="note">${t2(X.LATE)}</p>` : ''}${champLine(f)}${f.measured && f !== model.first[0] ? VD.behind(model, f) : ''}
           <div class="h3">${T('How to practise it', 'Cara melatihnya')}</div>${drillsOf(model, f, 1, false)}</div></details>`; };
     return `<div class="panel"><h2>${T('Distance to a champion', 'Jarak ke tim juara')}</h2>
       <p class="note mkey"><span><i class="k-us"></i>${T('our level', 'tingkat kita')}</span><span><i class="k-rg"></i>${T('likely range', 'kisaran yang mungkin')}</span><span><i class="k-av"></i>${T('average team', 'tim rata-rata')}</span><span><i class="k-ln"></i>${T('champion', 'juara')}</span></p>
@@ -141,7 +144,7 @@ export function modelUi(ctx) {
   function patternPanel(model) {
     const l = lang(); const ps = patternsOf(model.title); const enough = model.ours.filter((o) => !o.bare).length >= 10;
     return `<div class="panel"><h2>${T('Patterns in our own games', 'Pola di game kita sendiri')}</h2>${ps.length ? `<ul class="mpat">${ps.map((p) => `<li><p><b>${esc(X.whenText(p, l))}</b> ${tag(p.good ? 'v-better' : 'v-worse', p.good ? T('better', 'lebih baik') : T('weaker', 'lebih lemah'))}${p.strong ? '' : ` <span class="note">${T('early sign', 'tanda awal')}</span>`}</p>
-        ${groups(model, [{ label: T('Then', 'Saat itu'), n: p.yes.n, won: p.yes.sum, pts: p.yes.sum, avg: p.yes.sum / p.yes.n }, { label: T('Otherwise', 'Selain itu'), n: p.no.n, won: p.no.sum, pts: p.no.sum, avg: p.no.sum / p.no.n }])}${adviceFor(p) ? `<p>${esc(t2(adviceFor(p)))}</p>` : ''}</li>`).join('')}</ul>`
+        ${groups(model, [{ label: T('Then', 'Saat itu'), n: p.yes.n, won: p.yes.sum, pts: p.yes.sum, avg: p.yes.sum / p.yes.n }, { label: T('Otherwise', 'Selain itu'), n: p.no.n, won: p.no.sum, pts: p.no.sum, avg: p.no.sum / p.no.n }])}${VD.pattern(model, p)}${adviceFor(p) ? `<p>${esc(t2(adviceFor(p)))}</p>` : ''}</li>`).join('')}</ul>`
       : `<p class="empty">${enough ? T('Nothing stands out: side, game number, partner, map, hero and length of the session make no visible difference yet.', 'Belum ada yang menonjol: sisi, urutan game, partner, map, hero, dan panjang sesi belum terlihat berpengaruh.') : T('Appears after ten games. The model then looks at side, game number, partner, map, hero, breaks and session length.', 'Muncul setelah sepuluh game. Model lalu melihat sisi, urutan game, partner, map, hero, jeda, dan panjang sesi.')}</p>`}
       <details class="howto"><summary>${T('How to read this', 'Cara membaca')}</summary><p class="note">${T('The partner\'s level is taken into account. With this many comparisons some turn up by chance: in made-up seasons without any pattern, every second report showed an early sign and one in twenty a clear one. Treat an early sign as a question to test in the next sessions.', 'Level partner sudah diperhitungkan. Dengan perbandingan sebanyak ini, sebagian muncul karena kebetulan: di musim buatan tanpa pola, tiap laporan kedua menampilkan satu tanda awal dan satu dari dua puluh menampilkan pola yang jelas. Anggap tanda awal sebagai pertanyaan untuk diuji di sesi berikutnya.')}</p></details></div>`;
   }
@@ -150,7 +153,7 @@ export function modelUi(ctx) {
   function laterPanel(model) {
     const l = lang(); const title = model.title; if (!ctx.canWrite(title) || !momentsOf(title).length) return ''; const list = withoutMoments(model, 3); if (!list.length) return ''; const all = withoutMoments(model, 999).length;
     return `<div class="panel" id="mdLater-${sid(title)}"><h2>${T('Teach it from games already saved', 'Ajari model dari game yang sudah tersimpan')}</h2><p class="note">${T(`${all} saved ${X.unitWord(model.unit, all, l)} without key moments. The newest first; leave out what nobody remembers.`, `${all} ${model.unit} tersimpan tanpa momen kunci. Yang terbaru di atas; lewati yang sudah tidak diingat.`)}</p>
-      ${list.map((o, i) => `<div class="mlat"><p><b>${esc(X.gameLabel(model, o, l))}</b> <span class="note">${o.map ? `${esc(o.map)}, ` : ''}${esc(X.resultWord(model, o, l))}</span></p>${moments().field(title, `mdL-${sid(title)}-${i}`, '', { open: true })}<input type="hidden" id="mdL-${sid(title)}-${i}-ref" value="${esc(o.id)}"></div>`).join('')}
+      ${list.map((o, i) => `<div class="mlat"><p><b>${esc(X.gameLabel(model, o, l))}</b> <span class="note">${o.map && o.map !== 'Default Map' ? `${esc(o.map)}, ` : ''}${esc(X.resultWord(model, o, l))}</span></p>${moments().field(title, `mdL-${sid(title)}-${i}`, '', { open: true })}<input type="hidden" id="mdL-${sid(title)}-${i}-ref" value="${esc(o.id)}"></div>`).join('')}
       <div class="toolbar"><button type="button" class="btn primary" data-md-later="${esc(title)}">${T('Save key moments', 'Simpan momen kunci')}</button><span class="msg" id="mdMsg-${sid(title)}" role="status"></span></div></div>`;
   }
 
@@ -164,7 +167,7 @@ export function modelUi(ctx) {
   }
 
   // ---------------------------------------------------------------- the two pages of one team: our own team, its opponents
-  const OP = opponentsUi(ctx, { squares, points, drillCard, entry: (title) => of(title) });
+  const OP = opponentsUi(ctx, { squares, points, drillCard, video: VD, entry: (title) => of(title) });
   // With the point and without it, counted from our own games: what a block is about.
   const evidence = (model, f) => { const l = lang(); if (f.type !== 'moment') return f.measured ? `<p>${esc(X.gapText(model, f, l))} ${esc(X.worthText(model, f, l))}</p><p class="note">${esc(t2(f.why))}</p>` : `<p class="note">${esc(t2(f.why))}</p>`;
     const rows = X.withRows(model, f, l).filter((r) => r.n); return `${rows.length ? groups(model, rows) : ''}<p class="note">${esc(t2(f.why))}</p>`; };
@@ -227,7 +230,7 @@ export function modelUi(ctx) {
 
   // ---------------------------------------------------------------- taps
   async function onClick(b) {
-    const d = b.dataset; if (d.mdPick || d.mrSave || d.mrOff) return OP.onClick(b); if (d.mdRoad) return RD.onClick(b);
+    const d = b.dataset; if (d.vdSave || d.vdCopy) return VD.onClick(b); if (d.mdPick || d.mrSave || d.mrOff) return OP.onClick(b); if (d.mdRoad) return RD.onClick(b);
     if (d.mdGo) { const el = document.getElementById(d.mdGo); const fold = el?.querySelector('details.fold'); if (fold) fold.open = true; el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); return true; }
     if (d.mdDrill) {
       const [title, f, i] = d.mdDrill.split('|'); const drill = drillsFor(title, f)[Number(i)]; const msg = `mdD-${sid(title)}-${f}-${i}`; if (!drill) return true; b.disabled = true;
@@ -243,5 +246,5 @@ export function modelUi(ctx) {
     }
     return false;
   }
-  return { page, rivalPage, overview, onClick, onChange: (el) => (el.dataset.mdRoad ? RD.onChange(el) : OP.onChange(el)), roadLine: (title) => RD.line(title, of(title)), say, dayLine, dayCard, suggest, block, lines, material, gaps, focusLine, facts: (title, name, language) => OP.facts(title, of(title), name, language), model: (title) => of(title).model, weekOf, patternsOf, titles: MODEL_TITLES };
+  return { page, rivalPage, overview, onClick, onChange: (el) => (el.dataset.mdRoad ? RD.onChange(el) : OP.onChange(el)), roadLine: (title) => RD.line(title, of(title)), say, dayLine, dayCard, suggest, block, lines, material, gaps, focusLine, facts: (title, name, language) => OP.facts(title, of(title), name, language), model: (title) => of(title).model, videos: (r) => VD.onReport(r), gameList: (title, ids) => VD.gameList(title, ids), linkOf: (r, no) => VD.linkOf(r, no), weekOf, patternsOf, titles: MODEL_TITLES };
 }
