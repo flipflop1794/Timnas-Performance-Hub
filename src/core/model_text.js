@@ -118,3 +118,31 @@ export function resultWord(model, o, lang) {
   if (o.us != null && o.them != null) return `${o.us}-${o.them}`;
   return o.y === 1 ? L(lang, 'won', 'menang') : o.y === 0 ? L(lang, 'lost', 'kalah') : L(lang, 'draw', 'seri');
 }
+
+// ---------------------------------------------------------------- opponents
+// "First lord: usually theirs, 14 of 16 matches"
+export function habitText(title, f, lang) {
+  const t = f.them; const def = f.type === 'moment' ? momentBy(title, f.k) : null; const name = nameOf(f, lang); const unit = unitWord('match', t.n, lang);
+  if (f.type === 'avg') return L(lang, `${name}: ${num(t.v, lang)} ${f.strong ? '(strong)' : f.weak ? '(weak)' : ''}`.trim(), `${name}: ${num(t.v, lang)} ${f.strong ? '(kuat)' : f.weak ? '(lemah)' : ''}`.trim());
+  if (f.type === 'share') return L(lang, `${name}: ${pct(t.v)}, ${t.k} of ${t.n} rounds`, `${name}: ${pct(t.v)}, ${t.k} dari ${t.n} ronde`);
+  if (def.kind === 'state') return L(lang, `${name}: ${f.strong ? 'usually theirs' : f.weak ? 'rarely theirs' : 'open'}, ahead ${t.has}, level ${t.even}, behind ${t.n - t.has - t.even}`, `${name}: ${f.strong ? 'biasanya milik mereka' : f.weak ? 'jarang milik mereka' : 'terbuka'}, unggul ${t.has}, imbang ${t.even}, tertinggal ${t.n - t.has - t.even}`);
+  const how = def.kind === 'flag' ? (f.strong ? ['almost always', 'hampir selalu'] : f.weak ? ['rarely', 'jarang'] : ['sometimes', 'kadang']) : f.strong ? ['usually theirs', 'biasanya milik mereka'] : f.weak ? ['rarely theirs', 'jarang milik mereka'] : ['open', 'terbuka'];
+  return L(lang, `${name}: ${how[0]}, ${num(t.k, lang)} of ${t.n} ${unit}`, `${name}: ${how[1]}, ${num(t.k, lang)} dari ${t.n} ${unit}`);
+}
+// What our side and theirs have done so far, under the bar of one point of the meeting.
+export function sidesText(model, r, name, lang) {
+  const { f, g } = r; const def = f.type === 'moment' ? momentBy(model.title, f.k) : null;
+  if (def?.kind === 'state') { const s = (x) => L(lang, `ahead ${x.has}, level ${x.even}, behind ${x.n - x.has - x.even}`, `unggul ${x.has}, imbang ${x.even}, tertinggal ${x.n - x.has - x.even}`); return `${L(lang, 'Us', 'Kita')}: ${r.known ? s(f.us) : L(lang, 'not measured, taken as average', 'belum terukur, dianggap rata-rata')}. ${name}: ${s(g.them)}.`; } const of = (x, k, u) => (f.type === 'share' ? pct(x.v) : `${num(x.k, lang)} ${L(lang, 'of', 'dari')} ${x.n}`); const ours = r.known ? of(f.us) : L(lang, 'not measured, taken as average', 'belum terukur, dianggap rata-rata');
+  return f.type === 'share' ? L(lang, `Ours: ${ours}. ${name}, ${low(nameOf(g, lang))}: ${of(g.them)}.`, `Kita: ${ours}. ${name}, ${low(nameOf(g, lang))}: ${of(g.them)}.`) : L(lang, `So far we had it in ${ours}, ${name} in ${of(g.them)}.`, `Sejauh ini kita mendapatkannya ${r.known ? 'di ' : ''}${ours}, ${name} di ${of(g.them)}.`);
+}
+// Who a point helps: by what it is worth in the game, so a clear split on something that hardly decides games says so.
+export const EDGE = { them: { en: 'Costs us', id: 'Merugikan kita' }, us: { en: 'In our favour', id: 'Menguntungkan kita' }, even: { en: 'Even', id: 'Seimbang' }, small: { en: 'Matters little', id: 'Dampaknya kecil' } };
+export const edgeOf = (r) => (r.edge <= -3 ? 'them' : r.edge >= 3 ? 'us' : Math.abs(r.p - r.mid) >= 0.1 ? 'small' : 'even');
+export function hitText(h, lang) {
+  const out = []; const m = h.moments;
+  if (m.n) out.push(L(lang, `Key moments: ${m.hit} of ${m.n} calls right. A coin gets ${num(m.simple, lang)}.`, `Momen kunci: ${m.hit} dari ${m.n} tebakan benar. Lempar koin dapat ${num(m.simple, lang)}.`));
+  if (h.picks.n) out.push(L(lang, `Picks: ${h.picks.hit} of ${h.picks.n} expected heroes were picked. The most common heroes of everybody else: ${h.picks.simple}.`, `Pick: ${h.picks.hit} dari ${h.picks.n} hero yang diduga memang di-pick. Hero yang paling umum di tim lain: ${h.picks.simple}.`));
+  if (h.bans.n) out.push(L(lang, `Bans: ${h.bans.hit} of ${h.bans.n} expected bans came. The most common bans of everybody else: ${h.bans.simple}.`, `Ban: ${h.bans.hit} dari ${h.bans.n} ban yang diduga memang terjadi. Ban yang paling umum di tim lain: ${h.bans.simple}.`));
+  return out;
+}
+export const heroText = (x, lang) => L(lang, `${x.n} of ${x.of}${x.known ? `, won ${num(x.won, lang)}` : ''}`, `${x.n} dari ${x.of}${x.known ? `, menang ${num(x.won, lang)}` : ''}`);

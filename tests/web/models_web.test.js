@@ -130,3 +130,35 @@ test('the overview shows a head coach all seven and a coach only their own; read
   p = await open(B, 'mlbb-model', 'en', boss.id); await until(() => /Practise first/.test(p.text())); assert.equal(p.d.querySelector('[data-md-drill]'), null); assert.equal(p.d.querySelector('[data-md-later]'), null);
   p = await open(B, 'mlbb-model', 'en', hc.id); await until(() => /Practise first/.test(p.text())); await p.click('#modeBtn'); await until(() => /learn from real records only/.test(p.text())); assert.ok(!/First lord/.test(p.text()));
 });
+
+// ---------------------------------------------------------------- opponents
+import { rivalGame } from '../../src/core/habits.js';
+const seen = (n, x) => Array.from({ length: n }, (_, i) => { const date = shift(today(), -20 + i); return { ...rivalGame({ title: 'MLBB', nation: 'Malaysia', vs: 'Myanmar', date, res: 'win', moments: { lord1: 'us', turtle1: 'them' }, picks: 'Fanny, Khufra', bans: 'Ling', by: 'Coach Rio', ...x }, new Date()), id: `RG-s${i}`, at: `${date}T10:00:00Z` }; });
+
+test('opponents: a match is added in a minute, the next game of the series follows, and it can be taken back', async () => {
+  const B = backend(); B.addUser(coach); const p = await open(B, 'mlbb-enemy'); await until(() => p.d.querySelector('[data-mr-save]')); const name = p.d.querySelector('[data-mr-save]').dataset.name; assert.match(p.text(), new RegExp(`No match of ${name} yet`)); assert.ok(p.d.querySelector('#mrForm-MLBB details').open, 'without matches the form is open');
+  const sel = p.d.querySelector('[data-md-opp]'); sel.value = 'Philippines'; sel.dispatchEvent(new p.w.Event('change', { bubbles: true })); await until(() => /Add a match of Philippines/.test(p.text())); assert.equal(p.d.querySelector('[data-md-opp]').value, 'Philippines');
+  await p.click('[data-mr-save]'); await until(() => /Did they win or lose/.test(p.text())); assert.equal(B.tables.scouting_notes.length, 0);
+  p.set('mr-MLBB-vs', 'Malaysia'); p.set('mr-MLBB-res', 'win'); p.set('mr-MLBB-first', 'FP'); p.set('mr-MLBB-date', shift(today(), -1)); p.set('mr-MLBB-event', 'Sample Cup'); await p.tap('mr-MLBB-m', 'lord1', 'us'); await p.tap('mr-MLBB-m', 'gold8', 'behind'); assert.match(p.d.querySelector('#mrForm-MLBB .km').textContent, /PhilippinesOpponent/, 'the taps carry the name of the team');
+  p.set('mr-MLBB-p0', 'Fanny'); p.set('mr-MLBB-p1', 'Lunox'); p.set('mr-MLBB-b0', 'Ling'); await p.click('[data-mr-save]'); await until(() => B.tables.scouting_notes.length); const r = B.tables.scouting_notes[0].data;
+  assert.deepEqual(plain({ kind: r.kind, nation: r.nation, vs: r.vs, event: r.event, result: r.result, first: r.first, moments: r.moments, picks: r.picks, bans: r.bans, by: r.by }), { kind: 'rival_game', nation: 'Philippines', vs: 'Malaysia', event: 'Sample Cup', result: 'win', first: 'FP', moments: { gold8: 'behind', lord1: 'us' }, picks: ['Fanny', 'Lunox'], bans: ['Ling'], by: 'Coach Rio' });
+  await until(() => /Saved\. The next game/.test(p.text())); assert.equal(p.d.getElementById('mr-MLBB-vs').value, 'Malaysia'); assert.equal(p.d.getElementById('mr-MLBB-event').value, 'Sample Cup'); assert.equal(p.d.getElementById('mr-MLBB-res').value, ''); assert.equal(p.d.getElementById('mr-MLBB-p0').value, ''); assert.equal(p.d.querySelectorAll('#mrForm-MLBB [aria-pressed="true"]').length, 0);
+  await until(() => /1 match seen/.test(p.text())); assert.match(p.text(), /1 match seen, they won 1 of 1/); assert.equal(p.d.getElementById('mr-MLBB-vs').value, 'Malaysia', 'also after the page has the new match'); await p.click('[data-mr-off]'); await until(() => B.tables.scouting_notes[0].data.retired); await until(() => /No match of Philippines yet/.test(p.text()));
+});
+
+test('opponents: habits, the meeting with us and the check, in Indonesian; the drill goes into the plan', async () => {
+  const B = backend(); B.addUser(coach); season(B, mlbbSessions({ sessions: 8, end: shift(today(), -1), get: { lord1: 0.25 } })); for (const n of seen(12)) put(B, 'scouting_notes', n);
+  const p = await open(B, 'mlbb-enemy', 'id'); await until(() => /Jika bertemu Malaysia/.test(p.text())); const s = p.text(); assert.match(s, /Paling berbahaya di sini: lord pertama/); assert.match(s, /Lord pertama: biasanya milik mereka, 12 dari 12 match/); assert.match(s, /Turtle pertama: jarang milik mereka, 0 dari 12 match/); assert.match(s, /Fanny12 dari 12, menang 12|Fanny 12 dari 12, menang 12/); assert.match(s, /Momen kunci: \d+ dari \d+ tebakan benar/); assert.ok(!/undefined|NaN|null/.test(s));
+  const bar = p.d.querySelector('.mduel .dbar'); assert.match(bar.getAttribute('aria-label'), /^kita \d+%, Malaysia \d+%$/); assert.ok(p.d.querySelector('[data-md-drill="MLBB|lord1|0"]'));
+  assert.ok(p.d.querySelector('.subnav a[href="#mlbb-model"]')); assert.equal(p.d.querySelector('#tabs [aria-current="page"]').textContent, 'Model AI', 'the page belongs to the model tab');
+});
+
+test('an official match against Indonesia, noted from their side, is a game of our own model', async () => {
+  const B = backend(); B.addUser(coach); for (const n of seen(5, { vs: 'Indonesia', res: 'loss' })) put(B, 'scouting_notes', n); const p = await open(B, 'mlbb-model'); await until(() => /5 games with key moments, 5 with a result/.test(p.text())); assert.match(p.text(), /First lord\s*0 of 5 games/);
+});
+
+test('PUBG Mobile: the teams of the logged lobbies are listed with their points', async () => {
+  const B = backend(); B.addUser(coach); const rows = []; for (let i = 0; i < 4; i++) [['INA', 3, 5], ['MGL', 1, 9], ['THA', 10, 2]].forEach(([team, placement, elims]) => rows.push({ match_id: `m${i}`, date: shift(today(), -5 + i), team, placement, elims, drop_contested: 0, vehicle_by_3min: 1, zone_entry: 'early', map: 'Erangel' }));
+  B.tables.pubgm_logs.push({ id: 'l1', title: 'PUBG Mobile', data: { kind: 'matches', rows, origin: 'operational' }, created_by: 'u-x', created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z' });
+  const p = await open(B, 'pubgm-enemy'); await until(() => /Teams of the lobby/.test(p.text())); assert.match(p.text(), /MGL\s*19/); await p.click('[data-md-pick="PUBG Mobile|THA"]'); await until(() => /Add a match of THA/.test(p.text())); assert.ok(!p.d.getElementById('mr-PUBG_Mobile-vs'), 'a lobby has no single opponent');
+});

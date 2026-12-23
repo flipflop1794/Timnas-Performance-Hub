@@ -7,6 +7,7 @@ import { momentsOf, momentBy, momentNote } from '../core/moments.js';
 import { drillsFor, drillBlock, adviceFor, trained } from '../core/drills.js';
 import * as X from '../core/model_text.js';
 import { niceDay } from '../core/dates.js';
+import { opponentsUi } from './opponents_ui.js';
 
 export { hasModel, MODEL_TITLES };
 export function modelUi(ctx) {
@@ -150,13 +151,17 @@ export function modelUi(ctx) {
       <p class="note">${T('"Starting guess" means nobody publishes this number. The model gives it a wide range, and our own games replace it first.', '"Tebakan awal" berarti tidak ada yang mempublikasikan angka ini. Model memberinya rentang yang lebar, dan game kita sendiri yang pertama menggantikannya.')}</p></details></div>`;
   }
 
-  // ---------------------------------------------------------------- the page of one team
+  // ---------------------------------------------------------------- the two pages of one team: our own team, its opponents
+  const OP = opponentsUi(ctx, { squares, points, drillCard, entry: (title) => of(title) });
+  const nav = (title, here) => `<nav class="subnav" aria-label="${T('AI model', 'Model AI')}"><a href="#${esc(ctx.modelTab(title))}"${here === 'us' ? ' aria-current="page"' : ''}>${T('Our team', 'Tim kita')}</a><a href="#${esc(ctx.enemyTab(title))}"${here === 'them' ? ' aria-current="page"' : ''}>${T('Opponents', 'Lawan')}</a></nav>`;
+  const REAL_ONLY = () => `<div class="panel"><p class="empty">${T('The models learn from real records only. Leave the demo sandbox to see them.', 'Model hanya belajar dari catatan asli. Keluar dari demo untuk melihatnya.')}</p></div>`;
+  const rivalPage = (title) => (S.mode === 'demo' ? `<div data-no-tr>${REAL_ONLY()}</div>` : `<div class="md" data-no-tr>${nav(title, 'them')}${OP.page(title, of(title))}</div>`);
   function page(title) {
-    const { model } = of(title); const l = lang();
+    const { model } = of(title);
     const lead = `<div class="panel"><div class="lead">${esc(title)}: <em>${T('AI model', 'model AI')}</em></div><p>${T(`It starts from what is known about winning ${title} and learns again from every scrim report: how far we are from a champion, what we do ourselves, what opponents do, and what to practise first.`, `Mulai dari apa yang diketahui tentang cara memenangkan ${title}, lalu belajar lagi dari tiap laporan scrim: seberapa jauh kita dari tim juara, apa kebiasaan kita, apa kebiasaan lawan, dan apa yang dilatih dulu.`)}</p></div>`;
-    if (S.mode === 'demo') return `<div data-no-tr>${lead}<div class="panel"><p class="empty">${T('The models learn from real records only. Leave the demo sandbox to see them.', 'Model hanya belajar dari catatan asli. Keluar dari demo untuk melihatnya.')}</p></div></div>`;
+    if (S.mode === 'demo') return `<div data-no-tr>${lead}${REAL_ONLY()}</div>`;
     const left = firstPanel(model) + lanesPanel(model) + workedPanel(model); const right = statusPanel(model);
-    return `<div class="md" data-no-tr>${lead}<div class="duo"><div>${left}</div><div>${right}${lessonsPanel(model)}</div></div><div class="cols">${lostPanel(model)}${patternPanel(model)}</div>${ctx.rivals ? ctx.rivals(model) : ''}${laterPanel(model)}${sourcesPanel(model)}</div>`;
+    return `<div class="md" data-no-tr>${nav(title, 'us')}${lead}<div class="duo"><div>${left}</div><div>${right}${lessonsPanel(model)}</div></div><div class="cols">${lostPanel(model)}${patternPanel(model)}</div>${laterPanel(model)}${sourcesPanel(model)}</div>`;
   }
 
   // ---------------------------------------------------------------- all seven
@@ -173,8 +178,8 @@ export function modelUi(ctx) {
 
   // ---------------------------------------------------------------- taps
   async function onClick(b) {
-    const d = b.dataset;
-    if (d.mdGo) { document.getElementById(d.mdGo)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); return true; }
+    const d = b.dataset; if (d.mdPick || d.mrSave || d.mrOff) return OP.onClick(b);
+    if (d.mdGo) { const el = document.getElementById(d.mdGo); const fold = el?.querySelector('details.fold'); if (fold) fold.open = true; el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); return true; }
     if (d.mdDrill) {
       const [title, f, i] = d.mdDrill.split('|'); const drill = drillsFor(title, f)[Number(i)]; const msg = `mdD-${sid(title)}-${f}-${i}`; if (!drill) return true; b.disabled = true;
       try { const said = await ctx.addDrill(title, drillBlock(drill, lang())); setMsg(msg, said, 'ok'); } catch (e) { setMsg(msg, e.message, 'err'); } finally { b.disabled = false; } return true;
@@ -189,5 +194,5 @@ export function modelUi(ctx) {
     }
     return false;
   }
-  return { page, overview, onClick, model: (title) => of(title).model, weekOf, patternsOf, titles: MODEL_TITLES };
+  return { page, rivalPage, overview, onClick, onChange: OP.onChange, facts: (title, name) => OP.facts(title, of(title), name), model: (title) => of(title).model, weekOf, patternsOf, titles: MODEL_TITLES };
 }

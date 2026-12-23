@@ -217,7 +217,8 @@ const GD = lazyPart(() => import('./guide.js'), () => render());
 const MD = lazyPart(() => import('./model_ui.js'), () => render());
 let MU = null;
 const mdUi = () => { const p = MD.now(); return p ? (MU ||= p.modelUi({ S, esc, tag, setMsg, render, meName: () => meName(), today: () => localDay(), moments: () => kmUi(), data: (t) => modelData(t),
-  canWrite: (t) => S.mode !== 'demo' && !LEADERSHIP_ONLY && (!HUB_USER || canWriteSession(HUB_USER, t)), reportTab: (t) => REPORT_TAB[t], modelTab: (t) => MODEL_TAB(t), saveNote: (r) => saveMeta(r), addDrill: (t, b) => addDrill(t, b) })) : null; };
+  canWrite: (t) => S.mode !== 'demo' && !LEADERSHIP_ONLY && (!HUB_USER || canWriteSession(HUB_USER, t)), reportTab: (t) => REPORT_TAB[t], modelTab: (t) => MODEL_TAB(t), saveNote: (r) => saveMeta(r), addDrill: (t, b) => addDrill(t, b), heroes: (t) => heroesFor(t)?.names || [], enemyTab: (t) => `${TEAM_TAB[t]}-enemy`,
+  field: (t) => ({ groups: fieldOf(t, S.rivals).groups, partners: S.partners.filter((x) => x.title === t).map((x) => x.name) }) })) : null; };
 const modelPart = (draw) => { const ui = mdUi(); return ui ? draw(ui) : `<div class="panel">${lazyNote(MD)}</div>`; };
 const hasModel = (t) => momentsOf(t).length > 0;
 const lazyNote = (part = DN) => (part.failed() ? banner('block', `<div>${esc(LOST)} <button type="button" class="btn small" data-reload>Reload the page</button></div>`) : '<p class="note" role="status">Loading…</p>');
@@ -246,7 +247,7 @@ const focusOn = () => !!HUB_USER && !S.showAll;   // the website (coaches); the 
 // V1.32 less noise: Weaknesses and Patterns open from the Analysis tab (sub-links on the page); per-title
 // Competitors notes live under Competitors → Notes per title. Their links keep working.
 const SUB_OF = {};
-for (const team of ['dota', 'pubgm', 'mlbb', 't-mlbbw', 't-efootball', 't-cs2', 't-cs2w']) { SUB_OF[`${team}-weak`] = `${team}-trends`; SUB_OF[`${team}-patterns`] = `${team}-trends`; SUB_OF[`${team}-brain`] = `${team}-trends`; }
+for (const team of ['dota', 'pubgm', 'mlbb', 't-mlbbw', 't-efootball', 't-cs2', 't-cs2w']) { SUB_OF[`${team}-weak`] = `${team}-trends`; SUB_OF[`${team}-patterns`] = `${team}-trends`; SUB_OF[`${team}-brain`] = `${team}-trends`; SUB_OF[`${team}-enemy`] = `${team}-model`; }
 const BAR_HIDE = new Set(['mlbb-rivals', 't-mlbbw-rivals', 't-efootball-rivals', 't-cs2-rivals', 't-cs2w-rivals', 'pubgm-rivals', 'dota-scout']);
 const tabShown = (id, view) => (SUPPORT_ONLY && ['readiness', 'players', 'well-day', 'well-log'].includes(id) ? false : SUB_OF[id] ? false : BAR_HIDE.has(id) || REMOVED.has(id) ? id === view : !focusHidden(id, view));
 const canSetDates = () => !HUB_USER || HUB_USER.isAdmin || HUB_USER.roles.includes('head_coach');
@@ -433,15 +434,15 @@ const GAME_HUBS = [
   // V1.64: the SEA Games titles. Their pages exist from the start; the menu shows a team once it is open (follow, below).
   ...EXTRA.map((t) => ({ id: t.view, label: t.id, title: t.id, team: t.view, extra: true })),
 ];
-const hubTabs = (h) => [[h.team, 'Team'], [`${h.team}-scrims`, 'Scrims & practice'], [`${h.team}-reports`, 'Scrim reports'], ...(hasModel(h.title) ? [[`${h.team}-model`, 'AI model']] : []), [`${h.team}-trends`, 'Analysis'], ...(FEAT.coachAi && tagsOf(h.title).length ? [[`${h.team}-weak`, 'Weaknesses']] : []), ...(gameOf(h.title) && FEAT.capture ? [[`${h.team}-patterns`, 'Patterns']] : []), [`${h.team}-rivals`, 'Competitors'], [`${h.team}-meta`, 'Meta'], ...(FEAT.brainAi ? [[`${h.team}-brain`, 'Brainstorm']] : []), ...(h.draftRoom && FEAT.draftRoom ? [[`${h.team}-draft`, 'Draft Room']] : [])];
+const hubTabs = (h) => [[h.team, 'Team'], [`${h.team}-scrims`, 'Scrims & practice'], [`${h.team}-reports`, 'Scrim reports'], ...(hasModel(h.title) ? [[`${h.team}-model`, 'AI model'], [`${h.team}-enemy`, 'Opponents']] : []), [`${h.team}-trends`, 'Analysis'], ...(FEAT.coachAi && tagsOf(h.title).length ? [[`${h.team}-weak`, 'Weaknesses']] : []), ...(gameOf(h.title) && FEAT.capture ? [[`${h.team}-patterns`, 'Patterns']] : []), [`${h.team}-rivals`, 'Competitors'], [`${h.team}-meta`, 'Meta'], ...(FEAT.brainAi ? [[`${h.team}-brain`, 'Brainstorm']] : []), ...(h.draftRoom && FEAT.draftRoom ? [[`${h.team}-draft`, 'Draft Room']] : [])];
 const hubNav = (h) => ({ id: h.id, label: h.label, tabs: hubTabs(h) });
 const TITLES = follow([
   { id: 'home', label: 'Today', tabs: [['today', 'My day'], ['overview', 'Main dashboard'], ...(HUB_USER ? [['daily-sessions', 'Daily sessions']] : []), ['board', 'Juara Umum board'], ['reports-all', 'Scrim reports'], ['models', 'AI models'], ['brief', 'Weekly summary']] },
   ...(FEAT.pelatnas ? [{ id: 'pelatnas', label: 'Pelatnas', tabs: [['pel-plan', 'Camp plan'], ['pel-day', 'Schedule & attendance'], ['pel-avail', 'Availability']] }] : []),
   { id: 'comp', label: 'Competitors', tabs: [['comp-overview', 'All nations'], ['comp-nation', 'Nation profile'], ['comp-rosters', 'Rosters & players'], ['comp-card', 'Opponent card'], ['comp-coverage', 'Scouting coverage'], ['comp-title', 'Notes per title']] },
   { id: 'tour', label: 'Tournament', tabs: [['tour-scout', 'Live scouting'], ['tour-runbook', 'Match-day runbook'], ...(FEAT.coachAi ? [['tour-prep', 'Preparation packs']] : []), ['tour-series', 'Between games'], ['tour-review', 'Event review'], ['tour-season', 'Season calendar']] },
-  { id: 'dota', label: 'Dota 2', tabs: [['dota-team', 'Team'], ['dota-scrims', 'Scrims & practice'], ['dota-reports', 'Scrim reports'], ['dota-model', 'AI model'], ['dota-trends', 'Analysis'], ...(FEAT.coachAi ? [['dota-weak', 'Weaknesses']] : []), ...(FEAT.capture ? [['dota-patterns', 'Patterns']] : []), ['dota-post', 'Post-match'], ['dota-scout', 'Competitors'], ['dota-meta', 'Meta'], ...(FEAT.brainAi ? [['dota-brain', 'Brainstorm']] : []), ['dota-draft', 'Draft room'], ['dota-review', 'Series review']] },
-  { id: 'pubgm', label: 'PUBG Mobile', tabs: [['pubgm-team', 'Team'], ['pubgm-scrims', 'Scrims & practice'], ['pubgm-reports', 'Scrim reports'], ['pubgm-model', 'AI model'], ['pubgm-trends', 'Analysis'], ...(FEAT.coachAi ? [['pubgm-weak', 'Weaknesses']] : []), ['pubgm-log', 'Log & import'], ['pubgm-rivals', 'Competitors'], ['pubgm-meta', 'Meta'], ...(FEAT.brainAi ? [['pubgm-brain', 'Brainstorm']] : []), ['pubgm-sim', 'Strategy sim']] },
+  { id: 'dota', label: 'Dota 2', tabs: [['dota-team', 'Team'], ['dota-scrims', 'Scrims & practice'], ['dota-reports', 'Scrim reports'], ['dota-model', 'AI model'], ['dota-enemy', 'Opponents'], ['dota-trends', 'Analysis'], ...(FEAT.coachAi ? [['dota-weak', 'Weaknesses']] : []), ...(FEAT.capture ? [['dota-patterns', 'Patterns']] : []), ['dota-post', 'Post-match'], ['dota-scout', 'Competitors'], ['dota-meta', 'Meta'], ...(FEAT.brainAi ? [['dota-brain', 'Brainstorm']] : []), ['dota-draft', 'Draft room'], ['dota-review', 'Series review']] },
+  { id: 'pubgm', label: 'PUBG Mobile', tabs: [['pubgm-team', 'Team'], ['pubgm-scrims', 'Scrims & practice'], ['pubgm-reports', 'Scrim reports'], ['pubgm-model', 'AI model'], ['pubgm-enemy', 'Opponents'], ['pubgm-trends', 'Analysis'], ...(FEAT.coachAi ? [['pubgm-weak', 'Weaknesses']] : []), ['pubgm-log', 'Log & import'], ['pubgm-rivals', 'Competitors'], ['pubgm-meta', 'Meta'], ...(FEAT.brainAi ? [['pubgm-brain', 'Brainstorm']] : []), ['pubgm-sim', 'Strategy sim']] },
   ...GAME_HUBS.filter((h) => !h.extra).map(hubNav),
   { id: 'well', label: 'Performance', tabs: [['readiness', 'Athlete readiness'], ['support', SUPPORT_WRITER ? 'Daily report' : 'Support staff'], ...(SUPPORT_WRITER ? [['support-week', 'Weekly progress']] : []), ['players', 'Player plans'], ['well-day', 'Wellbeing check'], ['well-log', 'Log check-in & load']] },
   { id: 'guide', label: 'Guide', tabs: [['guide', 'How to use the hub']] },
@@ -1649,6 +1650,8 @@ const MODEL_TAB = (t) => TEAM_TAB[t] + '-model';
 V.models = () => modelPart((ui) => ui.overview(PQ_ORDER.filter(titleVisible)));
 V['dota-model'] = () => modelPart((ui) => ui.page('Dota 2'));
 V['pubgm-model'] = () => modelPart((ui) => ui.page('PUBG Mobile'));
+V['dota-enemy'] = () => modelPart((ui) => ui.rivalPage('Dota 2'));
+V['pubgm-enemy'] = () => modelPart((ui) => ui.rivalPage('PUBG Mobile'));
 // What a model may read: the hub's own records of its game. Shipped or fetched public Dota 2 matches count as other teams'.
 const modelData = (t) => ({ reports: S.reports, games: S.games || [], notes: S.rivals, partners: S.partners,
   ...(t === 'PUBG Mobile' ? (() => { const d = pubgmData(); return { pubgm: { rows: d.rows, team: d.team, points: (r) => d.sc.total(r) } }; })() : {}),
@@ -1668,7 +1671,7 @@ async function addDrill(title, block) {
   return L2('No session is planned for the coming week. Opening the plan…', 'Belum ada sesi yang direncanakan pekan ini. Membuka rencana…');
 }
 for (const h of GAME_HUBS) {
-  if (hasModel(h.title)) V[`${h.team}-model`] = () => modelPart((ui) => ui.page(h.title));
+  if (hasModel(h.title)) { V[`${h.team}-model`] = () => modelPart((ui) => ui.page(h.title)); V[`${h.team}-enemy`] = () => modelPart((ui) => ui.rivalPage(h.title)); }
   V[h.team] = () => wsTeamNav(h.title, 'team') + teamPage(h.title);
   V[`${h.team}-scrims`] = () => scrimsPanel(h.title) + partnerPlanPanel(h.title);
   V[`${h.team}-reports`] = () => reportsPanel(h.title);
@@ -3604,7 +3607,7 @@ async function onClick(e) {
   if (t.dataset.rpProg) { fillReport(t.dataset.rpProg, { progress: t.dataset.v }); return; }
   if (ldUi().onClick(t)) return;
   if (t.dataset.km) { rowsInput(kmUi().onClick(t)); return; }
-  if (t.dataset.mdGo || t.dataset.mdDrill || t.dataset.mdLater) { const ui = mdUi(); if (ui) await ui.onClick(t); return; }
+  if (t.dataset.mdGo || t.dataset.mdDrill || t.dataset.mdLater || t.dataset.mdPick || t.dataset.mrSave || t.dataset.mrOff) { const ui = mdUi(); if (ui) await ui.onClick(t); return; }
   if (t.dataset.rpClear) { storeDraft(t.dataset.rpClear, {}); render(); return; }
   if (t.dataset.rpEdit) {
     const r = S.reports.find((x) => x.id === t.dataset.rpEdit); if (!r) return;
@@ -3850,7 +3853,7 @@ async function onClick(e) {
 // arriving from the shared database, a filter, the language switch — keeps what is being typed.
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
-  KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset;
+  KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset || ['mrOff', 'mdPick', 'mdDrill'].some((k) => k in b.dataset);
   PRESSED = b ? focusMark(document) : null;
   try { await onClick(e); } finally { KEEP_FORMS = true; PRESSED = null; }
 });
@@ -3875,6 +3878,7 @@ document.addEventListener('change', async (e) => {
 });
 document.addEventListener('change', (e) => {
   if (rvUi().onChange(e.target) || wsUi().onChange(e.target)) return;
+  if (e.target.dataset?.mdOpp) { mdUi()?.onChange(e.target); return; }
   // V1.27 Brainstorm purpose and opponent.
   if (e.target.dataset?.brPurpose || e.target.dataset?.brNation) {
     const b = brainState(e.target.dataset.brPurpose || e.target.dataset.brNation);

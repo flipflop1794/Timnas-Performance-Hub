@@ -82,10 +82,23 @@ export function observations(title, data = {}) {
     out.push({ title, who: us >= 4 ? 'us' : 'other', id: `od-${x.id}`, reportId: '', date: new Date(x.start * 1000).toISOString().slice(0, 10), at: String(x.start), no: 0, partner: (side ? x.dteam : x.rteam) || '', level: '', lv: 0, time: '', minutes: null, effort: null, full: us >= 4 ? 1 : null,
       side: side ? 1 : -1, y: x.rw === side ? 1 : 0, m: dotaMoments(x, side), map: '', len: x.dur, deaths: us >= 4 && team.length === 5 ? team.reduce((a, p) => a + (p.d || 0), 0) / 5 : null, public: true });
   }
-  for (const n of notes) if (n.kind === 'rival_game' && !n.retired) out.push({ title, who: n.nation, id: n.id, reportId: '', date: n.date, at: n.at || '', no: 0, partner: n.vs || '', level: '', lv: 0, time: '', minutes: null, effort: null, full: null,
+  for (const n of notes) if (n.kind === 'rival_game' && !n.retired) { const o = { title, who: n.nation, id: n.id, reportId: '', date: n.date, at: n.at || '', no: 0, partner: n.vs || '', level: '', lv: 0, time: '', minutes: null, effort: null, full: null,
     side: sideOf(title, n.first || '', n.side), first: n.first || '', y: n.result === 'win' ? 1 : n.result === 'loss' ? 0 : n.result === 'draw' ? 0.5 : null, m: n.moments || {}, map: n.map || '', us: n.us ?? null, them: n.them ?? null, ct: n.ct ?? null, place: n.place ?? null, kills: n.kills ?? null,
-    pts: n.place ? placementPoints(n.place) + (n.kills || 0) : null, heroes: n.picks || [], bansOurs: n.bans || [], theirs: [], bansTheirs: [] });
+    pts: n.place ? placementPoints(n.place) + (n.kills || 0) : null, heroes: n.picks || [], bansOurs: n.bans || [], theirs: [], bansTheirs: [] };
+    // An official match against us, noted from the opponent's side, is a game of ours like any other.
+    out.push(isUs(n.vs) && !n.place ? { ...flip(title, o), who: 'us', partner: n.nation, official: true } : o);
+  }
   return out.sort(byTime);
+}
+// Is this name our own team?
+export const isUs = (name) => /^(ina|idn|indonesia( women)?|timnas( indonesia)?|team indonesia|tim nasional( indonesia)?)$/i.test(String(name || '').trim());
+// The same game seen from the other side. Habits only one side can have (landing, vehicle) are left out.
+const TURN = { us: 'them', them: 'us', ahead: 'behind', behind: 'ahead', CT: 'T', T: 'CT', FP: 'SP', SP: 'FP' };
+export function flip(title, o) {
+  const m = {}; for (const d of momentsOf(title)) { const v = o.m?.[d.k]; if (v != null && d.kind !== 'flag' && d.kind !== 'count') m[d.k] = TURN[v] || v; }
+  const c = rowKind(title) === 'cs' ? csRounds(o) : null; if (c?.fk != null) { m.fk = c.total - c.fk; if (c.saved != null) m.fkl = c.saved; }
+  return { ...o, who: o.partner, partner: o.who === 'us' ? 'Indonesia' : o.who, side: o.side ? -o.side : 0, first: TURN[o.first] || '', y: o.y == null ? null : 1 - o.y, m, us: o.them ?? null, them: o.us ?? null, ct: c?.tr != null ? Math.round(c.tr - c.tw) : null,
+    heroes: o.theirs || [], theirs: o.heroes || [], bansOurs: o.bansTheirs || [], bansTheirs: o.bansOurs || [], deaths: null, kills: null, place: null, pts: null, level: '', lv: 0, flipped: true };
 }
 function sideOf(title, first, side) {
   const w = WORLD[title]?.side; if (!w) return 0;
@@ -123,7 +136,7 @@ export function levelOf(title, f, obs) {
   const def = momentsOf(title).find((d) => d.k === f.k);
   // "Even" counts half for a state (gold level at 8:00); a goal nobody scored is left out.
   const v = obs.map((o) => momentValue(def, o.m[f.k])).filter((z) => z != null && !(def.kind === 'who' && z === 0)); const k = v.reduce((a, z) => a + (def.kind === 'flag' ? z : (z + 1) / 2), 0);
-  const r = rate(k, v.length, { mean: 0.5, strength: 4 }); return { v: r.p, lo: r.lo, hi: r.hi, raw: r.raw, k, n: v.length, games: v.length, m: r.m, s: r.s };
+  const r = rate(k, v.length, { mean: 0.5, strength: 4 }); return { v: r.p, lo: r.lo, hi: r.hi, raw: r.raw, k, n: v.length, has: v.filter((z) => z === 1).length, even: v.filter((z) => z === 0 && def.kind === 'state').length, games: v.length, m: r.m, s: r.s };
 }
 // Before and after a drill: the games of the 60 days before the first one against all games since. "Early" until both
 // sides have five measured games; "better" or "worse" from nine chances in ten.
@@ -173,12 +186,12 @@ export function gameModel(title, data, { asOf = localDay(), obs = null } = {}) {
   for (const f of w.factors) {
     const x = { ...f, note: f.champ.note || null };
     if (f.type === 'share') {
-      const r = shares[f.k]; x.us = { v: r.p, lo: r.lo, hi: r.hi, raw: r.raw, k: r.k, n: r.n, games: r.games }; x.sure = 1 - above(r, f.champ.v); x.measured = r.games >= 3;
+      const r = shares[f.k]; x.us = { v: r.p, lo: r.lo, hi: r.hi, raw: r.raw, k: r.k, n: r.n, games: r.games, m: r.m, s: r.s }; x.sure = 1 - above(r, f.champ.v); x.measured = r.games >= 3;
       const c = shares.conv?.p ?? 0.75; const s = shares.sal?.p ?? 0.25; const fk = shares.fk?.p ?? 0.5;
       const per = { fk: c - s, conv: fk, sal: 1 - fk, ct: 0.5, t: 0.5 }[f.k];
-      const worth = (d) => winsFor(mapChance(Math.min(0.95, 0.5 + per * d)) - 0.5); x.worth10 = worth(0.1); x.gain = x.measured ? worth(Math.max(0, f.champ.v - r.p)) : null; x.top = worth(f.champ.v - f.avg);
+      const worth = (d) => winsFor(mapChance(Math.min(0.95, 0.5 + per * d)) - 0.5); x.per = per; x.worth10 = worth(0.1); x.gain = x.measured ? worth(Math.max(0, f.champ.v - r.p)) : null; x.top = worth(f.champ.v - f.avg);
     } else if (f.type === 'avg') {
-      const a = avgs[f.k]; const up = f.better === 'up' ? 1 : -1; x.us = { v: a.v, lo: a.lo, hi: a.hi, raw: a.raw, n: a.n, games: a.n }; x.measured = a.n >= MIN_OWN; x.sure = a.n ? phi(up * (f.champ.v - a.v) / a.s) : 0.5;
+      const a = avgs[f.k]; const up = f.better === 'up' ? 1 : -1; x.us = { v: a.v, lo: a.lo, hi: a.hi, raw: a.raw, n: a.n, games: a.n, m: a.v, s: a.s }; x.measured = a.n >= MIN_OWN; x.sure = a.n ? phi(up * (f.champ.v - a.v) / a.s) : 0.5;
       const d = Math.max(0, up * (f.champ.v - a.v));
       if (f.late) { x.gain = null; x.top = 0; } else if (w.engine === 'points') { x.gain = x.measured ? d * f.worth : null; x.top = Math.abs(f.champ.v - f.avg) * f.worth; }
       else if (w.engine === 'goals') {
@@ -326,4 +339,4 @@ export function sinceLast(title, data, { asOf = localDay(), days = 7, model = nu
   return { days, games: fresh.length, noted: fresh.filter((o) => hasMoments(o.m)).length, moved: moved.sort((a, b) => Math.abs(b.to.v - b.from.v) - Math.abs(a.to.v - a.from.v)), first: [then.first[0]?.k || null, now.first[0]?.k || null] };
 }
 // Games that could still teach the model: saved, but without key moments.
-export const withoutMoments = (model, n = 12) => model.ours.filter((o) => !o.bare && !o.public && !String(o.id).startsWith('log-') && !hasMoments(o.m)).slice(-n).reverse();
+export const withoutMoments = (model, n = 12) => model.ours.filter((o) => !o.bare && !o.public && !o.official && !String(o.id).startsWith('log-') && !hasMoments(o.m)).slice(-n).reverse();
