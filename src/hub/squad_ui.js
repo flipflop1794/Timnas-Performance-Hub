@@ -3,7 +3,7 @@
 // basketball hubs open with (docs/HUB_V1_63.md), drawn from the records the staff already keep: nothing new to type,
 // team level only, no scores of people and no win chances. Text is written here in both languages.
 import { MONO } from './icons.js';
-import { countdown, upcomingEvents, onLine, lastEvent, ANNOUNCED, FINISH } from '../core/season.js';
+import { countdown, upcomingEvents, onLine, lastEvent, announced, FINISH } from '../core/season.js';
 import { MONTHS, niceDay, niceRange, shiftDay, weekdayOf } from '../core/dates.js';
 import { headCoachOf } from '../core/people.js';
 import { lastResults } from '../core/reports.js';
@@ -41,18 +41,17 @@ export function squadUi({ S, esc, tag, reviewLine = () => '' }) {
 
   // How the last event went, and what is announced without a date: the line under the season.
   function past(asOf, titles) {
-    const l = lastEvent(asOf, titles); const soon = ANNOUNCED.filter((e) => !titles || e.titles.some((t) => titles.includes(t)));
+    const l = lastEvent(asOf, titles); const soon = announced().filter((e) => !titles || e.titles.some((t) => titles.includes(t)));
     // For the whole squad only the medals; a title's own staff see how their team finished.
     const MEDAL = ['gold', 'silver', 'bronze']; const shown = l ? l.results.filter(([, f]) => titles || MEDAL.includes(f)) : [];
-    const fin = ([title, f]) => `<span class="tag${MEDAL.includes(f) ? ` medal ${f}` : ' v-none'}">${esc(title)}: ${esc(T(FINISH[f].en, FINISH[f].id))}</span>`;
-    if (!l && !soon.length) return '';
-    return `<div class="sn-last">${l ? `<div><span>${T('Last event', 'Event terakhir')}: <b>${esc(l.event.name)}</b>${!titles ? `, ${esc(T(l.event.overall.en, l.event.overall.id))}` : ''}</span>${shown.map(fin).join('')}${reviewLine(titles)}</div>` : ''}
-      ${soon.length ? `<span class="note">${T('Announced, no dates yet', 'Sudah diumumkan, belum bertanggal')}: ${soon.map((e) => `${esc(e.name)} (${place(e)})`).join(', ')}</span>` : ''}</div>`;
+    const fin = ([title, f]) => `<span class="tag asis${MEDAL.includes(f) ? ` medal ${f}` : ' v-none'}">${esc(title)}: ${esc(T(FINISH[f].en, FINISH[f].id))}</span>`;
+    return `<div class="sn-last">${l ? `<div><span>${T('Last event', 'Event terakhir')}: <b>${esc(l.event.name)}</b>${!titles && l.event.overall ? `, ${esc(T(l.event.overall.en, l.event.overall.id))}` : ''}</span>${shown.map(fin).join('')}${reviewLine(titles)}</div>` : ''}
+      ${soon.length ? `<span class="note">${T('Announced, no dates yet', 'Sudah diumumkan, belum bertanggal')}: ${soon.map((e) => `${esc(e.name)} (${place(e)})`).join(', ')}</span>` : ''}<a href="#tour-season">${T('Season calendar', 'Kalender musim')}</a></div>`;
   }
   // The season: the next event with its countdown, and every event after it on one line, spaced by real time.
   function season(asOf, titles = null) {
     const list = upcomingEvents(asOf, titles); const c = countdown(asOf, titles);
-    if (!list.length) return `<section class="season" data-no-tr><div class="sn-top"><div><div class="sn-n">${T('No event on the calendar', 'Belum ada event di kalender')}</div><span class="note">${T('Add the next one to the season calendar.', 'Tambahkan event berikutnya ke kalender musim.')}</span></div></div></section>`;
+    if (!list.length) return `<section class="season" data-no-tr><div class="sn-top"><div><div class="sn-n">${T('No event on the calendar', 'Belum ada event di kalender')}</div><a href="#tour-season">${T('Add the next one to the season calendar', 'Tambahkan event berikutnya ke kalender musim')}</a></div></div></section>`;
     const pos = (e) => onLine(asOf, e.month ? e.end : e.start < asOf ? asOf : e.start);
     const xs = list.map(pos); const flip = placeLabels(xs);
     const months = []; for (let y = +asOf.slice(0, 4), m = +asOf.slice(5, 7) + 1; ; m++) {

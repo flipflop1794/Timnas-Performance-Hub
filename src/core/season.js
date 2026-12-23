@@ -2,10 +2,14 @@
 // next real one (until V1.62 every countdown was written for IESF WEC 2026 and stopped on 20 December).
 // Rules: only dates with a public source; `reported` = one secondary source, so it is shown but never counted down
 // as certain; `month` = only the month is published. Whether Indonesia enters is PB ESI's decision: an event here is
-// not a confirmed entry. Dates read 22 Dec 2026. To change one, edit this list (there is no screen for it yet).
+// not a confirmed entry. Dates read 22 Dec 2026.
+// V1.64: the Head Coach and admins change the calendar on Tournament → Season calendar (season_edit.js, season_ui.js).
+// Their changes lie over this list (applySeason below), so every function here always reads the calendar of today.
 
 const L = (en, id) => ({ en, id });
 const ALL = ['Dota 2', 'PUBG Mobile', 'MLBB', 'MLBB Women', 'eFootball', 'CS2', 'CS2 Women'];
+
+export const SEASON_TITLES = ALL;
 
 export const SEASON = [
   { id: 'wec-2026', name: 'IESF WEC 2026', short: 'WEC', start: '2026-12-15', end: '2026-12-20', place: L('ICE BSD City, Banten', 'ICE BSD City, Banten'), titles: ALL,
@@ -36,20 +40,39 @@ export const ANNOUNCED = [
   { id: 'wec-2027', name: 'IESF WEC 2027', place: L('Astana, Kazakhstan', 'Astana, Kazakhstan'), titles: ALL, source: 'https://iesf.org/news/wec27-host-astana' },
 ];
 // How a team finished, for the last event played.
-export const FINISH = { gold: L('gold', 'emas'), silver: L('silver', 'perak'), bronze: L('bronze', 'perunggu'), quarterfinal: L('quarterfinal', 'perempat final'), playoffs: L('playoffs', 'playoff') };
+export const FINISH = { gold: L('gold', 'emas'), silver: L('silver', 'perak'), bronze: L('bronze', 'perunggu'), quarterfinal: L('quarterfinal', 'perempat final'), playoffs: L('playoffs', 'playoff'), groups: L('group stage', 'fase grup') };
 const LAST_DAYS = 60;
 
 const dayN = (d) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86400000);
 const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
 const lastDay = (e) => e.end || e.start;
-export const eventById = (id) => SEASON.find((e) => e.id === id) || null;
+
+// ---------- what the staff changed (app_config key 'season': { events, entries }) ----------
+// An event of theirs replaces the one above with the same id, or is added; a cancelled one leaves every countdown but
+// keeps its matches and reviews. How an event ended (results, paths) stays from the list above until they write it.
+let LIST = SEASON, CANCELLED = [], ENTRIES = {};
+export function applySeason(doc) {
+  const mine = new Map((Array.isArray(doc?.events) ? doc.events : []).filter((e) => e?.id && e.name && isDay(e.start) && e.place && Array.isArray(e.titles)).map((e) => [e.id, { note: L('', ''), short: e.name, source: '', end: '', ...e, edited: true }]));
+  const kept = (b) => Object.fromEntries(['results', 'paths', 'overall'].filter((k) => b[k]).map((k) => [k, b[k]]));
+  const all = [...SEASON.map((b) => (mine.has(b.id) ? { ...kept(b), ...mine.get(b.id) } : b)), ...[...mine.values()].filter((e) => !SEASON.some((b) => b.id === e.id))].sort((a, b) => a.start.localeCompare(b.start));
+  LIST = all.filter((e) => !e.cancelled); CANCELLED = all.filter((e) => e.cancelled);
+  ENTRIES = doc?.entries && typeof doc.entries === 'object' ? doc.entries : {};
+}
+export const seasonList = () => LIST;
+export const cancelledEvents = () => CANCELLED;
+// Which SEA Games events Indonesia enters, as the staff wrote it down: { [event id]: { state: 'enter' | 'skip', owner } }.
+export const seaEntries = () => ENTRIES;
+// Announced without dates, minus the ones that have dates by now.
+export const announced = () => ANNOUNCED.filter((e) => !eventById(e.id));
+
+export const eventById = (id) => LIST.find((e) => e.id === id) || CANCELLED.find((e) => e.id === id) || null;
 export const daysUntil = (asOf, day) => dayN(day) - dayN(asOf);
 // An event concerns these titles when it names one of them; an event without named titles concerns everybody, but it
 // is only shown, never picked as "the next event" of a title.
 const concerns = (e, titles) => !titles || !e.titles.length || e.titles.some((t) => titles.includes(t));
 
 // Everything not finished yet, soonest first.
-export const upcomingEvents = (asOf, titles = null) => SEASON.filter((e) => lastDay(e) >= asOf && concerns(e, titles)).sort((a, b) => a.start.localeCompare(b.start));
+export const upcomingEvents = (asOf, titles = null) => LIST.filter((e) => lastDay(e) >= asOf && concerns(e, titles)).sort((a, b) => a.start.localeCompare(b.start));
 // The event to count down to: running now, or the next one with published days. Null when there is none.
 export function nextEvent(asOf, titles = null) {
   return upcomingEvents(asOf, titles).find((e) => !e.month && !e.reported && (!titles || e.titles.length)) || null;
@@ -61,13 +84,13 @@ export function countdown(asOf, titles = null) {
   return days > 0 ? { event: e, days, state: 'soon' } : { event: e, days: 0, state: 'now', day: 1 - days, total: daysUntil(e.start, lastDay(e)) + 1 };
 }
 // The event a match day belongs to (the match tracker keeps matches of any event on the calendar).
-export const eventOn = (day, title = '') => (isDay(day) ? SEASON.filter((e) => !e.month && e.start <= day && lastDay(e) >= day).sort((a, b) => (b.titles.includes(title) - a.titles.includes(title)))[0] || null : null);
+export const eventOn = (day, title = '') => (isDay(day) ? LIST.filter((e) => !e.month && e.start <= day && lastDay(e) >= day).sort((a, b) => (b.titles.includes(title) - a.titles.includes(title)))[0] || null : null);
 // Events that are over, newest first: what a review can be written for.
-export const playedEvents = (asOf, titles = null) => SEASON.filter((e) => !e.month && !e.reported && e.end && e.end < asOf && (!titles || e.titles.some((t) => titles.includes(t)))).sort((a, b) => b.end.localeCompare(a.end));
+export const playedEvents = (asOf, titles = null) => LIST.filter((e) => !e.month && !e.reported && e.end && e.end < asOf && (!titles || e.titles.some((t) => titles.includes(t)))).sort((a, b) => b.end.localeCompare(a.end));
 // The events a match can be entered for: the title's own events with published days, the current or next one first,
 // then the last one played (late results).
 export function matchEvents(asOf, title) {
-  const mine = SEASON.filter((e) => !e.month && !e.reported && e.titles.includes(title));
+  const mine = LIST.filter((e) => !e.month && !e.reported && e.titles.includes(title));
   const ahead = mine.filter((e) => lastDay(e) >= asOf); const past = mine.filter((e) => lastDay(e) < asOf).reverse();
   return [...ahead, ...past];
 }
@@ -75,13 +98,13 @@ export function matchEvents(asOf, title) {
 // The last event played, while it is still news (60 days): { event, results: [[title, finish]] } for the titles asked
 // for, best finish first. Null when there is none with results written down.
 export function lastEvent(asOf, titles = null) {
-  const e = SEASON.filter((x) => x.results && lastDay(x) < asOf && daysUntil(lastDay(x), asOf) <= LAST_DAYS).sort((a, b) => lastDay(b).localeCompare(lastDay(a)))[0]; if (!e) return null;
+  const e = LIST.filter((x) => x.results && lastDay(x) < asOf && daysUntil(lastDay(x), asOf) <= LAST_DAYS).sort((a, b) => lastDay(b).localeCompare(lastDay(a)))[0]; if (!e) return null;
   const order = Object.keys(FINISH); const results = Object.entries(e.results).filter(([t]) => !titles || titles.includes(t)).sort((a, b) => order.indexOf(a[1]) - order.indexOf(b[1]));
   return results.length ? { event: e, results } : null;
 }
 
 // Position (0-100) of a day on the line from asOf to the end of the calendar, for the season strip.
 export function onLine(asOf, day) {
-  const to = SEASON.map(lastDay).sort().at(-1); const span = Math.max(1, daysUntil(asOf, to));
+  const to = LIST.map(lastDay).sort().at(-1) || asOf; const span = Math.max(1, daysUntil(asOf, to));
   return Math.max(0, Math.min(100, (daysUntil(asOf, day) / span) * 100));
 }

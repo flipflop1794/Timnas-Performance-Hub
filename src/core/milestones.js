@@ -5,7 +5,7 @@
 // `node tools/milestones_doc.mjs` (docs/MILESTONES.md is made from this file).
 // This file is part of the public website bundle: no usage numbers, no names of athletes, nothing about their health.
 import { practiceQuality } from './practice_quality.js';
-import { nextEvent, daysUntil, playedEvents } from './season.js';
+import { nextEvent, daysUntil, playedEvents, seaEntries } from './season.js';
 import { reviewBoard, REVIEW_DAYS } from './event_review.js';
 import { rosterState, ROSTER_DAYS } from './roster_check.js';
 import { loadBetween } from './load.js';
@@ -20,14 +20,15 @@ export const WEEKS = 4;
 export const LOAD_SHARE = 0.9;        // share of the sessions whose report has minutes and effort (check 12)
 export const CARD_DAYS = 7;           // an opponent card is on time when it is approved this many days before the match
 
-// The 13 esports events of SEA Games 2027 (SEAGF programme), and the hub title that covers each one.
+// The 13 esports events of SEA Games 2027 (SEAGF programme), and the hub title that covers each one. The ids are kept in
+// the database with the decision whether Indonesia enters (Tournament → Season calendar): never change one.
 export const SEA_EVENTS = [
-  { name: L('MLBB men', 'MLBB putra'), title: 'MLBB' }, { name: L('MLBB women', 'MLBB putri'), title: 'MLBB Women' },
-  { name: L('eFootball mobile 2v2', 'eFootball mobile 2v2'), title: 'eFootball' }, { name: L('eFootball mobile and console 2v2', 'eFootball mobile dan konsol 2v2'), title: 'eFootball' },
-  { name: L('PUBG Mobile team', 'PUBG Mobile tim'), title: 'PUBG Mobile' },
-  { name: L('Honor of Kings men', 'Honor of Kings putra') }, { name: L('Honor of Kings women', 'Honor of Kings putri') }, { name: L('PUBG PC team', 'PUBG PC tim') },
-  { name: L('Gran Turismo 7', 'Gran Turismo 7') }, { name: L('E-Racing Track solo', 'E-Racing Track solo') }, { name: L('E-Racing Track duo', 'E-Racing Track duo') },
-  { name: L('Identity V', 'Identity V') }, { name: L('Arena of Valor', 'Arena of Valor') },
+  { id: 'mlbb-men', name: L('MLBB men', 'MLBB putra'), title: 'MLBB' }, { id: 'mlbb-women', name: L('MLBB women', 'MLBB putri'), title: 'MLBB Women' },
+  { id: 'efootball-mobile', name: L('eFootball mobile 2v2', 'eFootball mobile 2v2'), title: 'eFootball' }, { id: 'efootball-mixed', name: L('eFootball mobile and console 2v2', 'eFootball mobile dan konsol 2v2'), title: 'eFootball' },
+  { id: 'pubg-mobile', name: L('PUBG Mobile team', 'PUBG Mobile tim'), title: 'PUBG Mobile' },
+  { id: 'hok-men', name: L('Honor of Kings men', 'Honor of Kings putra') }, { id: 'hok-women', name: L('Honor of Kings women', 'Honor of Kings putri') }, { id: 'pubg-pc', name: L('PUBG PC team', 'PUBG PC tim') },
+  { id: 'gran-turismo', name: L('Gran Turismo 7', 'Gran Turismo 7') }, { id: 'e-racing-solo', name: L('E-Racing Track solo', 'E-Racing Track solo') }, { id: 'e-racing-duo', name: L('E-Racing Track duo', 'E-Racing Track duo') },
+  { id: 'identity-v', name: L('Identity V', 'Identity V') }, { id: 'arena-of-valor', name: L('Arena of Valor', 'Arena of Valor') },
 ];
 export const HUB_TITLES = ['Dota 2', 'PUBG Mobile', 'MLBB', 'MLBB Women', 'eFootball', 'CS2', 'CS2 Women'];
 export const SEA_TITLES = [...new Set(SEA_EVENTS.map((e) => e.title).filter(Boolean))];
@@ -61,8 +62,9 @@ const LIVE = {
       : L('No night has been proven yet.', 'Belum ada malam yang terbukti.') };
   },
   5: () => {
-    const on = SEA_EVENTS.filter((e) => e.title), off = SEA_EVENTS.filter((e) => !e.title);
-    return { status: off.length ? (on.length ? 'part' : 'none') : 'done', now: both((l) => `${l === 'id' ? `${on.length} dari ${SEA_EVENTS.length}.` : `${on.length} of ${SEA_EVENTS.length}.`}${off.length ? ` ${l === 'id' ? 'Belum ada' : 'Missing'}: ${names(off.map((e) => e.name), l)}.` : ''}`) };
+    // An event Indonesia does not enter needs no page; until somebody writes that down, every event counts.
+    const E = seaEntries(); const out = SEA_EVENTS.filter((e) => !e.title && E[e.id]?.state === 'skip'); const need = SEA_EVENTS.filter((e) => !out.includes(e)); const on = need.filter((e) => e.title), off = need.filter((e) => !e.title);
+    return { status: off.length ? (on.length ? 'part' : 'none') : 'done', now: both((l) => `${l === 'id' ? `${on.length} dari ${need.length}.` : `${on.length} of ${need.length}.`}${off.length ? ` ${l === 'id' ? 'Belum ada' : 'Missing'}: ${names(off.map((e) => e.name), l)}.` : ''}${out.length ? ` ${l === 'id' ? 'Tidak diikuti' : 'Not entered'}: ${names(out.map((e) => e.name), l)}.` : ''}`) };
   },
   6: (s, asOf) => {
     const ok = HUB_TITLES.filter((t) => rosterState(s.rosterChecks.find((c) => c.title === t), s.rosters[t], asOf).state === 'ok'); const off = HUB_TITLES.filter((t) => !ok.includes(t));
@@ -117,7 +119,7 @@ export const MILESTONES = [
     now: L('Set up on free plans. This is a decision for PB ESI, not a feature.', 'Disiapkan di paket gratis. Ini keputusan PB ESI, bukan fitur.') },
 
   { n: 5, g: 'cover', name: L('Every SEA Games event has a page', 'Setiap nomor SEA Games punya halaman'),
-    test: L('All 13 esports events of SEA Games 2027 can be planned, reported and scouted in the hub.', 'Ke-13 nomor esports SEA Games 2027 bisa direncanakan, dilaporkan, dan discouting di hub.') },
+    test: L('Every esports event of SEA Games 2027 that Indonesia enters (there are 13) can be planned, reported and scouted in the hub.', 'Setiap nomor esports SEA Games 2027 yang diikuti Indonesia (totalnya 13) bisa direncanakan, dilaporkan, dan discouting di hub.') },
   { n: 6, g: 'cover', base: 'part', name: L('Rosters confirmed by their coaches', 'Roster dikonfirmasi pelatihnya'),
     test: L('Each title coach has confirmed the roster in the last 30 days, and the page shows the date.', 'Tiap pelatih title sudah mengonfirmasi roster dalam 30 hari terakhir, dan tanggalnya tampil di halaman.'),
     now: L('Counted from the confirmations on the team pages.', 'Dihitung dari konfirmasi di halaman tim.') },
@@ -180,7 +182,7 @@ export const FEATURES = [
   { when: 'then', size: 'M', checks: [9], from: 'Kitman Labs, Teamworks', name: L('Squad availability board', 'Papan ketersediaan skuad'), what: L('Available, limited or out for everyone, set by the support staff each morning. Coaches see the status, never the reason.', 'Bisa, terbatas, atau absen untuk semua orang, diisi tim pendukung tiap pagi. Pelatih melihat statusnya, bukan alasannya.') },
   { when: 'then', size: 'M', checks: [8], from: 'Kitman Labs, Hudl Statsbomb', name: L('Athlete page', 'Halaman atlet'), what: L('Role, last sessions, goals and availability in one place, and a fair comparison with players in the same role.', 'Peran, sesi terakhir, target, dan ketersediaan di satu tempat, plus perbandingan yang adil dengan pemain di peran yang sama.') },
   { when: 'then', size: 'L', checks: [5], name: L('Six more SEA Games titles', 'Enam title SEA Games lagi'), what: L('Honor of Kings, PUBG PC, Gran Turismo 7, E-Racing Track, Identity V and Arena of Valor, once PB ESI says which ones it enters.', 'Honor of Kings, PUBG PC, Gran Turismo 7, E-Racing Track, Identity V, dan Arena of Valor, setelah PB ESI menentukan mana yang diikuti.') },
-  { when: 'then', size: 'S', checks: [1, 5], name: L('Season calendar editor', 'Editor kalender musim'), what: L('Admins and the Head Coach add or move an event. Every countdown follows.', 'Admin dan Pelatih Kepala menambah atau memindahkan event. Semua hitung mundur mengikuti.') },
+  { when: 'then', size: 'S', checks: [1, 5], built: 'V1.64', name: L('Season calendar editor', 'Editor kalender musim'), what: L('Admins and the Head Coach add, move or cancel an event, and write down which SEA Games events Indonesia enters. Every countdown follows.', 'Admin dan Pelatih Kepala menambah, memindahkan, atau membatalkan event, dan mencatat nomor SEA Games mana yang diikuti Indonesia. Semua hitung mundur mengikuti.') },
   { when: 'then', size: 'M', checks: [3], name: L('Invites from the hub', 'Undangan dari hub'), what: L('Invite, choose the role and resend from Users & access, through our own email sender.', 'Mengundang, memilih peran, dan mengirim ulang dari Pengguna & akses, lewat pengirim email sendiri.') },
   { when: 'then', size: 'S', checks: [18], built: 'V1.64', name: L('Lighter first visit', 'Kunjungan pertama lebih ringan'), what: L('The sign-in page comes first, the hub follows while someone signs in, Coach Donny\'s screens and the scanner only when they are opened.', 'Halaman masuk datang dulu, hub menyusul selagi orang masuk, layar Coach Donny dan pemindai hanya saat dibuka.') },
   { when: 'then', size: 'S', checks: [19], built: 'V1.64', from: 'Catapult', name: L('One-page PDF for leadership', 'PDF satu halaman untuk pimpinan'), what: L('The weekly summary as one printed A4 page: one sentence, seven teams, what needs attention and what comes next.', 'Ringkasan mingguan dalam satu halaman A4: satu kalimat, tujuh tim, yang perlu perhatian, dan yang berikutnya.') },

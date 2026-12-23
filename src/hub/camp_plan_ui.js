@@ -2,7 +2,7 @@
 // timeline, sets each day's level, keeps a daily unit template, and marks each day as run. Logic and checks
 // live in src/core/camp_plan.js; this file only draws and saves. One record per title in camp_plans.
 import * as C from '../core/camp_plan.js';
-import { SEASON, eventOn, daysUntil } from '../core/season.js';
+import { seasonList, eventOn, daysUntil } from '../core/season.js';
 import { niceRange } from '../core/dates.js';
 import { TITLES as WEC_TITLES } from '../core/staff.js';
 import { sessionLoad } from '../core/load.js';
@@ -53,7 +53,7 @@ export function campPlanUi(ctx) {
 
   function calendar(plan, today) {
     // V1.63: the calendar runs on to the event the camp prepares for (the title's next one within six weeks of it).
-    const near = SEASON.filter((e) => !e.month && e.end && e.titles.includes(plan.title) && e.end >= plan.start && daysUntil(plan.end, e.start) <= 45);
+    const near = seasonList().filter((e) => !e.month && e.end && e.titles.includes(plan.title) && e.end >= plan.start && daysUntil(plan.end, e.start) <= 45);
     const until = [plan.end, ...near.map((e) => e.end)].sort().at(-1);
     const sel = S.cp.day;
     const cell = (d) => {

@@ -20,7 +20,7 @@ export function weeklyBrief({ asOf, cycle, scrims, rivals, tiers, checkins, rost
   lines.push(`${!c ? T('No event with confirmed dates on the season calendar.', 'Belum ada event dengan tanggal pasti di kalender musim.') : `${c.state === 'soon' ? T(`${c.days} day${c.days === 1 ? '' : 's'} to ${ev.short}`, `${c.days} hari menuju ${ev.short}`) : T(`${ev.short} is under way, day ${c.day} of ${c.total}`, `${ev.short} sedang berlangsung, hari ${c.day} dari ${c.total}`)} ${when}`} ${T('From the Performance Hub: counts only, no individual health data.', 'Dari Performance Hub: hanya hitungan, tanpa data kesehatan perorangan.')}`);
   lines.push('');
   lines.push(T('## By title', '## Per title'));
-  lines.push(T('| Title | Owner | Objectives active / waiting | Sessions this week | Criterion met | Scrims this week / planned | Rivals with notes | Wellbeing check-in rate |', '| Title | PJ | Objektif aktif / menunggu | Sesi minggu ini | Kriteria tercapai | Scrim minggu ini / direncanakan | Lawan dengan catatan | Tingkat check-in wellbeing |'));
+  lines.push(T('| Title | Owner | Objectives active / waiting | Sessions this week | Criterion met | Scrims / planned | Rivals with notes | Wellbeing check-in rate |', '| Title | PJ | Objektif aktif / menunggu | Sesi minggu ini | Kriteria tercapai | Scrim / direncanakan | Lawan dengan catatan | Tingkat check-in wellbeing |'));
   lines.push('|---|---|---|---|---|---|---|---|');
   const gaps = new Map(); const gap = (t, text) => gaps.set(t.id, [...(gaps.get(t.id) || []), text]);   // one line per title
   for (const t of TITLES) {

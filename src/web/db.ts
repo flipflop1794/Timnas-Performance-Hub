@@ -27,7 +27,7 @@ export const TABLES: Record<string, string> = {
   event_reviews: 'event_reviews', roster_checks: 'roster_checks',
 };
 const WELLBEING = new Set(['wellbeing_checkins', 'wellbeing_load', 'readiness_store']);
-const CONFIG_KEYS = new Set(['runbooks', 'rules', 'pelatnas']);
+const CONFIG_KEYS = new Set(['runbooks', 'rules', 'pelatnas', 'season']);
 const PAGE = 1000;
 
 type Doc = Record<string, unknown>;

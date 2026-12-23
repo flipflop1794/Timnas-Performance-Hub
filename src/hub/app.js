@@ -61,7 +61,8 @@ import { VOD_TAGS, vod, reviewVod, LEVELS, partner as partnerRec, partnerStats, 
 import { weeklyBrief } from '../core/brief.js';
 import { localDay, shiftDay, niceRange, niceDates, dayAt } from '../core/dates.js';
 import { streak, coachBadges, newlyEarned } from '../core/streaks.js';
-import { countdown, eventById, nextEvent, matchEvents, FINISH } from '../core/season.js';
+import { countdown, eventById, nextEvent, matchEvents, FINISH, applySeason } from '../core/season.js';
+import { seasonUi } from './season_ui.js';
 import { scrimReport, addNote as reportNote, byDay as reportDays, reportSummary, reportsCsv, reportsSheets, tableCsv, scrimLogCsv, resultText, reportWhatsApp, GAME_SPEC, PROGRESS, ROSTER_PLAYED, FIX_CHECK } from '../core/reports.js';
 import { isScrimLog, TIME_SLOTS } from '../core/scrim_log.js';
 import { makeXlsx } from '../core/xlsx.js';
@@ -182,6 +183,10 @@ const loadBackups = () => { if (FEAT.reviews && HUB_USER?.isAdmin && PLATFORM?.a
 let RV = null;
 // V1.64 the review of an event, one per team (src/hub/review_ui.js).
 const rvUi = () => (RV ||= reviewUi({ S, esc, tag, banner, setMsg, render, meName, today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), canWrite: (t) => S.mode !== 'demo' && (!HUB_USER || canWriteSession(HUB_USER, t)), stored: () => !!FEAT.reviews }));
+// V1.64 the season calendar (src/hub/season_ui.js): changed by the Head Coach and admins (the database rule), read by all.
+let SN = null;
+const snUi = () => (SN ||= seasonUi({ S, esc, tag, banner, setMsg, render, meName, today: () => localDay(), canEdit: () => S.mode !== 'demo' && canSetDates(), stored: () => !!FEAT.reviews, when: (e) => sqUi().when(e), teamTab: (t) => TEAM_TAB[t],
+  saveDoc: async (doc) => { if (S.db) await S.db.doc('config/season').set(doc); S.season = doc; applySeason(doc); } }));
 let DR = null;
 const drUi = () => (DR ||= draftRoomUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, focus: () => focusOn(), HUB_USER, CAN_APPROVE }));
 let PL = null;
@@ -233,7 +238,8 @@ const WEC_DOTA = ['Greece', 'South Africa', 'Egypt', 'Venezuela', 'Argentina', '
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, root = document) => root.querySelector(sel);
 const hname = (id) => S.heroes[id]?.name || `#${id}`;
-const tag = (cls, text) => `<span class="tag ${cls}">${esc(text)}</span>`;
+// A name that starts with a small letter (eFootball) keeps it.
+const tag = (cls, text) => `<span class="tag ${cls}${/^[a-z][A-Z]/.test(text) ? ' asis' : ''}">${esc(text)}</span>`;
 const ctxTag = (c) => (c ? tag(`x-${c}`, CONTEXT_LABEL[c] || c) : '');
 const banner = (kind, html) => `<div class="banner ${kind}">${html}</div>`;
 const monogram = (name) => String(name || '').split(/[\s.@]+/).filter((w) => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
@@ -346,6 +352,7 @@ async function initCaps() {
     if (FEAT.reviews) try { rvUi().subscribe(db); rcUi().subscribe(db); } catch { /* older store without the V1.64 reviews */ }
     loadBackups();
     on(db.collection('wec_matches'), 'WEC matches', (snap) => { S.wecMatches = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational'); render(); });
+    on(db.doc('config/season'), 'Season calendar', (d) => { S.season = d.data() || null; applySeason(S.season); render(); });
     on(db.doc('config/runbooks'), 'Runbooks', (d) => { const x = d.data(); if (x?.runbooks) S.runbooks = x.runbooks; render(); });
     on(db.collection('vods'), 'VOD library', (snap) => { S.vods = snap.docs.map((d) => ({ ...d.data(), id: d.id })).filter((x) => x?.origin === 'operational'); render(); });
     on(db.collection('partners'), 'Sparring partners', (snap) => { S.partners = snap.docs.map((d) => ({ ...d.data(), id: d.id })).filter((x) => x?.origin === 'operational'); render(); });
@@ -406,7 +413,7 @@ const TITLES = [
   { id: 'home', label: 'Today', tabs: [['today', 'My day'], ['overview', 'Main dashboard'], ...(HUB_USER ? [['daily-sessions', 'Daily sessions']] : []), ['board', 'Juara Umum board'], ['reports-all', 'Scrim reports'], ['brief', 'Weekly summary']] },
   ...(FEAT.pelatnas ? [{ id: 'pelatnas', label: 'Pelatnas', tabs: [['pel-plan', 'Camp plan'], ['pel-day', 'Schedule & attendance'], ['pel-avail', 'Availability']] }] : []),
   { id: 'comp', label: 'Competitors', tabs: [['comp-overview', 'All nations'], ['comp-nation', 'Nation profile'], ['comp-rosters', 'Rosters & players'], ['comp-card', 'Opponent card'], ['comp-coverage', 'Scouting coverage'], ['comp-title', 'Notes per title']] },
-  { id: 'tour', label: 'Tournament', tabs: [['tour-scout', 'Live scouting'], ['tour-runbook', 'Match-day runbook'], ...(FEAT.coachAi ? [['tour-prep', 'Preparation packs']] : []), ['tour-series', 'Between games'], ['tour-review', 'Event review']] },
+  { id: 'tour', label: 'Tournament', tabs: [['tour-scout', 'Live scouting'], ['tour-runbook', 'Match-day runbook'], ...(FEAT.coachAi ? [['tour-prep', 'Preparation packs']] : []), ['tour-series', 'Between games'], ['tour-review', 'Event review'], ['tour-season', 'Season calendar']] },
   { id: 'dota', label: 'Dota 2', tabs: [['dota-team', 'Team'], ['dota-scrims', 'Scrims & practice'], ['dota-reports', 'Scrim reports'], ['dota-trends', 'Analysis'], ...(FEAT.coachAi ? [['dota-weak', 'Weaknesses']] : []), ...(FEAT.capture ? [['dota-patterns', 'Patterns']] : []), ['dota-post', 'Post-match'], ['dota-scout', 'Competitors'], ['dota-meta', 'Meta'], ...(FEAT.brainAi ? [['dota-brain', 'Brainstorm']] : []), ['dota-draft', 'Draft room'], ['dota-review', 'Series review']] },
   { id: 'pubgm', label: 'PUBG Mobile', tabs: [['pubgm-team', 'Team'], ['pubgm-scrims', 'Scrims & practice'], ['pubgm-reports', 'Scrim reports'], ['pubgm-trends', 'Analysis'], ...(FEAT.coachAi ? [['pubgm-weak', 'Weaknesses']] : []), ['pubgm-log', 'Log & import'], ['pubgm-rivals', 'Competitors'], ['pubgm-meta', 'Meta'], ...(FEAT.brainAi ? [['pubgm-brain', 'Brainstorm']] : []), ['pubgm-sim', 'Strategy sim']] },
   ...GAME_HUBS.map((h) => ({ id: h.id, label: h.label, tabs: hubTabs(h) })),
@@ -421,7 +428,7 @@ const viewParams = () => new URLSearchParams(location.hash.split('?')[1]);
 function wsTabs(t) {
   const rp = REPORT_TAB[t]; if (!rp) return null; const team = rp.replace(/-reports$/, '');
   return { team, tabs: [[rp, 'My team'], ['comp-card', 'Opponents'], [`${team}-meta`, 'Meta'], [`${team}-brain`, 'Ask AI'], ['tour-runbook', 'Match prep']],
-    mine: [`${team}-trends`, `${team}-weak`, `${team}-patterns`, TEAM_TAB[t], `${team}-scrims`, `${team}-draft`, 'tour-review'] };
+    mine: [`${team}-trends`, `${team}-weak`, `${team}-patterns`, TEAM_TAB[t], `${team}-scrims`, `${team}-draft`, 'tour-review', 'tour-season'] };
 }
 function coachNav() {
   if (!COACH_MENU || S.showAll) return null;
@@ -572,6 +579,7 @@ function wellTodayPanel() {
     ${rows.map((r) => `<tr><td>${esc(r.t)}</td><td class="n">${r.d.total ? `${r.d.done}/${r.d.total}` : 'roster not entered'}</td><td class="n">${r.d.toCheck.length}</td></tr>`).join('')}</tbody></table></div>
     ${flagged.length ? `<ul class="plain">${flagged.map((f) => `<li><b>${esc(f.player)}</b> (${esc(f.title)}): ${f.flags.filter((x) => x.level === 'check').map((x) => esc(x.text)).join(' ')}</li>`).join('')}</ul>` : '<p class="note">No flags today.</p>'}<div class="toolbar"><a class="btn" href="#well-day">Daily check</a></div></div>`;
 }
+V['tour-season'] = () => (S.mode === 'demo' ? `<div class="panel">${DEMO_BANNER}<p class="empty">Operational records only.</p></div>` : snUi().page());
 V['tour-review'] = () => (S.mode === 'demo' ? `<div class="panel">${DEMO_BANNER}<p class="empty">Operational records only.</p></div>` : rvUi().page());
 V['pel-plan'] = () => cpUi().page();
 V['pel-day'] = () => plUi().dayPage();
@@ -924,7 +932,7 @@ function observationForm(defTitle) {
     <label class="field" for="obBy">Observed by<input type="text" id="obBy" list="staffNames" value="${esc(STAFF.find((x) => x.id === S.me)?.name || '')}"></label>
     <label class="field wide" for="obSrc">Source<input type="text" id="obSrc" placeholder="Scrim ID, VOD link, match"></label>
     <label class="field" for="obN">Games it is based on<input type="number" id="obN" min="1" placeholder="e.g. 4"></label>
-    <label class="field" for="obK">Kind<select id="obK"><option value="observed">Observed (from the games)</option><option value="hypothesis">Hypothesis (needs checking)</option></select></label>
+    <label class="field" for="obK">Kind<select id="obK"><option value="observed">Observed (in games)</option><option value="hypothesis">Hypothesis (needs checking)</option></select></label>
     <label class="field" for="obC">Roster context<select id="obC"><option value="national">National team</option><option value="mixed">Partial roster</option><option value="club">Club games</option></select></label></div>
     <label class="field" for="obO">Observation (the problem)<textarea rows="2" id="obO" placeholder="e.g. Red-side drafts lose the lane-priority heroes in phase 1"></textarea></label>
     <div class="form two"><label class="field" for="obD">Proposed drill<textarea rows="2" id="obD"></textarea></label><label class="field" for="obS">Success criterion (measurable)<textarea rows="2" id="obS"></textarea></label></div>
@@ -1554,7 +1562,7 @@ V['admin-users'] = () => {
   const row = (u) => `<details class="person"><summary><span class="av" data-mono="${esc(monogram(u.display_name || u.email))}" aria-hidden="true"></span><span class="p-n" data-no-tr><b>${esc(u.display_name || u.email)}</b><span class="note">${esc(u.email)}</span></span>
       <span class="p-r">${u.roles.length ? u.roles.map((k) => tag('t-plain', roleName(k))).join(' ') : tag('c-Blocked', 'no access')}</span><span class="p-t note">${all(u) ? 'All titles' : `<span data-no-tr>${esc(u.titles.join(', '))}</span>` }</span><span class="btn small">Edit</span></summary>
     <div class="form"><label class="field" for="ad-${u.id}-name">Display name<input type="text" id="ad-${u.id}-name" value="${esc(u.display_name)}"></label>
-    <label class="field" for="ad-${u.id}-staff">Staff routing<select id="ad-${u.id}-staff"><option value="">— (title coach / analyst)</option>${STAFF.filter((x) => x.id !== 'user').map((x) => `<option value="${x.id}" ${u.staff_key === x.id ? 'selected' : ''}>${esc(x.name)} — ${esc(x.role)}</option>`).join('')}</select></label>
+    <label class="field wide" for="ad-${u.id}-staff">Staff routing<select id="ad-${u.id}-staff"><option value="">— (title coach / analyst)</option>${STAFF.filter((x) => x.id !== 'user').map((x) => `<option value="${x.id}" ${u.staff_key === x.id ? 'selected' : ''}>${esc(x.name)} — ${esc(x.role)}</option>`).join('')}</select></label>
     <label class="field" for="ad-${u.id}-job">Support staff job<select id="ad-${u.id}-job"><option value="">— (not support staff)</option>${Object.entries(SUPPORT_JOBS).map(([k, j]) => `<option value="${k}" ${u.support_job === k ? 'selected' : ''}>${esc(j.label)}</option>`).join('')}</select></label></div>
     <fieldset class="objpick two"><legend class="note">Roles</legend>${ROLES.map(([k, l]) => `<label><input type="checkbox" id="ad-${u.id}-role-${k}" ${u.roles.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>
     <fieldset class="objpick two"><legend class="note">Assigned titles</legend>${WEC_TITLES.map((t) => `<label><input type="checkbox" id="ad-${u.id}-title-${sid(t.id)}" ${u.titles.includes(t.id) ? 'checked' : ''}> ${esc(t.id)}</label>`).join('')}</fieldset>
@@ -2025,7 +2033,7 @@ V['staff-rules'] = () => {
     ${S.rules.map((x) => `<tr><td><b>${esc(x.label)}</b><br><span class="note">${esc(x.title)}</span></td><td>${esc(x.version)}</td><td>${tag(x.status === 'confirmed' ? 'c-Verified' : x.status === 'blocked' ? 'c-Blocked' : 'c-Low', x.status)}</td><td class="note">${esc(x.source)}${x.history?.length ? `<br>Last change: ${esc(x.history.at(-1).by)}, ${esc(dayAt(x.history.at(-1).at))} — ${esc(x.history.at(-1).reason)}` : ''}</td><td class="note">${x.affects.map((a) => `<div>${screenName(a)}</div>`).join('')}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="panel"><h2>Update a rule</h2><div class="form">
     <label class="field" for="ruId">Rule<select id="ruId">${S.rules.map((x) => `<option value="${esc(x.id)}">${esc(x.label)} (${esc(x.title)})</option>`).join('')}</select></label>
-    <label class="field" for="ruVer">New version<input type="text" id="ruVer" placeholder="e.g. WEC26 rulebook v1"></label>
+    <label class="field" for="ruVer">New version<input type="text" id="ruVer" placeholder="e.g. rulebook v2"></label>
     <label class="field" for="ruSt">Status<select id="ruSt">${opt(['confirmed', 'provisional', 'unverified', 'blocked'])}</select></label>
     <label class="field" for="ruBy">Changed by<input type="text" id="ruBy"></label><label class="field" for="ruWhy">Source / reason<input type="text" id="ruWhy"></label></div>
     <div class="form"><label class="field" for="ruTable">PUBGM placement points 1–16 (scoring rule only)<input type="text" id="ruTable" value="${esc(r.table.join(','))}"></label><label class="field" for="ruElim">Points per elimination<input type="number" id="ruElim" value="${r.perElim}"></label></div>
@@ -2826,7 +2834,7 @@ function labelCells(root) {
     const names = [...t.tHead.rows[0].cells].map((c) => c.textContent.trim());
     for (const tr of t.tBodies[0].rows) [...tr.cells].forEach((c, i) => {
       if (!i) return;
-      c.dataset.l = names[i] || ''; if (/^[—-]?$/.test(c.textContent.trim())) c.classList.add('nil');
+      c.dataset.l = names[i] || ''; if (/^[—-]?$/.test(c.textContent.trim()) && !c.querySelector('input,select,textarea,button,img,svg')) c.classList.add('nil');
       const v = document.createElement('div'); v.append(...c.childNodes); c.append(v);
     });
   }
@@ -2886,6 +2894,7 @@ async function onClick(e) {
   if (Object.keys(t.dataset).some((k) => /^cp[A-Z]/.test(k)) && await cpUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^rv[A-Z]/.test(k)) && await rvUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^rc[A-Z]/.test(k)) && await rcUi().onClick(t)) return;
+  if (Object.keys(t.dataset).some((k) => /^sn[A-Z]/.test(k)) && await snUi().onClick(t)) return;
   if ((t.dataset.wkOne || t.dataset.wkAll) && await wkUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^ws[A-Z]/.test(k)) && await wsUi().onClick(t)) return;
   if (t.dataset.guideJump) { document.getElementById(`guide-${t.dataset.guideJump}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); return; }

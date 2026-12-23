@@ -178,11 +178,15 @@ export const GUIDE = [
       'Tournament → Match-day runbook: the D-1 to match-start checklist per title. It says "not yet agreed" until the staff edit it.',
       'Pick the event, add a card per match and tick items by name.',
       'Between games: per game, side, outcome, worked, failed, one required adjustment. Coaching-contact rules are still unconfirmed with IESF.',
+      'Tournament → Event review: within two weeks after an event each team writes what worked and what changes, each change with a name and a day.',
+      'Tournament → Season calendar: every event we prepare for, and which SEA Games events Indonesia enters. The Head Coach and admins add, move or cancel an event; every countdown follows.',
     ] },
     { title: 'Pekan turnamen', steps: [
       'Turnamen → Runbook hari pertandingan: checklist H-1 sampai mulai pertandingan per title. Tertulis "belum disepakati" sampai staf mengubahnya.',
       'Pilih event, tambahkan satu kartu per pertandingan dan centang item dengan nama.',
       'Antar game: per game, side, hasil, yang berhasil, yang gagal, satu penyesuaian wajib. Aturan kontak pelatih masih belum dikonfirmasi IESF.',
+      'Turnamen → Evaluasi event: dalam dua minggu setelah event, tiap tim menulis yang berhasil dan yang diubah, tiap perubahan dengan nama dan tanggal.',
+      'Turnamen → Kalender musim: semua event yang kita persiapkan, dan nomor SEA Games mana yang diikuti Indonesia. Pelatih Kepala dan admin menambah, memindahkan, atau membatalkan event; semua hitung mundur mengikuti.',
     ] }),
   S('cycle', null, { en: 'All staff', id: 'Semua staf' }, 'staff-cycle',
     { title: 'Proposals, approvals and player plans', steps: [
