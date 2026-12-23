@@ -9,7 +9,7 @@ Each check says exactly when it passes. It passes on evidence, never because a p
 - **Under way:** the tool is there, the test is not met yet.
 - **Not started:** there is nothing to use yet, or a decision is missing.
 
-On 2026-12-22: **1 passed, 15 under way, 4 not started.** Checks 1, 5, 7, 13, 15, 19 and 20 are counted from the
+On 2026-12-22: **1 passed, 16 under way, 3 not started.** Checks 1, 5, 6, 7, 13, 15, 19 and 20 are counted from the
 hub's own records each time the page opens; a person looks at the others.
 
 ## Foundation
@@ -30,7 +30,7 @@ Does it hold every team and every training day?
 | # | Check | It passes when | Status | Where it stands |
 |---|---|---|---|---|
 | 5 | Every SEA Games event has a page | All 13 esports events of SEA Games 2027 can be planned, reported and scouted in the hub. | Under way | 5 of 13. Missing: Honor of Kings men, Honor of Kings women, PUBG PC team, Gran Turismo 7, E-Racing Track solo, E-Racing Track duo, Identity V, Arena of Valor. |
-| 6 | Rosters confirmed by their coaches | Each title coach has confirmed the roster in the last 30 days, and the page shows the date. | Not started | The rosters are the ones from WEC 2026. There is no button to confirm them. |
+| 6 | Rosters confirmed by their coaches | Each title coach has confirmed the roster in the last 30 days, and the page shows the date. | Under way | Counted live on the Roadmap page. |
 | 7 | Training is written down | Every SEA Games title in the hub files at least 4 scrim reports a week, 4 weeks in a row. | Under way | Counted live on the Roadmap page. |
 | 8 | One page per athlete | Role, games, goals, availability and history of each athlete on one page, shown only to people allowed to see it. | Under way | Goals and the scrim trail share a page. Availability and load are elsewhere. |
 
@@ -79,7 +79,7 @@ basketball platform the idea is taken from (links in [HUB_V1_63.md](HUB_V1_63.md
 |---|---|---|---|---|
 | Backup you can see | Admins see the date of the last good backup, and a warning when a night is missed. One timed restore. | Small | 2 |  |
 | Event review page (built, V1.64) | Result, three things that worked, three that change, with an owner and a date. WEC 2026 is the first. | Small | 20 |  |
-| "Roster is right" button | The coach taps it once a month, or corrects the list. The page shows who confirmed and when. | Small | 6 |  |
+| "Roster is right" button (built, V1.64) | The coach taps it once a month, or corrects the list. The page shows who confirmed and when. | Small | 6 |  |
 | Effort inside the scrim report | Two taps at the end of the report (minutes, effort 1 to 10) replace the separate load form. | Small | 12, 16 | Catapult, KINEXON |
 | Weekly reminder | A message on Sunday evening with what is still open per title. It names no one. | Medium | 7, 13, 19 |  |
 | Screenshot test | An analyst marks 50 real screenshots once. The score decides what coaches still have to check by hand. | Small | 14 |  |

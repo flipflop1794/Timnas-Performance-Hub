@@ -18,7 +18,7 @@ import { simulate, DEFAULT_ASSUMPTIONS } from '../pubgm/simulator.js';
 import { dotaTeamPipeline, dotaMatchPipeline, pubgmPipeline, todayList, PUBGM_MIN_MATCHES } from './pipeline.js';
 import { mmss, round, pct } from '../core/stats.js';
 import { STAFF, TITLES as WEC_TITLES, WELLBEING, owner, ownerNote, reviewersFor, queueFor } from '../core/staff.js';
-import { playersOf, coachesOf, nameLabel } from '../core/people.js';
+import { playersOf, coachesOf, nameLabel, person } from '../core/people.js';
 import { historyOf } from '../core/history.js';
 // Website build: the signed-in account (src/web/main.ts). Absent in the Claude artifact build.
 const HUB_USER = (typeof window !== 'undefined' && window.__HUB_USER__) || null;
@@ -95,6 +95,7 @@ import { pelatnasUi } from './pelatnas_ui.js';
 import { squadUi } from './squad_ui.js';
 import { roadmapUi } from './roadmap_ui.js';
 import { reviewUi } from './review_ui.js';
+import { rosterUi } from './roster_ui.js';
 import { campPlanUi } from './camp_plan_ui.js';
 import { guidePage } from './guide.js';
 import { dailySessionsUi, dailyLink } from './daily_sessions_ui.js';
@@ -133,7 +134,7 @@ const S = {
   me: HUB_USER ? (HUB_USER.staffKey || 'user') : (() => { try { return localStorage.getItem('hub-me') || 'aufa'; } catch { return 'aufa'; } })(),
   // Rosters: Dota 2 and PUBGM from wec.iesf.org (3 Nov); MLBB core and eFootball from the project decision log; MLBB Women (V1.39) from src/core/people.js; others to be entered.
   roster: { 'Dota 2': ['Whitemon', 'Fbz', 'Jhocam', 'jikroy', 'Mikoto'], 'PUBG Mobile': ['AKxSatarrrGOLD', 'AKxAmetzGOLD', 'AKxVinzGOLD', 'AKxZaoo7GOLD'],
-    MLBB: ['Aran', 'Kevin', 'Drichel', 'Lyoni', 'Jull.'], 'MLBB Women': ['Cinnyyy', 'Chel', 'Fumi Eko', 'Vival', 'Vivian'], eFootball: ['ELGA'], CS2: [], 'CS2 Women': [] },
+    MLBB: ['Aran', 'Kevin', 'Drichel', 'Lyoni', 'Jull.'], 'MLBB Women': ['Cinnyyy', 'Chel', 'Fumi Eko', 'Vival', 'Vivian'], eFootball: ['ELGA'], CS2: playersOf('CS2').map((x) => x.nick), 'CS2 Women': playersOf('CS2 Women').map((x) => x.nick) },
   rivals: [], tiers: {}, scrims: [], reports: [],
   runbooks: {}, wecMatches: [], tourTitle: nextEvent(localDay())?.titles[0] || 'Dota 2', tourMatch: null, vods: [], partners: [], plans: {}, planTitle: 'Dota 2', planPlayer: null, lang: (() => { try { return localStorage.getItem('hub-lang') === 'en' ? 'en' : 'id'; } catch { return 'id'; } })(), /* V1.21: Bahasa Indonesia unless the viewer chose English */ rd: { title: 'All titles', date: localDay(), data: null, key: null }, rivalSeed: seedRosters(DATA.rivalRosters), rosterEdits: {}, oppCards: {}, crTitle: 'Dota 2', crNation: 'All', ocTitle: 'Dota 2', ocNation: 'Mongolia', compNation: 'Egypt', compAllEf: false, briefDate: localDay(),
   showAll: (() => { try { return localStorage.getItem('hub-showall') === '1'; } catch { return false; } })(),
@@ -157,6 +158,9 @@ const titleOfFid = (fid) => Object.keys(GAME_SPEC).find((t) => sid(t) === fid) |
 let SQ = null;
 // V1.63 the season line, the squad board, the team header (src/hub/squad_ui.js).
 const sqUi = () => (SQ ||= squadUi({ S, esc, tag, reviewLine: (titles) => (S.mode === 'demo' ? '' : rvUi().line(titles || WEC_TITLES.map((t) => t.id).filter(titleVisible))) }));
+// V1.64 "this roster is right" under every squad (src/hub/roster_ui.js). Rosters are saved by the Head Coach, admins and Coach Donny.
+let RC = null;
+const rcUi = () => (RC ||= rosterUi({ S, esc, tag, setMsg, render, meName, today: () => localDay(), canWrite: (t) => S.mode !== 'demo' && (!HUB_USER || canWriteSession(HUB_USER, t)), canApply: () => !HUB_USER || HUB_USER.roles.some((r) => ['admin', 'head_coach', 'readiness_owner'].includes(r)) }));
 let RV = null;
 // V1.64 the review of an event, one per team (src/hub/review_ui.js).
 const rvUi = () => (RV ||= reviewUi({ S, esc, tag, banner, setMsg, render, meName, today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), canWrite: (t) => S.mode !== 'demo' && (!HUB_USER || canWriteSession(HUB_USER, t)), stored: () => !!FEAT.reviews }));
@@ -318,7 +322,7 @@ async function initCaps() {
     if (FEAT.pelatnas) try { cpUi().subscribe(db); } catch { /* older store without the V1.35 camp plans */ }
     if (FEAT.coachAi) try { coUi().subscribe(db); } catch { /* older store without the V1.20 collections */ }
     try { supUi().subscribe(db); } catch { /* support tables not in the database yet */ }
-    if (FEAT.reviews) try { rvUi().subscribe(db); } catch { /* older store without the V1.64 reviews */ }
+    if (FEAT.reviews) try { rvUi().subscribe(db); rcUi().subscribe(db); } catch { /* older store without the V1.64 reviews */ }
     on(db.collection('wec_matches'), 'WEC matches', (snap) => { S.wecMatches = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational'); render(); });
     on(db.doc('config/runbooks'), 'Runbooks', (d) => { const x = d.data(); if (x?.runbooks) S.runbooks = x.runbooks; render(); });
     on(db.collection('vods'), 'VOD library', (snap) => { S.vods = snap.docs.map((d) => ({ ...d.data(), id: d.id })).filter((x) => x?.origin === 'operational'); render(); });
@@ -444,12 +448,13 @@ const dailyLabel = (text) => esc(dailyText(text, S.lang));
 const dailyEntry = () => '';
 // V1.36: the squad by full name (BTN TIMNAS WEC 2026 list), nickname beside it; anyone on the hub's roster not on the list stays as written.
 function squadHtml(title, squad) {
-  const P = playersOf(title); const C = coachesOf(title);
-  const extra = squad.filter((x) => !P.some((p) => nameLabel(title, x) === nameLabel(title, p.name)));
-  if (!P.length && !squad.length) return '<p class="empty">Roster not entered in the hub yet (TBD: confirm with the title coach).</p>';
+  // V1.64: the roster decides who is on the list; the people list gives the full names and the captain.
+  const known = playersOf(title); const C = coachesOf(title);
+  const P = squad.length ? squad.map((x) => person(title, x) || { name: x }) : known;
+  if (!P.length) return '<p class="empty">Roster not entered in the hub yet (TBD: confirm with the title coach).</p>';
   const card = (name, under, mark = '') => `<li><span class="av" data-mono="${esc(monogram(name))}" aria-hidden="true"></span><div><b data-no-tr>${esc(name)}</b>${mark}${under ? `<span class="note">${under}</span>` : ''}</div></li>`;
   const nick = (x) => (x.nick && x.nick !== x.name ? `<span data-no-tr>${esc(x.nick)}</span>` : '');
-  return `<ul class="people">${P.map((x) => card(x.name, nick(x), x.role === 'captain' ? ` ${tag('t-plain', 'Captain')}` : '')).join('')}${extra.map((x) => card(x, '')).join('')}</ul>
+  return `<ul class="people">${P.map((x) => card(x.name, nick(x), x.role === 'captain' ? ` ${tag('t-plain', 'Captain')}` : '')).join('')}</ul>
     ${C.length ? `<div class="h3">Coaches</div><ul class="people">${C.map((c) => card(c.name, `${c.role === 'coach' ? 'Coach' : 'Assistant coach'}${nick(c) ? `, ${nick(c)}` : ''}`)).join('')}</ul>` : ''}`;
 }
 function linkedRecord(title, record, state, card) {
@@ -503,6 +508,8 @@ function attentionItems(me) {
   // V1.64 the last event: a review still missing (late after 14 days), and agreed changes whose day has come.
   { const x = rvUi().todo(mine); add(x.late ? 'now' : x.soon ? 'today' : 'week', 'Event review not written yet', x.missing.length, x.event ? `${x.event.name}: ${x.missing.join(', ')}` : '', '#tour-review', 'Write the review');
     add('now', 'Changes from the event review to finish', x.open.length, [...new Set(x.open.map((c) => c.title))].join(', '), '#tour-review', 'Open the review'); }
+  // V1.64 our own rosters: a proposed change to apply, then the ones nobody confirmed in the last 30 days.
+  if (FEAT.reviews) { const x = rcUi().todo(mine); add('today', 'Roster changes to apply', x.apply.length, x.apply.join(', '), `#${TEAM_TAB[x.apply[0]]}`, 'Open the roster'); add('week', 'Rosters to confirm', x.confirm.length, x.confirm.join(', '), `#${TEAM_TAB[x.confirm[0]]}`, 'Confirm the roster'); }
   // Rivals: a changed roster in the last 14 days, and weekly roster checks that are due.
   const since = shiftDay(t0, -RIVAL_CHANGE_DAYS); const rivalTitles = mine.filter((t) => t !== 'eFootball');
   const teams = rivalTitles.flatMap((title) => (FIELDS[title] || []).map((nation) => ({ title, nation, tm: rosterOf(title, nation) }))).filter((x) => x.tm);
@@ -1547,7 +1554,7 @@ function teamPage(title) {
   const squad = S.roster[title] || [];
   const Sm = reportSummary(S.reports, title, t0); const spec = GAME_SPEC[title];
   const matches = S.wecMatches.filter((m) => m.title === title && m.date >= t0 && !m.result).sort((a, b) => a.date.localeCompare(b.date));
-  return `${S.mode === 'demo' ? `<div class="panel"><div class="lead">${esc(title)}</div></div>` : ''}${duo(`<div class="panel"><h2>Squad</h2>${squadHtml(title, squad)}
+  return `${S.mode === 'demo' ? `<div class="panel"><div class="lead">${esc(title)}</div></div>` : ''}${duo(`<div class="panel"><h2>Squad</h2>${squadHtml(title, squad)}${FEAT.reviews && S.mode !== 'demo' ? rcUi().line(title) : ''}
       <p class="note">Focus owner: ${esc(ownerNote(title))}.</p></div>
     <div class="panel"><h2>Objectives</h2>${objs.length ? `<ul class="plain">${objs.map((o) => `<li>${tag(`s-${o.status}`, o.status)} ${esc(o.rec.problem)} <span class="note">— ${esc(nextStep(o, S.rules))}</span></li>`).join('')}</ul>` : '<p class="empty">No objectives yet.</p>'}
     <p class="note">What staff see in VOD or scrims enters the coaching cycle as a staff observation.</p>
@@ -1923,7 +1930,7 @@ V['staff-quality'] = () => {
 let RM;
 V['staff-roadmap'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">The roadmap uses operational records only.</p></div>`;
-  return (RM ||= roadmapUi({ S, esc, tag, banner })).page(today(), { reports: S.reports, scrims: S.scrims, cycle: S.cycle, briefs: S.briefs || [], matches: S.wecMatches, cards: S.oppCards, reviews: S.reviews || [] },
+  return (RM ||= roadmapUi({ S, esc, tag, banner })).page(today(), { reports: S.reports, scrims: S.scrims, cycle: S.cycle, briefs: S.briefs || [], matches: S.wecMatches, cards: S.oppCards, reviews: S.reviews || [], rosterChecks: S.rosterChecks || [], rosters: S.roster },
     { broken: S.scrimLoad === 'error' || S.reportLoad === 'error' });
 };
 // V1.33: proposals the hub draws from the Dota 2 club data (were on the Dota Team page), next to the review queue.
@@ -2828,6 +2835,7 @@ async function onClick(e) {
   if (Object.keys(t.dataset).some((k) => /^pl[A-Z]/.test(k)) && await plUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^cp[A-Z]/.test(k)) && await cpUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^rv[A-Z]/.test(k)) && await rvUi().onClick(t)) return;
+  if (Object.keys(t.dataset).some((k) => /^rc[A-Z]/.test(k)) && await rcUi().onClick(t)) return;
   if (t.dataset.guideJump) { document.getElementById(`guide-${t.dataset.guideJump}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); return; }
   if (t.dataset.rdMode) { S.rd.mode = t.dataset.rdMode; S.rd.key = null; render(); return; }
   const id = t.id;

@@ -7,6 +7,7 @@
 import { practiceQuality } from './practice_quality.js';
 import { nextEvent, daysUntil, playedEvents } from './season.js';
 import { reviewBoard, REVIEW_DAYS } from './event_review.js';
+import { rosterState, ROSTER_DAYS } from './roster_check.js';
 import { shiftDay, niceDay } from './dates.js';
 
 const L = (en, id) => ({ en, id });
@@ -25,6 +26,7 @@ export const SEA_EVENTS = [
   { name: L('Gran Turismo 7', 'Gran Turismo 7') }, { name: L('E-Racing Track solo', 'E-Racing Track solo') }, { name: L('E-Racing Track duo', 'E-Racing Track duo') },
   { name: L('Identity V', 'Identity V') }, { name: L('Arena of Valor', 'Arena of Valor') },
 ];
+export const HUB_TITLES = ['Dota 2', 'PUBG Mobile', 'MLBB', 'MLBB Women', 'eFootball', 'CS2', 'CS2 Women'];
 export const SEA_TITLES = [...new Set(SEA_EVENTS.map((e) => e.title).filter(Boolean))];
 
 export const GROUPS = [
@@ -51,6 +53,10 @@ const LIVE = {
   5: () => {
     const on = SEA_EVENTS.filter((e) => e.title), off = SEA_EVENTS.filter((e) => !e.title);
     return { status: off.length ? (on.length ? 'part' : 'none') : 'done', now: both((l) => `${l === 'id' ? `${on.length} dari ${SEA_EVENTS.length}.` : `${on.length} of ${SEA_EVENTS.length}.`}${off.length ? ` ${l === 'id' ? 'Belum ada' : 'Missing'}: ${names(off.map((e) => e.name), l)}.` : ''}`) };
+  },
+  6: (s, asOf) => {
+    const ok = HUB_TITLES.filter((t) => rosterState(s.rosterChecks.find((c) => c.title === t), s.rosters[t], asOf).state === 'ok'); const off = HUB_TITLES.filter((t) => !ok.includes(t));
+    return { status: off.length ? 'part' : 'done', now: L(`${ok.length} of ${HUB_TITLES.length} confirmed in the last ${ROSTER_DAYS} days.${off.length && ok.length ? ` Missing: ${off.join(', ')}.` : ''}`, `${ok.length} dari ${HUB_TITLES.length} dikonfirmasi dalam ${ROSTER_DAYS} hari terakhir.${off.length && ok.length ? ` Belum: ${off.join(', ')}.` : ''}`) };
   },
   7: (s, asOf) => {
     const W = weeksBack(asOf); const rows = SEA_TITLES.map((title) => ({ title, weeks: W.filter((w) => s.reports.filter((r) => r.title === title && r.date >= w.from && r.date <= w.to).length >= REPORTS_A_WEEK).length }));
@@ -97,9 +103,9 @@ export const MILESTONES = [
 
   { n: 5, g: 'cover', name: L('Every SEA Games event has a page', 'Setiap nomor SEA Games punya halaman'),
     test: L('All 13 esports events of SEA Games 2027 can be planned, reported and scouted in the hub.', 'Ke-13 nomor esports SEA Games 2027 bisa direncanakan, dilaporkan, dan discouting di hub.') },
-  { n: 6, g: 'cover', base: 'none', name: L('Rosters confirmed by their coaches', 'Roster dikonfirmasi pelatihnya'),
+  { n: 6, g: 'cover', base: 'part', name: L('Rosters confirmed by their coaches', 'Roster dikonfirmasi pelatihnya'),
     test: L('Each title coach has confirmed the roster in the last 30 days, and the page shows the date.', 'Tiap pelatih title sudah mengonfirmasi roster dalam 30 hari terakhir, dan tanggalnya tampil di halaman.'),
-    now: L('The rosters are the ones from WEC 2026. There is no button to confirm them.', 'Rosternya masih dari WEC 2026. Belum ada tombol untuk mengonfirmasinya.') },
+    now: L('Counted from the confirmations on the team pages.', 'Dihitung dari konfirmasi di halaman tim.') },
   { n: 7, g: 'cover', name: L('Training is written down', 'Latihan tercatat'),
     test: L(`Every SEA Games title in the hub files at least ${REPORTS_A_WEEK} scrim reports a week, ${WEEKS} weeks in a row.`, `Setiap title SEA Games di hub membuat minimal ${REPORTS_A_WEEK} laporan scrim per minggu, ${WEEKS} minggu berturut-turut.`) },
   { n: 8, g: 'cover', base: 'part', name: L('One page per athlete', 'Satu halaman per atlet'),
@@ -152,7 +158,7 @@ export const SIZES = { S: L('Small', 'Kecil'), M: L('Medium', 'Sedang'), L: L('L
 export const FEATURES = [
   { when: 'first', size: 'S', checks: [2], name: L('Backup you can see', 'Cadangan yang terlihat'), what: L('Admins see the date of the last good backup, and a warning when a night is missed. One timed restore.', 'Admin melihat tanggal cadangan terakhir yang berhasil, dan peringatan saat satu malam terlewat. Satu pemulihan yang dicatat waktunya.') },
   { when: 'first', size: 'S', checks: [20], built: 'V1.64', name: L('Event review page', 'Halaman evaluasi event'), what: L('Result, three things that worked, three that change, with an owner and a date. WEC 2026 is the first.', 'Hasil, tiga hal yang berhasil, tiga yang diubah, dengan penanggung jawab dan tanggal. WEC 2026 yang pertama.') },
-  { when: 'first', size: 'S', checks: [6], name: L('"Roster is right" button', 'Tombol "Roster sudah benar"'), what: L('The coach taps it once a month, or corrects the list. The page shows who confirmed and when.', 'Pelatih mengetuknya sebulan sekali, atau memperbaiki daftarnya. Halaman menampilkan siapa yang mengonfirmasi dan kapan.') },
+  { when: 'first', size: 'S', checks: [6], built: 'V1.64', name: L('"Roster is right" button', 'Tombol "Roster sudah benar"'), what: L('The coach taps it once a month, or corrects the list. The page shows who confirmed and when.', 'Pelatih mengetuknya sebulan sekali, atau memperbaiki daftarnya. Halaman menampilkan siapa yang mengonfirmasi dan kapan.') },
   { when: 'first', size: 'S', checks: [12, 16], from: 'Catapult, KINEXON', name: L('Effort inside the scrim report', 'Tingkat usaha di laporan scrim'), what: L('Two taps at the end of the report (minutes, effort 1 to 10) replace the separate load form.', 'Dua ketukan di akhir laporan (menit, usaha 1 sampai 10) menggantikan formulir beban yang terpisah.') },
   { when: 'first', size: 'M', checks: [7, 13, 19], name: L('Weekly reminder', 'Pengingat mingguan'), what: L('A message on Sunday evening with what is still open per title. It names no one.', 'Pesan di Minggu malam berisi yang masih terbuka per title. Tidak menyebut nama siapa pun.') },
   { when: 'first', size: 'S', checks: [14], name: L('Screenshot test', 'Uji screenshot'), what: L('An analyst marks 50 real screenshots once. The score decides what coaches still have to check by hand.', 'Analis memeriksa 50 screenshot asli sekali. Nilainya menentukan apa yang masih harus dicek pelatih.') },
@@ -168,9 +174,9 @@ export const FEATURES = [
   { when: 'sea', size: 'M', checks: [13, 15], from: 'Synergy, Hudl', name: L('Clips linked to a report', 'Klip yang terhubung ke laporan'), what: L('A video link with a time on each finding, so a player sees the moment and not only the note.', 'Tautan video dengan menitnya di tiap temuan, supaya pemain melihat momennya, bukan hanya catatannya.') },
 ];
 
-// The roadmap for a day. state: { reports, scrims, cycle, briefs, matches, cards, reviews }, the hub's own records.
+// The roadmap for a day. state: { reports, scrims, cycle, briefs, matches, cards, reviews, rosterChecks, rosters }, the hub's own records.
 export function roadmap(state = {}, asOf) {
-  const s = { reports: [], scrims: [], cycle: [], briefs: [], matches: [], reviews: [], cards: {}, ...state };
+  const s = { reports: [], scrims: [], cycle: [], briefs: [], matches: [], reviews: [], rosterChecks: [], rosters: {}, cards: {}, ...state };
   const items = MILESTONES.map((m) => (LIVE[m.n] ? { ...m, live: true, ...LIVE[m.n](s, asOf) } : { ...m, live: false, status: m.base }));
   const count = (k) => items.filter((m) => m.status === k).length;
   return { items, done: count('done'), part: count('part'), none: count('none'), total: items.length };
