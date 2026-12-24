@@ -325,7 +325,7 @@ export function captureUi(ctx) {
     const hasBans = (team) => !!(g.bans?.[team] || []).filter(Boolean).length || !!dr?.actions?.some((a) => a.action === 'ban' && a.hero);
     const banFold = (team) => `<details class="cap-bans"${roomy || hasBans(team) ? ' open' : ''}><summary><h4>${team === 'ours' ? 'Our bans' : 'Opponent bans'}</h4> <span class="note" data-no-tr>${T('optional', 'opsional')}</span></summary>${banRows(fid, g, dr, team)}</details>`;
     const names = Object.entries(g.teamNames || {}).filter(([, v]) => v);
-    return `<div class="capedit" data-title="${esc(title)}" role="group" aria-label="Check the game">
+    return `<div class="capedit${pend.fix ? ' fixing' : ''}" data-title="${esc(title)}" role="group" aria-label="Check the game">
       ${pend.fix ? banner('synth', `<div><b>Fixing game ${pend.fix.gameNo} of the report vs ${esc(pend.fix.partner)} (${esc(pend.fix.date)}).</b> The old version is kept in the history; the report gets a correction note.</div>`) : ''}
       ${iss}${dl}
       ${names.length ? `<p class="note">Teams on screen: ${names.map(([k, v]) => `${esc(SIDE_LABEL[k])}: ${esc(v)}`).join(' · ')}</p>` : ''}
@@ -355,7 +355,7 @@ export function captureUi(ctx) {
       ${marked ? '<p class="note">Highlighted cells are ones the AI was unsure of or that failed a check: hover or tap for the reason. Empty = not shown on the screen. On a phone, swipe the table sideways for the numbers.</p>' : ''}
       ${draftHtml}
       ${log || short ? '' : momentsHtml}
-      ${log ? `<div class="form"><label class="field wide" for="cg-${fid}-gnotes">Game notes (optional)<textarea rows="2" id="cg-${fid}-gnotes" maxlength="${NOTES_MAX}" placeholder="e.g. Lord fight telat, vision kurang di sisi kiri">${esc(g.notes || '')}</textarea></label>
+      ${log ? `<div class="form"><label class="field wide" for="cg-${fid}-gnotes">Game notes (optional)<textarea rows="2" id="cg-${fid}-gnotes" maxlength="${NOTES_MAX}" placeholder="${S.lang === 'id' ? 'mis. telat ke lord fight, vision kurang di sisi kiri' : 'e.g. late to the lord fight, too little vision on the left'}">${esc(g.notes || '')}</textarea></label>
         <label class="field wide" for="cg-${fid}-vod">VOD link (optional)<input type="url" id="cg-${fid}-vod" value="${esc(g.vod || '')}" placeholder="https://"></label></div>` : ''}
       <div class="toolbar">${block ? '' : `<button class="btn primary" type="button" data-cap-confirm="${esc(title)}">${pend.fix ? 'Save the fix' : 'Confirm game'}</button>`}
         ${log && localOcr(title) ? `<button class="btn" type="button" data-cap-local="${esc(title)}">Scan results (local OCR)</button>` : ''}
@@ -480,7 +480,7 @@ export function captureUi(ctx) {
     // V1.16: first thing on the form, and open when AI is on: one dictated note replaces typing four boxes.
     return `<details class="capdump"${on ? ' open' : ''}><summary>Say it once: one note, AI fills the fields${on ? '' : ' (website only)'}</summary>
       <p class="note">Dictate with your phone keyboard's microphone or type freely (Indonesian, English or mixed). The AI only moves your own words into the fields below; check them before saving. Performance only: health or personal details are left out.</p>
-      <label class="field" for="rp-${fid}-dump">Your note<textarea rows="4" id="rp-${fid}-dump" maxlength="${LIMITS.debriefChars}" placeholder="e.g. Fokus rotasi early ke turtle. Draft bagus, midlaner cepat rotasi. Lord fight masih telat. Next: set up vision sebelum lord."></textarea></label>
+      <label class="field" for="rp-${fid}-dump">Your note<textarea rows="4" id="rp-${fid}-dump" maxlength="${LIMITS.debriefChars}" placeholder="${S.lang === 'id' ? 'mis. Fokus rotasi awal ke turtle. Draft bagus, midlaner cepat rotasi. Lord fight masih telat. Berikutnya: pasang vision sebelum lord.' : 'e.g. We practised the early rotation to turtle. Good draft, fast mid. Still late to the lord fight. Next: vision before lord.'}"></textarea></label>
       <div class="toolbar">${on && micOk() ? `<button class="btn" type="button" data-cap-mic="${esc(`${title}|id-ID`)}" aria-pressed="${MIC.fid === fid && MIC.lang === 'id-ID'}">${MIC.fid === fid && MIC.lang === 'id-ID' ? '■ Stop' : '🎙 Bicara (ID)'}</button><button class="btn" type="button" data-cap-mic="${esc(`${title}|en-US`)}" aria-pressed="${MIC.fid === fid && MIC.lang === 'en-US'}">${MIC.fid === fid && MIC.lang === 'en-US' ? '■ Stop' : '🎙 Speak (EN)'}</button>` : ''}${on ? `<button class="btn" type="button" data-cap-debrief="${esc(title)}">Fill the fields</button>` : ''}<span class="msg" id="capDbMsg-${fid}" role="status"></span></div>
       ${on && micOk() ? '<p class="note">The microphone buttons turn speech into text in your browser (Chrome uses Google\'s speech service). Speak, press Stop, read the text, then "Fill the fields".</p>' : ''}<div id="capDbOut-${fid}"></div></details>`;
   }
