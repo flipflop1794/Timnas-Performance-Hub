@@ -57,7 +57,7 @@ test('a reload during a correction brings back the new report, not the old one a
   const kept = { ...p.w.localStorage }; p.close(); const q = await D.open('#mlbb-reports', kept, NOW); await q.until(() => q.d.getElementById('rp-MLBB-worked')); assert.equal(val(q, 'rp-MLBB-worked'), ''); assert.equal(val(q, 'rp-MLBB-failed'), 'half new'); q.close();
 });
 test('support report: a typed group session that was not added stops the save instead of vanishing', async () => {
-  const B = make(); const s = { ...coach, id: 'u-s', email: 's@example.test', name: 'Fisio Contoh', roles: ['support'], titles: [], job: 'physio_men' }; B.addUser(s);
+  const B = make(); const s = { ...coach, id: 'u-s', email: 's@example.test', name: 'Fisio Contoh', roles: ['support'], titles: [], job: 'physio_men' }; B.addUser(s); B.tables.profiles.find((x) => x.id === s.id).support_job = 'physio_men';
   const p = await device(B, s).open('#support', en, NOW); await p.until(() => p.d.getElementById('supGpDid')); p.set('supGpDid', 'Mobility for all'); await p.click('[data-sup-save]'); await sleep(200);
   assert.match(p.d.getElementById('supMsg').textContent, /group session is not in the report yet/); assert.equal(val(p, 'supGpDid'), 'Mobility for all'); assert.equal((B.tables.support_reports || []).length, 0); p.close();
 });

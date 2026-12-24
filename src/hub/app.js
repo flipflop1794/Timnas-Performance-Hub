@@ -74,7 +74,7 @@ import { mockProvider, MOCK_TITLES } from '../readiness/mockProvider.js';
 import { donnyProvider, httpSource, DONNY_REPO } from '../readiness/donnyProvider.js';
 import { LOST, lazyPart } from './lazy.js';
 import { readinessView } from '../readiness/view.js';
-import { translateDom, dateDom, tr as trId, plural, pluralDom } from './i18n.js';
+import { addTexts, translateDom, dateDom, tr as trId, plural, pluralDom } from './i18n.js';
 import { NATIONS_ID } from '../core/nations.js';
 import { publicEvent, publicResult, publicSource } from '../core/results_id.js';
 import { icon, MONO } from './icons.js';
@@ -225,6 +225,8 @@ const DN = lazyPart(() => import('../readiness/donny/part.ts'), () => render());
 // V1.65 the Draft Room and the season calendar too: a few people, now and then.
 const DRP = lazyPart(() => import('./draftroom_ui.js'), () => render());
 const CPP = lazyPart(() => import('./camp_plan_ui.js'), () => render());
+// The Indonesian for the rules' advice comes with the pages that show it.
+const ADVICE_ID = lazyPart(() => import('./i18n_advice.js').then((m) => { addTexts(m.ADVICE, m.adviceRules); return m; }), () => render());
 const XL = lazyPart(() => import('../core/xlsx.js'));
 const SNP = lazyPart(() => import('./season_ui.js'), () => render());
 // V1.65 the guide too: long texts, opened now and then.
@@ -315,9 +317,10 @@ function scoringNow() {
 
 function findingList(F, { limit = 99 } = {}) {
   if (!F.length) return '<p class="empty">No findings for this data.</p>';
-  return `<ul class="findings">${F.slice(0, limit).map((f) => `<li><span class="sev ${f.severity < 0 ? 'neg' : f.severity > 0 ? 'pos' : ''}" aria-hidden="true"></span><div>
+  const all = F.length > 1 && F[0].context && F.every((f) => f.context === F[0].context) ? F[0].context : '';   // the same label on every line is said once
+  return `${all ? `<p class="note"><span>All findings:</span> ${ctxTag(all)}</p>` : ''}<ul class="findings">${F.slice(0, limit).map((f) => `<li><span class="sev ${f.severity < 0 ? 'neg' : f.severity > 0 ? 'pos' : ''}" aria-hidden="true"></span><div>
     <div class="t">${f.at != null ? `<span class="ts">${mmss(f.at)}</span> ` : ''}${esc(f.title)}</div>
-    <div class="meta">${tag(`k-${f.kind}`, f.kind)}${tag(`c-${f.confidence}`, f.confidence)}${ctxTag(f.context)}${f.n != null ? `<span class="note">n = ${f.n}</span>` : ''}</div>
+    <div class="meta">${tag(`k-${f.kind}`, f.kind)}${tag(`c-${f.confidence}`, f.confidence)}${all ? '' : ctxTag(f.context)}${f.n != null ? `<span class="note">n = ${f.n}</span>` : ''}</div>
     ${f.detail ? `<div class="d">${esc(f.detail)}</div>` : ''}</div></li>`).join('')}</ul>`;
 }
 function evidenceBox(ev) {
@@ -1132,7 +1135,7 @@ function reportTrends(title) {
   const tipRes = (i) => { const r = byDate[days[i]]; return pts ? `${days[i]}: ${r.points} pts in ${r.played} ${GAME_SPEC[title].unit}, ${r.n} session(s)` : `${days[i]}: ${r.won}-${r.lost}${r.drawn ? `-${r.drawn}` : ''} (${res[i]}%), ${r.n} session(s)`; };
   return `<div class="panel"><h2>Last 14 days</h2><div class="trends">
     ${trendSvg({ days, values: res, kind: 'bar', max: pts ? step * 2 : 100, ticks: pts ? [0, step, step * 2] : [0, 50, 100], fmt: (v) => (pts ? `${v}` : `${v}%`), label: pts ? 'Points by day' : `Win rate by day (${GAME_SPEC[title].unit} won)`, tip: tipRes })}
-    ${trendSvg({ days, values: prog, kind: 'line', min: 1, max: 5, ticks: [1, 3, 5], fmt: (v) => `${v}`, label: 'Plan followed by day (1–5)', tip: (i) => `${days[i]}: plan followed ${prog[i]}/5 (average of ${byDate[days[i]].n} report(s))` })}
+    ${!prog.some((v) => v != null) ? '' : trendSvg({ days, values: prog, kind: 'line', min: 1, max: 5, ticks: [1, 3, 5], fmt: (v) => `${v}`, label: 'Plan followed by day (1–5)', tip: (i) => `${days[i]}: plan followed ${prog[i]}/5 (average of ${byDate[days[i]].n} report(s))` })}
     ${ldUi().dayChart(title, days)}</div><p class="note">Point at or tap a day for its numbers. Days without a report are left empty.</p></div>`;
 }
 
@@ -1845,7 +1848,7 @@ function goldChart(m, a) {
     ${[-lim, -lim / 2, 0, lim / 2, lim].map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="${t === 0 ? 1.5 : 1}"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${t > 0 ? '+' : ''}${t / 1000}k</text>`).join('')}
     ${Array.from({ length: Math.floor(mins / step) + 1 }, (_, k) => k * step).map((mm) => `<text x="${x(mm)}" y="${H - 8}" text-anchor="middle">${mm}'</text>`).join('')}
     <path d="${g.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('')}" class="tline"/>
-    ${m.obj.filter((o) => o[1] === 'CHAT_MESSAGE_ROSHAN_KILL').map((r) => { const xi = x(Math.min(mins, r[0] / 60)); const us = +r[3] === roshTeamOurs; return `<line x1="${xi}" x2="${xi}" y1="${T}" y2="${H - B}" stroke="${us ? 'var(--good)' : 'var(--bad)'}" stroke-dasharray="3 3"/><text x="${xi > W - 76 ? xi - 4 : xi + 3}" y="${T + 10}"${xi > W - 76 ? ' text-anchor="end"' : ''}>${us ? 'Our' : 'Their'} Rosh</text>`; }).join('')}
+    ${m.obj.filter((o) => o[1] === 'CHAT_MESSAGE_ROSHAN_KILL').map((r, k) => { const xi = x(Math.min(mins, r[0] / 60)); const us = +r[3] === roshTeamOurs; return `<line x1="${xi}" x2="${xi}" y1="${T}" y2="${H - B}" stroke="${us ? 'var(--good)' : 'var(--bad)'}" stroke-dasharray="3 3"/><text x="${xi > W - 76 ? xi - 4 : xi + 3}" y="${T + 10 + (k % 3) * 14}"${xi > W - 76 ? ' text-anchor="end"' : ''}>${us ? 'Our' : 'Their'} Rosh</text>`; }).join('')}
     ${g.map((v, i) => `<g class="tm"><rect x="${(x(i) - bw / 2).toFixed(1)}" y="${T}" width="${bw.toFixed(1)}" height="${H - T - B}" class="th"/><title>${say(i)}</title></g>`).join('')}
   </svg><p class="note">Dashed lines: Roshan kills.</p></figure>`;
 }
@@ -1873,10 +1876,10 @@ V['dota-post'] = () => {
     <details class="howto"><summary>How to get the file</summary><ol class="plain">${IMPORT_HELP.map((h) => `<li>${esc(h)}</li>`).join('')}</ol></details>
     <div class="form"><label class="field" for="mFile">Load OpenDota JSON file<input type="file" id="mFile" accept=".json,application/json,.txt"></label>
     <label class="field" for="mSel">Imported matches<select id="mSel">${ids.map((id) => `<option value="${id}" ${id === S.selMatch ? 'selected' : ''}>${id} · ${esc(S.matches[id].m.rteam || '?')} vs ${esc(S.matches[id].m.dteam || '?')}</option>`).join('')}</select></label></div>
-    <label class="field" for="mPaste">Or paste the JSON<textarea id="mPaste" placeholder='{"match_id": …, "players": […]}'></textarea></label>
+    <details class="howto"><summary>Other ways to import</summary><label class="field" for="mPaste">Or paste the JSON<textarea id="mPaste" placeholder='{"match_id": …, "players": […]}'></textarea></label>
     <div class="toolbar"><button class="btn primary" type="button" id="mParse">Import pasted JSON</button></div>
     <p class="note"><b>Desktop shortcut (Claude desktop app only, not yet verified on the published page):</b></p>
-    <div class="toolbar"><input type="text" id="mId" inputmode="numeric" placeholder="Match ID" aria-label="Match ID" style="max-width:200px"><button class="btn" type="button" id="mFetch">Fetch via browser pane</button><span class="msg" id="mMsg"></span></div>
+    <div class="toolbar"><input type="text" id="mId" inputmode="numeric" placeholder="Match ID" aria-label="Match ID" style="max-width:200px"><button class="btn" type="button" id="mFetch">Fetch via browser pane</button></div></details><div class="msg" id="mMsg"></div>
     ${importReportBox()}</div>${body}`;
 };
 
@@ -3029,6 +3032,7 @@ function render() {
   }
   document.documentElement.lang = S.lang;
   if (S.lang === 'id') {
+    if (/^(dota|pubgm|staff-cycle|t-(dota|pubgm)|today|overview)/.test(view)) ADVICE_ID.now();
     translateDom(document.querySelector('header.top'), 'id'); translateDom($('#main'), 'id');
     if (ORIGINAL_LANG_VIEWS.test(view)) { const at = $('#main .lead')?.parentElement.querySelector(':scope>p:last-of-type'); const note = '<p class="note lang-note">Catatan staf dan sumber data tampil dalam bahasa aslinya.</p>'; if (at) at.insertAdjacentHTML('afterend', note); else $('#main').insertAdjacentHTML('afterbegin', note); }
   }

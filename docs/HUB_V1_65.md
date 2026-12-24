@@ -44,6 +44,8 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 | 16 | An entry from live scouting that gets no answer in 15 seconds stays on the phone and is sent again | Live scouting |
 | 14 | Shorter pages on a phone: guide, roadmap, rivals, rules, camp plan, runbook and the PUBG pages fold what is not needed first | Everywhere |
 | 8 | PUBG: matches without a drop spot no longer count as a spot of their own; shares use only the matches where the field was filled in | PUBG team page |
+| 16 | The advice from Dota 2 and PUBG match data (problem, reason, drill, success) is in Indonesian too | Dota 2, PUBG, Coaching cycle |
+| 16 | Support report: a group session that was typed but not added stops the save, so it cannot vanish | Support team |
 
 ## Put it live (needs the go-ahead)
 Run `20261223120000_event_reviews.sql`, then `20261224010000_day_status.sql`, then merge to `main`.

@@ -1027,7 +1027,8 @@ export function tr(text) {
 }
 
 // Texts of a part that loads when it is opened (the scanner) come with that part.
-export function addTexts(exact, rules) { if (Object.keys(EXTRA).length) return; Object.assign(EXTRA, exact); EXTRA_RULES.push(...rules(tr)); SEEN.clear(); }
+const ADDED = new Set();
+export function addTexts(exact, rules) { if (ADDED.has(exact)) return; ADDED.add(exact); Object.assign(EXTRA, exact); EXTRA_RULES.push(...rules(tr)); SEEN.clear(); }
 
 // A part that draws itself (the scanner is React): translate what it shows now, and whatever it changes later. Only the
 // words change, never the elements, so the part keeps working. Returns the function that stops it.

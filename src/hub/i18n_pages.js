@@ -2,6 +2,7 @@
 // tournament pages) and the sentences of the Dota 2 analysis, which are built from templates in src/dota. Used by i18n.js
 // after its own entries, like i18n_messages.js.
 export const PAGES = {
+  'Other ways to import': 'Cara lain mengimpor', 'All findings:': 'Semua temuan:',
   // patterns, trends
     'How to get the file': 'Cara mendapatkan filenya', 'No drop spot written down yet.': 'Belum ada tempat drop yang dicatat.',
     'Source and pages': 'Sumber dan halaman', 'PUBG Mobile points': 'Poin PUBG Mobile', 'Details': 'Rincian',
