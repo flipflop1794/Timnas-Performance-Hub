@@ -1424,13 +1424,13 @@ function rowsSection(title, fid, dv) {
   if (logMode(title)) return COMP_QUESTION[title] ? `<div class="form"><label class="field wide" for="rp-${fid}-comp">${esc(COMP_QUESTION[title])}<select id="rp-${fid}-comp"><option value="">—</option><option value="yes" ${dv('comp') === 'yes' ? 'selected' : ''}>Yes</option><option value="no" ${dv('comp') === 'no' ? 'selected' : ''}>No</option></select></label></div>` : '';
   const rows = rrRows(dv('rows')); const n = Math.max(rows.length, kind === 'moba' ? 0 : 1);
   const id = (i, k) => `rpr-${fid}-${i}-${k}`;
-  const numIn = (i, k, label, v, max, min = 0) => `<label class="field" for="${id(i, k)}">${label}<input type="number" inputmode="numeric" min="${min}" max="${max}" id="${id(i, k)}" value="${esc(v ?? '')}"></label>`;
+  const numIn = (i, k, label, v, max, min = 0, off = false) => `<label class="field"${off ? ' hidden' : ''} for="${id(i, k)}">${label}<input type="number" inputmode="numeric" min="${min}" max="${max}" id="${id(i, k)}" value="${esc(v ?? '')}"></label>`;
   const selIn = (i, k, label, v, opts) => `<label class="field" for="${id(i, k)}">${label}<select id="${id(i, k)}">${opts.map(([o, l]) => `<option value="${esc(o)}" ${String(v ?? '') === o ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
   const row = (r, i) => {
     const x = r || {}; let cells;
     if (kind === 'cs') cells = `${selIn(i, 'map', 'Map', x.map, [['', ''], ...CS2_MAPS.map((m) => [m, m])])}${numIn(i, 'us', 'Rounds won', x.us, 40)}${numIn(i, 'them', 'Rounds lost', x.them, 40)}${numIn(i, 'ct', 'CT rounds won (optional)', x.ct, 40)}`;
     else if (kind === 'br') cells = `${selIn(i, 'map', 'Map (optional)', x.map, [['', ''], ...BR_MAPS[title].map((m) => [m, m])])}${numIn(i, 'place', 'Placement', x.place, 16, 1)}${numIn(i, 'kills', 'Eliminations', x.kills, 80)}`;
-    else if (kind === 'foot') cells = `${numIn(i, 'us', 'Goals for', x.us, 30)}${numIn(i, 'them', 'Goals against', x.them, 30)}${selIn(i, 'extra', 'Extra time / penalties', x.extra, [['', 'No'], ['et', 'Extra time'], ['pk', 'Penalties']])}${numIn(i, 'penUs', 'Penalties scored', x.penUs, 30)}${numIn(i, 'penThem', 'Penalties conceded', x.penThem, 30)}`;
+    else if (kind === 'foot') cells = `${numIn(i, 'us', 'Goals for', x.us, 30)}${numIn(i, 'them', 'Goals against', x.them, 30)}${selIn(i, 'extra', 'Extra time / penalties', x.extra, [['', 'No'], ['et', 'Extra time'], ['pk', 'Penalties']])}${numIn(i, 'penUs', 'Penalties scored', x.penUs, 30, 0, x.extra !== 'pk')}${numIn(i, 'penThem', 'Penalties conceded', x.penThem, 30, 0, x.extra !== 'pk')}`;
     else cells = `${selIn(i, 'side', 'Side', x.side, [['', ''], ...MOBA_SIDES[title].map((s) => [s, cap(s)])])}${selIn(i, 'res', 'Result', x.res, [['', ''], ['win', 'Win'], ['loss', 'Loss']])}`;
     const pts = kind === 'br' && Number(x.place) >= 1 && Number(x.place) <= 16 && x.kills !== '' && x.kills != null ? `= ${placementPoints(Number(x.place)) + Number(x.kills)} pts` : '';
     return `<div class="rrow"><b class="rrn">${RR_LABEL[kind]} ${i + 1}</b><div class="form">${cells}</div>${kind === 'br' ? `<span class="note" id="${id(i, 'pts')}">${pts}</span>` : ''}${n > 1 || kind === 'moba' ? `<button type="button" class="linkbtn" data-rr-del="${esc(JSON.stringify({ fid, i }))}">Remove</button>` : ''}${kmUi().field(title, id(i, 'm'), x.m, { open: i === n - 1 })}</div>`;
@@ -1462,6 +1462,8 @@ function rrApply(fid, title, raw) {
 function rowsInput(el) {
   const m = el?.id?.match(/^rpr-(.+)-(\d+)-([A-Za-z]+)$/); if (!m) return;
   const title = document.getElementById(`rp-${m[1]}-rows`)?.dataset.rrTitle; if (!title) return;
+  // The two penalty boxes belong to a shoot-out only.
+  if (m[3] === 'extra') for (const k of ['penUs', 'penThem']) { const box = document.getElementById(`rpr-${m[1]}-${m[2]}-${k}`); if (box) { box.closest('label').hidden = el.value !== 'pk'; if (el.value !== 'pk') box.value = ''; } }
   rrApply(m[1], title, rrCollect(m[1], title));
 }
 function rowsClick(t) {
@@ -1520,6 +1522,8 @@ function reportForm(title, { fid, spec, pts, unit, planned, t0 }) {
   // V1.29: three steps (result → story → check and save), the voice note first in step 2, what is still missing shown live.
   const ed = S.rpEdit?.[fid];
   const log = logMode(title);
+  // The matches typed above give the totals; the boxes stay for a session of which only the total is known.
+  const byRow = ['cs', 'foot', 'br'].includes(rowKind(title)) && !log; const total = byRow && !rowsSummary(title, rrRows(dv('rows'))).fields && (pts ? ['played', 'points'] : ['won', 'lost']).some((k) => dv(k) !== '');
   const slotSel = () => { const cur = dv('time'); const opts = TIME_SLOTS.includes(cur) || !cur ? TIME_SLOTS : [cur, ...TIME_SLOTS];
     return `<label class="field" for="rp-${fid}-time">Time slot<select id="rp-${fid}-time"><option value=""></option>${opts.map((x) => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`; };
   return `<div class="panel rp" id="rpForm-${fid}"><h2>${ed ? 'Edit scrim report' : 'File a scrim report'} — ${esc(title)}</h2>
@@ -1530,7 +1534,7 @@ function reportForm(title, { fid, spec, pts, unit, planned, t0 }) {
     ${RECAP_TOP() && !ed ? capUi().debriefSection(title, fid) : ''}
     ${log ? step(1, 'Session and games', 'Partner and time slot, then each game the Scrim Log way.') : step(1, 'Result', 'Who you played and the score.')}
     ${last ? `<div class="toolbar">${chip(fid, { partner: last.partner, level: last.partnerLevel, format: last.format, roster: last.roster, focus: last.focus, by: last.by }, 'Copy setup from last report', ' wide')}<span class="note">vs ${esc(last.partner)}, ${esc(last.date)}</span></div>` : ''}
-    <div class="form">
+    <div class="form rphead">
       <label class="field" for="rp-${fid}-date">Date<input type="date" id="rp-${fid}-date" value="${esc(dv('date', t0))}" max="${t0}"></label>
       ${HUB_USER ? `<label class="field" for="rp-${fid}-by">Written by<input type="text" id="rp-${fid}-by" value="${esc(HUB_USER.name)}" readonly></label>`
         : `<label class="field" for="rp-${fid}-by">Written by<input type="text" id="rp-${fid}-by" list="staffNames" value="${esc(dv('by', meName()))}"></label>`}
@@ -1541,9 +1545,9 @@ function reportForm(title, { fid, spec, pts, unit, planned, t0 }) {
     ${capUi().gamesSection(title, fid)}${readSection(title, fid)}${rowsSection(title, fid, dv)}
     ${gameOf(title) && (S.cap?.[fid]?.ready || []).length ? '<p class="note">Filled from the confirmed games above.</p>' : ''}
     ${log || pts || ['cs', 'foot'].includes(rowKind(title)) || (gameOf(title) && (S.cap?.[fid]?.ready || []).length) ? '' : `<div class="chips"><span class="note">Quick score:</span>${scores.map(([l, w, lo, dr]) => chip(fid, { won: String(w), lost: String(lo), drawn: dr ? String(dr) : '' }, l)).join('')}</div>`}
-    ${log ? `<input type="hidden" id="rp-${fid}-won" value="${esc(dv('won'))}"><input type="hidden" id="rp-${fid}-lost" value="${esc(dv('lost'))}">` : `<div class="form">
+    ${log ? `<input type="hidden" id="rp-${fid}-won" value="${esc(dv('won'))}"><input type="hidden" id="rp-${fid}-lost" value="${esc(dv('lost'))}">` : `${byRow ? `<details class="more rptot"${total ? ' open' : ''}><summary>${L2('Only the total is known?', 'Hanya tahu totalnya?')}</summary>` : ''}<div class="form">
     ${pts ? `${num('played', races ? 'Races' : 'Matches played')}${num('points', 'Total points')}` : `${num('won', `${esc(cap(unit))} won`)}${num('lost', `${esc(cap(unit))} lost`)}`}
-    </div>`}
+    </div>${byRow ? '</details>' : ''}`}
     ${step(2, 'The change for next time', 'Needed: one concrete change. The rest helps the analysis but is optional.')}
     ${RECAP_TOP() && !ed ? '' : capUi().debriefSection(title, fid)}
     ${txt('adjust', 'The one change for the next session (needed)', 'One concrete change to try next time', true)}

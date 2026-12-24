@@ -13,7 +13,9 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 | 13 | **Video links with their minute:** at key moments, findings, habits of opponents | Scrim reports, AI model |
 | 14 | **A game by tapping:** result, first or second pick, one portrait per player. An MLBB game of a known team is nine taps and no typing (four more for the key moments). Optional parts are folded on phones, and a half-typed game survives a closed browser | Scrim reports, MLBB and Dota 2 |
 | 14 | A Dota 2 game no longer needs K/D/A. Choosing Dire turns all ten rows round | Scrim reports |
+| 14 | **PUBG Mobile, eFootball and CS2 reports:** the matches give the totals, penalty boxes appear only after a shoot-out, date and writer share a row on phones | Scrim reports |
 | 14 | On phones the number boxes of a report stand side by side; every page measured at 360 px in both languages | Everywhere |
+| 8 | **The first advice counts how unsure each level is.** A point counted at a champion's level over few games stays on the list and says so; the page tells where the same advice for every team is just as good | AI model |
 | 9 | axe-core on the new pages, light and dark, phone and laptop: the boxes of a Dota 2 game had no names for a screen reader, now they do | Everywhere |
 | 17 | **Two people on one page:** what a colleague saves joins what you are writing; where both wrote the same line, both are shown (event review, weekly summary, season calendar) | Tournament, Weekly summary |
 | 16 | Guide: the AI model, video links, who can train today, a venue without internet | Guide |
