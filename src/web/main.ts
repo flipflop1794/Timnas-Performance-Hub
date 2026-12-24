@@ -318,6 +318,11 @@ const late = (ms: number) => new Promise<null>((ok) => setTimeout(() => ok(null)
 const patience = () => (navigator.onLine === false ? 300 : 5000);
 const signedIn = async (client: SupabaseClient) => !!(await client.auth.getSession()).data.session;
 const sessionHere = (client: SupabaseClient) => { try { const k = (client.auth as unknown as { storageKey?: string }).storageKey; return !k || !!localStorage.getItem(k); } catch { return false; } };
+// Half-typed reports, games and drafts stand in this browser under the team's name. They go when somebody signs out, and
+// before another person starts on the same device.
+let closeCopies = () => {}; const OWNER = 'hub-drafts-of';
+function dropDrafts() { try { for (const k of Object.keys(localStorage)) if (/^hub-((cap|rp-draft|mock)-|(review|week):|ai-answer)/.test(k)) localStorage.removeItem(k); localStorage.removeItem(OWNER); } catch { /* storage is blocked: nothing was kept */ } }
+function ownDrafts(uid: string) { try { const was = localStorage.getItem(OWNER); if (was && was !== uid) dropDrafts(); localStorage.setItem(OWNER, uid); } catch { /* as above */ } }
 let leaving = false;   // "Sign out" was tapped: the device is emptied, also of what was not sent yet
 async function signOut(client: SupabaseClient) { leaving = true; const { error } = await client.auth.signOut(); if (error) await client.auth.signOut({ scope: 'local' }); }   // without a connection, this device still signs out
 
@@ -366,7 +371,8 @@ async function open(client: SupabaseClient, p: Person) {
   const actionOwners = [me, ...directory.filter((person) => person.id !== me.id)];
   const names = Object.fromEntries(people.map((x) => [x.id, x.display_name]));
   const raw = createHubDb(client, { canWellbeing: me.canWellbeing, names, signedIn: () => signedIn(client) });
-  const db = store ? offlineDb(raw, { store, uid: me.id }) : raw;
+  const db = store ? offlineDb(raw, { store, uid: me.id }) : raw; if (store) closeCopies = () => (db as { offline?: { close(): void } }).offline?.close();
+  ownDrafts(me.id);
   W.claude = { use: async (n: string) => (n === 'db' ? db : n === 'downloads' ? { save: download } : null) };
   W.__HUB_USER__ = me;
   W.__HUB_PLATFORM__ = { signOut: () => signOut(client), admin: me.isAdmin ? adminApi(client) : null, download, ai: aiApi(client), whoop: whoopApi(client), checkins: checkinApi(client), features: p.features, actionOwners, warm: !__TEST_HOOKS__, files };
@@ -392,6 +398,7 @@ export async function boot() {
   document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('#authLang')) { setLang(lang() === 'id' ? 'en' : 'id'); location.reload(); } });
   const linkType = /type=(recovery|invite)/.exec(location.hash)?.[1];
   client.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT') { closeCopies(); if (leaving) dropDrafts(); }
     if (event === 'SIGNED_OUT') (store ? wipe(store, { unsentToo: leaving }).catch(() => {}) : Promise.resolve()).then(() => { location.hash = ''; location.reload(); });
     if (event === 'PASSWORD_RECOVERY' && session && !started) { started = 'password'; showSetPassword(client, session.user.id); }
   });

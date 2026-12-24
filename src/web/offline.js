@@ -13,6 +13,7 @@ const WAITS = { wec_matches: 'merge', opp_cards: 'merge', scrims: 'merge', rival
 const OWN_QUEUE = new Set(['live', 'brief', 'scout_day']);     // live scouting has had its own queue since V1.25 (src/hub/app.js)
 const PATIENCE = 12000;                              // a save without an answer for this long waits on the device instead
 const network = (e) => e?.code === 'network'; const NO_ANSWER = Object.assign(new Error('Not saved: no connection. What you typed is still here; try again.'), { code: 'network' });
+const LOADING = 'Not saved yet: the newest records are still loading. Try again in a moment.';
 const NOT_YOURS = 'You don\'t have permission to save this record. Ask the Head Coach or admin to assign you to this title.';
 const bare = (d) => { if (!d) return d; const c = { ...d }; delete c._entered; delete c._version; delete c._edit; return c; };
 const newId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -43,7 +44,8 @@ export async function lastPerson(store, now = Date.now()) { return (await store.
 // ---------------------------------------------------------------- the records
 // raw: createHubDb (src/web/db.ts), with pull(name, id) → { data, version } | null, push(name, id, data, version) and refresh().
 export function offlineDb(raw, { store, uid, online = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false), wait = 2500, slow = 9000, patience = PATIENCE, later = (f) => setTimeout(f, 1500), now = () => Date.now() }) {
-  const last = new Map(); const subs = new Map(); const listeners = new Set(); let outbox = []; let seq = 0; let failing = false; let copyAt = 0; let sending = null; let heldAt = 0; let sentAt = 0;
+  const last = new Map(); const subs = new Map(); const listeners = new Set(); let outbox = []; let seq = 0; let failing = false; let copyAt = 0; let sending = null; let closed = false; let heldAt = 0; let sentAt = 0;
+  const copied = new Set(); const seen = new Map();   // lists shown from the copy; how often the database has answered for a list
   const key = (name) => `${uid}|${name}`; const okey = (e) => `${uid}|${e.name}/${e.id}`;
   const load = () => store.all('outbox').then((xs) => { outbox = xs.filter((e) => e.uid === uid).sort((a, b) => a.n - b.n); seq = Math.max(0, ...outbox.map((e) => e.n)); });
   const ready = load().then(() => tell(), () => {});
@@ -63,12 +65,12 @@ export function offlineDb(raw, { store, uid, online = () => (typeof navigator ==
     const s = { next }; if (!subs.has(name)) subs.set(name, new Set()); subs.get(name).add(s); let fresh = false; let shown = false; let saveSoon = false;
     const fromCopy = async () => {
       await ready; if (fresh || shown) return true; const c = await store.get('copies', key(name)).catch(() => null); if (fresh || shown) return true; if (!c || now() - c.at > KEEP) return false;
-      shown = true; if (!last.has(name)) last.set(name, c.docs); copyAt = Math.max(copyAt, c.at); next(withWaiting(name, last.get(name))); tell(); return true;
+      shown = true; if (!last.has(name)) { last.set(name, c.docs); copied.add(name); } copyAt = Math.max(copyAt, c.at); next(withWaiting(name, last.get(name))); tell(); return true;
     };
     const timer = setTimeout(fromCopy, online() ? wait : 0); const late = setTimeout(() => { if (shown) answered(false); }, slow);   // connected, but no answer comes
     const stop = start((docs) => {
-      fresh = true; clearTimeout(timer); clearTimeout(late); last.set(name, docs); copyAt = now(); answered(true); next(withWaiting(name, docs)); if (outbox.some((e) => !e.stuck)) flush();
-      if (!saveSoon) { saveSoon = true; later(() => { saveSoon = false; store.put('copies', key(name), { at: now(), docs: last.get(name) }).catch(() => {}); }); }
+      fresh = true; copied.delete(name); seen.set(name, (seen.get(name) || 0) + 1); clearTimeout(timer); clearTimeout(late); last.set(name, docs); copyAt = now(); answered(true); next(withWaiting(name, docs)); if (outbox.some((e) => !e.stuck)) flush();
+      if (!saveSoon) { saveSoon = true; later(() => { saveSoon = false; if (!closed) store.put('copies', key(name), { at: now(), docs: last.get(name) }).catch(() => {}); }); }
     }, async (e) => { if (!network(e)) { clearTimeout(timer); clearTimeout(late); return fail?.(e); } answered(false); if (fresh) return undefined; if (!(await fromCopy())) fail?.(e); return undefined; });
     return () => { clearTimeout(timer); clearTimeout(late); subs.get(name).delete(s); stop?.(); };
   }
@@ -76,7 +78,11 @@ export function offlineDb(raw, { store, uid, online = () => (typeof navigator ==
   async function save(name, id, d, expected, write) {
     await ready; const mode = WAITS[name]; const held = outbox.find((e) => e.name === name && e.id === id);
     if (held && mode === 'merge') return hold(name, id, d, held);   // the earlier change of this record still waits: the new one joins it, so the order is kept
-    const may = mode && !d?._edit && !OWN_QUEUE.has(d?.kind); let timer;
+    // What is on the screen is the copy, and the database has not answered yet: writing it straight away would undo what a
+    // colleague saved meanwhile. It is joined with the newest record first, or waits for it.
+    if (copied.has(name) && !OWN_QUEUE.has(d?.kind)) { if (mode === 'merge') return hold(name, id, d, held); if (!mode && online() && !failing) throw new Error(LOADING); }
+    // A correction to a report is a record of its own in the database and cannot wait here: then it is said, not swallowed.
+    const may = mode && !d?._edit && !OWN_QUEUE.has(d?.kind) && !(name === 'scrim_reports' && d?.notes?.length); let timer;
     try { const w = write(); w.catch(() => {}); const r = await (may ? Promise.race([w, new Promise((_, no) => { timer = setTimeout(() => no(NO_ANSWER), failing ? Math.min(patience, 3000) : patience); })]) : w); answered(true); return r; } catch (e) {
       if (!network(e)) throw e; answered(false); if (!may) throw e; return hold(name, id, d, held);
     } finally { clearTimeout(timer); }
@@ -104,7 +110,9 @@ export function offlineDb(raw, { store, uid, online = () => (typeof navigator ==
     return { stuck: 'conflict', paths: [], theirs: null };
   }
   // In the database. Was it changed again meanwhile, here or in another tab? Then that change builds on what was just sent.
-  async function settled(e, value) {
+  async function settled(e, value, before) {
+    // The page builds the next change on what now stands in the database, unless a newer answer has come in between.
+    if ((seen.get(e.name) || 0) === before && last.has(e.name)) { const docs = last.get(e.name); const d = { id: e.id, data: value }; last.set(e.name, docs.some((x) => x.id === e.id) ? docs.map((x) => (x.id === e.id ? d : x)) : [...docs, d]); show(e.name); }
     let next = outbox.find((x) => x !== e && x.name === e.name && x.id === e.id); if (!next) { const kept = await store.get('outbox', okey(e)); if (kept && kept.at > e.at) next = kept; }
     outbox = outbox.filter((x) => x !== e && x !== next); if (!next) return store.del('outbox', okey(e));
     next.base = value; outbox = [...outbox, next].sort((a, b) => a.n - b.n); return store.put('outbox', okey(next), next);
@@ -113,8 +121,8 @@ export function offlineDb(raw, { store, uid, online = () => (typeof navigator ==
     return (sending ||= (async () => {
       await ready;
       for (let e; (e = outbox.find((x) => !x.stuck));) {
-        let r; try { r = await send(e); answered(true); } catch (x) { if (network(x)) { answered(false); break; } r = { stuck: 'refused', error: x.message }; }
-        if (r.done) { await settled(e, r.done); if (!outbox.length) sentAt = now(); } else if (outbox.includes(e)) { Object.assign(e, r); await store.put('outbox', okey(e), e); }
+        const before = seen.get(e.name) || 0; let r; try { r = await send(e); answered(true); } catch (x) { if (network(x)) { answered(false); break; } r = { stuck: 'refused', error: x.message }; }
+        if (r.done) { await settled(e, r.done, before); if (!outbox.length) sentAt = now(); } else if (outbox.includes(e)) { Object.assign(e, r); await store.put('outbox', okey(e), e); }
         tell();
       }
     })().catch(() => {}).finally(() => { sending = null; }));
@@ -142,5 +150,6 @@ export function offlineDb(raw, { store, uid, online = () => (typeof navigator ==
   return { ...raw, collection: (name) => (name === 'config' ? { doc: (id) => wrapDoc(`config/${id}`) } : wrapCollection(name)), doc: wrapDoc,
     offline: { state, ready, flush, again, resolve, retry, listen: (f) => { listeners.add(f); f(state()); return () => listeners.delete(f); },
       justHeld: () => now() - heldAt < 1500,                                // the save that has just finished waits on this device
+      close: () => { closed = true; },                                      // signing out: nothing is written to the device any more
       copies: async () => (await store.keys('copies')).length } };
 }

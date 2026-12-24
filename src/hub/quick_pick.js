@@ -7,13 +7,15 @@ const fire = (el) => { for (const type of ['input', 'change']) el.dispatchEvent(
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
 // A select with two or three answers, shown as buttons. The select stays in the page (hidden) and holds the answer.
-export function choice({ esc, id, label, value = '', options }) {
+// keep: one of the answers always stands (a second tap does not clear it).
+export function choice({ esc, id, label, value = '', options, keep = false }) {
   return `<div class="field qs" role="group" aria-label="${esc(label)}"><span>${esc(label)}</span><select id="${id}" hidden><option value=""></option>${options.map(([v, t]) => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
-    <div class="km-b">${options.map(([v, t]) => `<button type="button" data-cap-seg="${id}" data-v="${esc(v)}" aria-pressed="${v === value}">${esc(t)}</button>`).join('')}</div></div>`;
+    <div class="km-b">${options.map(([v, t]) => `<button type="button" data-cap-seg="${id}" data-v="${esc(v)}"${keep ? ' data-keep="1"' : ''} aria-pressed="${v === value}">${esc(t)}</button>`).join('')}</div></div>`;
 }
 // Returns the new answer ('' after a second tap on the same one), or null when the form is gone.
 export function tapChoice(button) {
   const sel = document.getElementById(button.dataset.capSeg); if (!sel) return null;
+  if (button.dataset.keep && sel.value === button.dataset.v) return sel.value;
   sel.value = sel.value === button.dataset.v ? '' : button.dataset.v; fire(sel); return sel.value;
 }
 
@@ -37,7 +39,7 @@ export function tapHero(button, lang) {
   const { p, h } = button.dataset; const all = boxes(host); const say = host.querySelector('[data-qp-msg]'); say.textContent = '';
   const at = all.find((x) => same(x.player.value, p));
   if (at && h && same(at.hero.value, h)) { at.hero.value = ''; if (host.dataset.order) at.player.value = ''; fire(at.hero); return; }
-  const row = at || (h && all.find((x) => same(x.hero.value, h) && !x.player.value)) || all.find((x) => !x.hero.value && !x.player.value) || all.find((x) => !x.player.value);
+  const row = at || (h && all.find((x) => same(x.hero.value, h) && !x.player.value)) || all.find((x) => !x.hero.value && !x.player.value) || all.find((x) => !x.player.value) || (h ? all.findLast((x) => !x.hero.value) : null);   // Dota 2 starts with five names: the sixth player takes the place of one without a hero
   if (!row) { say.textContent = T('Five players are in. Tap one of them again to take them out.', 'Lima pemain sudah masuk. Ketuk salah satu lagi untuk mengeluarkannya.'); return; }
   row.player.value = p; if (h) { row.hero.value = h; row.hero.classList.remove('flag'); }
   fire(row.hero);

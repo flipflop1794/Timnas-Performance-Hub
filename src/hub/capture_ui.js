@@ -231,7 +231,7 @@ export function captureUi(ctx) {
   function gamesSection(title, fid) {
     if (!gameOf(title)) return '';
     const s = st(fid); const on = !!ai();
-    const list = s.ready.map((g, i) => `<li><b>Game ${i + 1}</b> · ${g.result === 'win' ? tag('c-Verified', 'win') : tag('c-Blocked', 'loss')}${g.pickOrder ? ` · <b>${esc(g.pickOrder)}</b>` : ''}${g.mapVariant ? ` · ${esc(g.mapVariant)}` : ''} · ${esc(durationText(g.durationS))}${g.mapSide ? ` · ${esc(SIDE_LABEL[g.mapSide])} side` : ''} · <span class="note">${g.players.filter((p) => p.team === 'ours').map((p) => esc(`${p.player === 'stand-in' ? 'stand-in' : p.player} (${p.hero})`)).join(', ')}${g.draft.length ? ` · draft ${g.draft.length} actions` : ''}${g.source === 'local-ocr' ? ' · local OCR reviewed' : g.source === 'screenshot' ? ` · from screenshot${g.corrections.length ? `, ${g.corrections.length} value${g.corrections.length > 1 ? 's' : ''} corrected` : ''}` : ' · typed'}</span>
+    const list = s.ready.map((g, i) => `<li><b>Game ${i + 1}</b> · ${g.result === 'win' ? tag('c-Verified', T('win', 'menang')) : tag('c-Blocked', T('loss', 'kalah'))}${g.pickOrder ? ` · <b>${esc(g.pickOrder)}</b>` : ''}${g.mapVariant && g.mapVariant !== 'Default Map' ? ` · ${esc(g.mapVariant)}` : ''}${g.durationS ? ` · ${esc(durationText(g.durationS))}` : ''}${g.mapSide ? ` · ${esc(SIDE_LABEL[g.mapSide])} side` : ''} · <span class="note">${g.players.filter((p) => p.team === 'ours').map((p) => esc(`${p.player === 'stand-in' ? 'stand-in' : p.player} (${p.hero})`)).join(', ')}${g.draft.length ? ` · draft ${g.draft.length} actions` : ''}${g.source === 'local-ocr' ? ' · local OCR reviewed' : g.source === 'screenshot' ? ` · from screenshot${g.corrections.length ? `, ${g.corrections.length} value${g.corrections.length > 1 ? 's' : ''} corrected` : ''}` : ' · typed'}</span>
       <button type="button" class="linkbtn" data-cap-remove="${esc(`${fid}|${i}`)}">Remove</button></li>`).join('');
     if (s.savedFor) return `<div class="h3">Games</div>${banner('block', `<div><b>${s.ready.length} game(s) of the report vs ${esc(s.savedFor.partner)} (${esc(s.savedFor.date)}) are not saved yet.</b> The report itself is saved.</div>`)}<div class="toolbar"><button class="btn primary" type="button" data-cap-retry="${esc(title)}">Retry saving games</button><span class="msg" id="capMsg-${fid}" role="status"></span></div>`;
     // V1.38: MLBB and MLBB Women are entered the Scrim Log way: one entry per game, the result counted from them.
@@ -329,7 +329,7 @@ export function captureUi(ctx) {
       ${iss}${dl}
       ${names.length ? `<p class="note">Teams on screen: ${names.map(([k, v]) => `${esc(SIDE_LABEL[k])}: ${esc(v)}`).join(' · ')}</p>` : ''}
       <div class="form capmain">
-        ${log ? `<input type="hidden" id="cg-${fid}-our" value="${esc(g.ourSide)}">` : choice({ esc, id: `cg-${fid}-our`, label: 'Our team', value: g.ourSide, options: sides.map((x) => [x, SHORT[x]]) })}
+        ${log ? `<input type="hidden" id="cg-${fid}-our" value="${esc(g.ourSide)}">` : choice({ esc, id: `cg-${fid}-our`, label: 'Our team', value: g.ourSide, options: sides.map((x) => [x, SHORT[x]]), keep: true })}
         ${choice({ esc, id: `cg-${fid}-result`, label: 'Result', value: g.result, options: [['win', 'Win'], ['loss', 'Loss']] })}
         ${log ? choice({ esc, id: `cg-${fid}-po`, label: 'Side', value: g.pickOrder, options: PICK_ORDER.map((o) => [o, PICK_ORDER_LABEL[o]]) }) : ''}
         <label class="field" for="cg-${fid}-dur">Duration (mm:ss)<input type="text" inputmode="numeric" id="cg-${fid}-dur" data-mmss maxlength="5" value="${g.durationS == null ? '' : esc(durationText(g.durationS))}" placeholder="18:42"></label>
@@ -677,6 +677,8 @@ export function captureUi(ctx) {
     finally { if (t) t.value = ''; }
     return true;
   }
+  // The form of a game is long: when it opens or closes, the page stays with the games instead of landing further down.
+  const show = (sel, block) => document.querySelector(sel)?.scrollIntoView?.({ block });
   // A hand-typed Dota game starts as Radiant; choosing Dire turns all ten rows round.
   function turnSides(id, was, now) {
     const fid = /^cg-(.+)-our$/.exec(id)?.[1]; const pend = fid && st(fid).pending; if (!pend || pend.fromScreenshot || pend.fix || !now || now === was) return;
@@ -696,6 +698,7 @@ export function captureUi(ctx) {
       const pending = st(fid).pending;
       const review = pending && replayDraftReviews.get(pending);
       if (!review) return true;
+      const { normalizeScannerHeroKey } = await SC.wait();
       const ourSide = val(`cr-${fid}-side`);
       const editor = t.closest('.capedit');
       const checked = (kind) => document.getElementById(`cr-${fid}-${kind}s`)?.checked;
@@ -755,8 +758,8 @@ export function captureUi(ctx) {
       return true;
     }
     if (d.capRetry) { const fid = sid(d.capRetry); try { await retrySave(d.capRetry, fid); render(); setMsg(`capMsg-${fid}`, 'Games saved.', 'ok'); } catch (err) { setMsg(`capMsg-${fid}`, err.message, 'err'); } return true; }
-    if (d.capManual) { const title = d.capManual; const fid = sid(title); const s = st(fid); s.pending = { base: blankGame(title, rosterOf(title), s.ready.at(-1)?.ourSide), captureIds: [], draft: null, fromScreenshot: false }; keep(fid); render(); return true; }
-    if (d.capDiscard) { const fid = sid(d.capDiscard); st(fid).pending = null; keep(fid); render(); return true; }
+    if (d.capManual) { const title = d.capManual; const fid = sid(title); const s = st(fid); s.pending = { base: blankGame(title, rosterOf(title), s.ready.at(-1)?.ourSide), captureIds: [], draft: null, fromScreenshot: false }; keep(fid); render(); show('.capedit', 'start'); return true; }
+    if (d.capDiscard) { const fid = sid(d.capDiscard); st(fid).pending = null; keep(fid); render(); show(`[data-cap-manual="${d.capDiscard}"]`, 'center'); return true; }
     if (d.capRemove) { const [fid, i] = d.capRemove.split('|'); const s = st(fid); s.ready.splice(Number(i), 1); keep(fid); const r = gamesResult(s.ready); fillReport(fid, s.ready.length ? { won: String(r.won), lost: String(r.lost) } : { won: '', lost: '' }); render(); return true; }
     if (d.capHero) {
       const [fid, i, hero] = d.capHero.split('|'); const el = document.getElementById(`cg-${fid}-${i}-hero`);
@@ -794,7 +797,7 @@ export function captureUi(ctx) {
         }
         s.ready.push(rec); s.pending = null; keep(fid);
         const r = gamesResult(s.ready); render(); fillReport(fid, { won: String(r.won), lost: String(r.lost) });
-        setMsg(`capMsg-${fid}`, isScrimLog(title) ? `Game ${s.ready.length} confirmed (${rec.result}). Session so far: ${r.won}-${r.lost}.` : `Game ${s.ready.length} confirmed (${rec.result}). Result above updated to ${r.won}-${r.lost}.`, 'ok');
+        setMsg(`capMsg-${fid}`, isScrimLog(title) ? `Game ${s.ready.length} confirmed (${rec.result}). Session so far: ${r.won}-${r.lost}.` : `Game ${s.ready.length} confirmed (${rec.result}). Result above updated to ${r.won}-${r.lost}.`, 'ok'); show(`[data-cap-manual="${title}"]`, 'center');
       } catch (err) { setMsg(`capMsg-${fid}`, err.message, 'err'); }
       return true;
     }

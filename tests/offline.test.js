@@ -97,3 +97,28 @@ test('one person per device: the next one finds nothing of the first, and signin
   const s = memoryStore(); await rememberPerson(s, 'u1', { me: { name: 'A' } }); await s.put('copies', 'u1|vods', { at: Date.now(), docs: [] }); await rememberPerson(s, 'u2', { me: { name: 'B' } }); assert.deepEqual(await s.keys('copies'), []); assert.equal((await lastPerson(s)).uid, 'u2');
   assert.equal(await lastPerson(s, Date.now() + 31 * 864e5), null); await wipe(s); assert.equal(await lastPerson(s), null);
 });
+
+// Found by a review before V1.65 went live: four ways in which a colleague's work could be overwritten or a note lost.
+test('shown from the copy while the database is slow: a tap is joined with the newest record, never written over it', async () => {
+  const B = backend(); const store = memoryStore(); B.put('wec_matches', 'WM1', M()); B.put('cycle', 'O1', { id: 'O1', v: 1 }); const a = open(B, store); see(a, 'wec_matches'); see(a, 'cycle'); await tick(20); a.offline.close();
+  B.put('wec_matches', 'WM1', M({ result: { score: '2-0', by: 'B' }, done: { R3: { by: 'B', at: '1' } } })); B.put('cycle', 'O1', { id: 'O1', v: 2 });
+  const slow = { ...B.raw, collection: (n) => { const c = B.raw.collection(n); return { ...c, onSnapshot: (next, fail) => c.onSnapshot((s) => setTimeout(() => next(s), 150), fail) }; } };
+  const db = offlineDb(slow, { store, uid: 'u1', online: () => true, wait: 10, later: (f) => setTimeout(f, 1) }); const s = see(db, 'wec_matches'); see(db, 'cycle'); await tick(40); assert.equal(s.docs.WM1.result, null, 'the old copy is on the screen');
+  await assert.rejects(db.collection('cycle').doc('O1').set({ id: 'O1', v: 9 }), /still loading/); assert.equal(B.T('cycle').get('O1').data.v, 2);
+  await db.collection('wec_matches').doc('WM1').set(M({ done: { R1: { by: 'A', at: '2' } } })); await tick(40);
+  const now = B.T('wec_matches').get('WM1').data; assert.equal(now.result.score, '2-0'); assert.deepEqual(Object.keys(now.done).sort(), ['R1', 'R3']); assert.equal(db.offline.state().waiting, 0);
+  await tick(200); await db.collection('cycle').doc('O1').set({ id: 'O1', v: 9 }); assert.equal(B.T('cycle').get('O1').data.v, 9, 'once the answer is here, it is saved as usual');
+});
+test('after sending, the page stands on the joined record, so the next tap does not undo a colleague', async () => {
+  const B = backend(); const store = memoryStore(); B.put('wec_matches', 'WM1', M()); let mute = false; const quiet = { ...B.raw, collection: (n) => { const c = B.raw.collection(n); return { ...c, onSnapshot: (next, fail) => c.onSnapshot((s) => { if (!mute) next(s); }, fail) }; } };
+  const db = offlineDb(quiet, { store, uid: 'u1', online: () => B.net.on, wait: 20, later: (f) => setTimeout(f, 1) }); const s = see(db, 'wec_matches'); await tick(20); mute = true;   // no reload arrives
+  B.net.on = false; await db.collection('wec_matches').doc('WM1').set(M({ done: { R1: { by: 'A', at: '1' } } })); B.net.on = true; B.put('wec_matches', 'WM1', M({ time: '16:00', done: { R3: { by: 'B', at: '1' } } }));
+  await db.offline.flush(); assert.equal(s.docs.WM1.time, '16:00'); assert.deepEqual(Object.keys(s.docs.WM1.done).sort(), ['R1', 'R3']);
+});
+test('a correction to a report cannot wait on the device: without a connection it is refused, not swallowed', async () => {
+  const B = backend(); const db = open(B, memoryStore()); B.put('scrim_reports', 'R1', { id: 'R1', notes: [] }); see(db, 'scrim_reports'); await tick(20); B.net.on = false;
+  await assert.rejects(db.collection('scrim_reports').doc('R1').set({ id: 'R1', notes: [{ text: 'It was 3-1', by: 'A' }] }), { code: 'network' }); assert.equal(db.offline.state().waiting, 0);
+});
+test('after signing out nothing is copied to the device any more', async () => {
+  const B = backend(); const store = memoryStore(); B.put('vods', 'V1', { id: 'V1' }); const db = open(B, store, { later: (f) => setTimeout(f, 30) }); see(db, 'vods'); await tick(10); db.offline.close(); await wipe(store); await tick(60); assert.deepEqual(await store.keys('copies'), []);
+});

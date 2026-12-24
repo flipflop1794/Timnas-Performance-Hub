@@ -65,6 +65,7 @@ test('MLBB: a second tap takes a player out, another hero is typed in the box, a
 test('Dota 2: Dire turns the rows round, and a game needs no K/D/A, but never half of it', async () => {
   const h = await open('dota-reports'); await h.tap(h.d.querySelector('[data-cap-manual]')); const fid = 'Dota-2'; const key = h.d.querySelector('[id^="cg-"][id$="-our"]').id.slice(3, -4) || fid;
   assert.equal(h.$(`cg-${key}-0-side`).value, 'radiant');
+  await h.tap(h.seg(`cg-${key}-our`, 'radiant')); assert.equal(h.$(`cg-${key}-our`).value, 'radiant', 'our team cannot be cleared by a second tap');
   await h.tap(h.seg(`cg-${key}-our`, 'dire'));
   assert.equal(h.$(`cg-${key}-0-side`).value, 'dire'); assert.equal(h.$(`cg-${key}-9-side`).value, 'radiant'); assert.ok(h.$(`cg-${key}-0-player`).value);
   ['Axe', 'Lina', 'Pudge', 'Lion', 'Juggernaut'].forEach((x, i) => h.set(`cg-${key}-${i}-hero`, x));

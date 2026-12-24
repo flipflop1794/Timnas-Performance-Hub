@@ -9,11 +9,11 @@ export function dayStatusUi({ S, esc, tag, setMsg, render, meName, today, on, ca
   S.dayStatus ||= []; S.ds ||= { open: '', pick: {} };
   const T = (en, id) => (S.lang === 'id' ? id : en); const t2 = (x) => x[S.lang === 'id' ? 'id' : 'en'];
   const nick = (title, p) => person(title, p)?.nick || p; const squad = (title) => S.roster[title] || []; const CLS = { can: 'c-High', limited: 'c-Low', out: 'c-Blocked' };
-  const board = (title) => dayBoard(S.dayStatus, title, squad(title), today()); const usable = (title) => on() && canRead(title) && squad(title).length > 0;
+  const board = (title) => dayBoard(S.dayStatus, title, squad(title), today()); const usable = (title) => on() && (S.dsLoaded || !S.db) && canRead(title) && squad(title).length > 0;
   const marksOf = (title) => ({ ...startMarks(S.dayStatus, title, squad(title), today()), ...(S.ds.pick[title] || {}) });
 
   function subscribe(db) {
-    db.collection('daily_status').onSnapshot((snap) => { S.dayStatus = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational'); render(); }, () => {});
+    db.collection('daily_status').onSnapshot((snap) => { S.dsLoaded = true; S.dayStatus = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational'); render(); }, () => {});
   }
   // "5 can train, 1 limited: Aran" in words.
   function says(title, B, names = true) {

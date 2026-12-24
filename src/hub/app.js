@@ -3743,7 +3743,7 @@ async function onClick(e) {
           catch (err) { render(); return setMsg(`rpMsg-${fid}`, `Report saved, but its daily session was not (${err.message}). Log it under Daily sessions if needed.`, 'err'); }
         }
       } else { S.reports.push(r); if (done) Object.assign(sc, done); }
-      for (const o of objSessions) { try { await saveObj(o); } catch (err) { render(); return setMsg(`rpMsg-${fid}`, `Report saved, but an objective result was not (${err.message}).`, 'err'); } }
+      let objErr = ''; for (const o of objSessions) { try { await saveObj(o); } catch (err) { objErr = err.message; } }   // said at the end: the games below still have to be saved
       const nGames = (S.cap?.[fid]?.ready || []).length + (readGameOf(title) ? mrState(fid).ready.length : 0);
       if (FEAT.coachAi) coUi().autoTag(r);   // V1.20: weakness labels in the background (one small AI call)
       try { await mrAfterSave(title, fid, r); } catch (err) { render(); return setMsg(`rpMsg-${fid}`, `Report saved, but its screenshot results were not (${err.message}).`, 'err'); }
@@ -3756,6 +3756,7 @@ async function onClick(e) {
         (S.rpStreak ||= {})[fid] = { at: Date.now(), text: [`🔥 ${TL(`${SHORT[title] || title}: day ${n} in a row`, `${SHORT[title] || title}: hari ke-${n} berturut-turut`)}`, ...got.map((b) => `${TL('New milestone', 'Lencana baru')}: ${b.label[S.lang === 'id' ? 'id' : 'en']} 🎉`)].join(' · ') };
       }
       render(); setMsg(`rpMsg-${fid}`, `Report saved (${resultText(r.result)} vs ${r.partner}${nGames ? `, ${nGames} game${nGames > 1 ? 's' : ''}${logMode(title) ? '' : ' with stats'}` : ''})${daily ? '; it is also the daily report, with your next action due tomorrow' : ''}. Next partner? The setup is kept.`, 'ok');
+      if (objErr) setMsg(`rpMsg-${fid}`, `Report saved, but an objective result was not (${objErr}).`, 'err');
     } catch (err) { setMsg(`rpMsg-${fid}`, err.message, 'err'); markInvalid(fid, err.message); }
     } finally { S.rpSaving[fid] = false; t.disabled = false; }
     return;
@@ -3917,6 +3918,8 @@ document.addEventListener('click', async (e) => {
   PRESSED = b ? focusMark(document) : null;
   try { await onClick(e); } finally { KEEP_FORMS = true; PRESSED = null; }
 });
+// A sparring partner filled in from the plan or the last report: a tap selects it, so typing replaces it.
+document.addEventListener('focusin', (e) => { if (/^rp-.+-partner$/.test(e.target?.id || '') && e.target.value && e.target.value === e.target.defaultValue) e.target.select(); });
 document.addEventListener('pointerover', (e) => showDay(e.target));   // mouse and touch: the caption of a chart follows the day
 for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(kmUi().onInput(e.target) || e.target); supUi().onInput(e.target); rvUi().onInput(e.target); wsUi().onInput(e.target); if (e.target?.closest?.('.ld')) ldUi().sync(); if (ev === 'change') capUi().typed?.(e.target); });
 
