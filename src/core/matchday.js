@@ -57,11 +57,14 @@ export const tLabel = (t) => (t === 0 ? 'Start' : t <= -1440 ? `D-${Math.round(-
 // The start in minutes after midnight, as written ("13:00 WIB", "13.00", "7.30 pm", "jam 7.30 malam", "13:00-15:00").
 // null when the text can be read in two ways (a date next to the time): no clock is better than a wrong one.
 export function startMinutes(time) {
-  const s = String(time || '').toLowerCase(); const all = [...s.matchAll(/(?<![\d.:])([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d]|[.:]\d)/g)]; if (!all.length) return null;
-  if (all.length > 2 || (all.length === 2 && !/^\s*(-|–|to|s\/d|sampai)\s*$/.test(s.slice(all[0].index + all[0][0].length, all[1].index)))) return null;
-  let h = +all[0][1]; const m = +all[0][2];
-  if (/\d\s*p\.?m\b/.test(s)) h = h < 12 ? h + 12 : h; else if (/\d\s*a\.?m\b/.test(s)) h = h === 12 ? 0 : h;
-  else if (/\b(siang|sore|petang)\b/.test(s)) h = h < 7 ? h + 12 : h; else if (/\bmalam\b/.test(s) && h < 12) { if (h < 6) return null; h += 12; }
+  const s = String(time || '').toLowerCase(); const all = [...s.matchAll(/(?<![\d.:+])([01]?\d|2[0-3])[:.]([0-5]\d)(?::[0-5]\d)?(?!\d|[.:]\d)/g)]; if (!all.length || all.length > 2) return null;
+  const between = all[1] ? s.slice(all[0].index + all[0][0].length, all[1].index) : ''; const half = (x) => /^\s*([ap])\.?m\b/.exec(x)?.[1] || '';
+  if (all[1] && !/^\s*([ap]\.?m\.?)?\s*(-|–|—|to|s\.?\/?d\.?|sampai)\s*$/.test(between)) return null;
+  const h = +all[0][1]; const m = +all[0][2]; const on = (hour, k) => (k === 'p' && hour < 12 ? hour + 12 : k === 'a' && hour === 12 ? 0 : hour) * 60;
+  const last = all[all.length - 1]; const own = all[1] ? half(between) : ''; const end = half(s.slice(last.index + last[0].length));
+  if (own || end) { const at = on(h, own || end) + m; return !own && all[1] && at > on(+last[1], end) + +last[2] ? h * 60 + m : at; }   // "11:00-1:00 pm" starts at 11:00
+  if (/\b(siang|sore|petang)\b/.test(s) && h < 7) return (h + 12) * 60 + m;
+  if (/\bmalam\b/.test(s) && h <= 12) return h < 6 || h === 12 ? null : (h + 12) * 60 + m;
   return h * 60 + m;
 }
 // The clock of one checklist line, in the zone the start was written in. '' without a start time; the day before is said.
@@ -98,10 +101,10 @@ export function takeOff(match, by) {
 }
 // Removed on one phone while another saved a result: the result counts, the match stays.
 export const isOff = (m) => !!m.off && !m.result && !(m.games || []).length;
-// What My day shows: the matches of today, or else the next one within three days. Yesterday's stays until its result is
-// in: a match can run past midnight, and a forgotten result is asked for.
+// What My day shows: the matches of today, or else the next one within three days. A match without a result
+// stays for three more days: it can run past midnight, and a forgotten result is asked for.
 export function matchesNow(matches, titles, asOf) {
-  const eve = shiftDay(asOf, -1); const mine = matches.filter((m) => titles.includes(m.title) && !isOff(m) && (m.date >= asOf || (m.date === eve && !m.result))).sort((a, b) => a.date.localeCompare(b.date) || (clockAt(a.time, 0) || '99').localeCompare(clockAt(b.time, 0) || '99'));
+  const from = shiftDay(asOf, -3); const mine = matches.filter((m) => titles.includes(m.title) && !isOff(m) && (m.date >= asOf || (m.date >= from && !m.result))).sort((a, b) => a.date.localeCompare(b.date) || (clockAt(a.time, 0) || '99').localeCompare(clockAt(b.time, 0) || '99'));
   const late = mine.filter((m) => m.date < asOf); const now = mine.filter((m) => m.date === asOf); if (now.length) return [...late, ...now];
   const next = mine.find((m) => m.date > asOf && !m.result); return [...late, ...(next && (Date.parse(next.date) - Date.parse(asOf)) / 864e5 <= 3 ? mine.filter((m) => m.date === next.date && !m.result) : [])];
 }

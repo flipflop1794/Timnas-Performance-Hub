@@ -22,12 +22,13 @@ export function matchdayUi({ S, esc, tag, setMsg, render, meName, today, save, r
 
   // My day: one row a match, with what is next on its checklist.
   function day(titles) {
-    const ms = matchesNow(S.wecMatches, titles, today()); if (!ms.length) return ''; const now = ms.some((m) => m.date === today()); const late = ms[0].date < today();
+    const ms = matchesNow(S.wecMatches, titles, today()); if (!ms.length) return ''; const now = ms.some((m) => m.date === today()); const late = ms.filter((m) => m.date < today()); const rest = ms.filter((m) => m.date >= today());
     const row = (m) => { const rb = runbook(m.title).filter((x) => x.t !== 0); const left = rb.filter((x) => !m.done[x.id]); const next = left[0]; const at = next && clock(m, next.t);
-      return `<li class="md-m"><div data-no-tr><b class="md-t">${esc(ms.length > 1 || titles.length > 1 ? `${m.title}: ` : '')}${esc(against(m))}</b><span class="note">${esc([m.date === today() || (!now && !late) ? '' : niceDay(m.date, S.lang), m.time, m.stage, m.format].filter(Boolean).join(', '))}</span></div>
-        ${m.result ? `<p data-no-tr>${mark(m.result)}</p>` : `<p><span data-no-tr>${T(`${rb.length - left.length} of ${rb.length} ready.`, `${rb.length - left.length} dari ${rb.length} siap.`)}${next ? ` ${T('Next', 'Berikutnya')}: <b>${esc(at || tl(next.t))}</b></span> <span>${esc(next.item)}` : ''}</span></p>`}
+      return `<li class="md-m"><div data-no-tr><b class="md-t">${esc(ms.length > 1 || titles.length > 1 ? `${m.title}: ` : '')}${esc(against(m))}</b><span class="note">${esc([m.date < today() ? niceDay(m.date, S.lang) : '', m.time, m.stage, m.format].filter(Boolean).join(', '))}</span></div>
+        ${m.result ? `<p data-no-tr>${mark(m.result)}</p>` : m.date < today() ? '' : `<p><span data-no-tr>${T(`${rb.length - left.length} of ${rb.length} ready.`, `${rb.length - left.length} dari ${rb.length} siap.`)}${next ? ` ${T('Next', 'Berikutnya')}: <b>${esc(at || tl(next.t))}</b></span> <span>${esc(next.item)}` : ''}</span></p>`}
         <div class="toolbar" data-no-tr><button type="button" class="btn small${m.result || ms.length > 1 ? '' : ' primary'}" data-mday-open="${esc(m.title)}">${m.result ? T('Open the match', 'Buka pertandingan') : T('Checklist', 'Checklist')}</button><button type="button" class="btn small" data-series="${esc(m.id)}">${T('Between games', 'Antar game')}</button>${!isRival(m.opponent) ? '' : `<button type="button" class="btn small" data-card="${esc(`${m.title}|${m.opponent}`)}">${T('Opponent card', 'Kartu lawan')}</button>`}</div>${m.result || m.date > today() || !canWrite(m.title) ? '' : `<details class="more" data-no-tr><summary>${T('Enter the result', 'Catat hasil')}</summary>${result(m)}</details><span class="msg" id="wmMsg-${esc(m.id)}" role="status"></span>`}</li>`; };
-    return `<div class="panel md-now"><h2 data-no-tr>${now ? T(ms.length > 1 ? 'Matches today' : 'Match today', 'Pertandingan hari ini') : late ? T('Result still missing', 'Hasil belum dicatat') : `${T('Next match', 'Pertandingan berikutnya')}: ${esc(niceDay(ms[0].date, S.lang))}`}</h2><ul class="plain">${ms.map(row).join('')}</ul></div>`;
+    const panel = (title, xs) => (xs.length ? `<div class="panel md-now"><h2 data-no-tr>${title}</h2><ul class="plain">${xs.map(row).join('')}</ul></div>` : '');
+    return panel(T('Result still missing', 'Hasil belum dicatat'), late) + (rest.length ? panel(now ? T(rest.length > 1 ? 'Matches today' : 'Match today', 'Pertandingan hari ini') : `${T('Next match', 'Pertandingan berikutnya')}: ${esc(niceDay(rest[0].date, S.lang))}`, rest) : '');
   }
   const tl = (t) => { const x = tLabel(t); return S.lang === 'id' ? x.replace(/^D-/, 'H-').replace(/(\d+)h/, '$1 jam').replace(/(\d+)m$/, '$1 mnt') : x; };
   // The time of one line of the checklist: the clock where the start is known, with the distance under it.
@@ -48,8 +49,8 @@ export function matchdayUi({ S, esc, tag, setMsg, render, meName, today, save, r
       ${F(`weF-${id}`, 'Format', `<select id="weF-${id}">${opts([['', '—'], ...[...new Set([...formats(m.title), m.format])].filter(Boolean).map((f) => [f, f])], m.format)}</select>`)}</div>
       <div class="toolbar"><button class="btn primary" type="button" data-mday-save="${esc(id)}">${T('Save changes', 'Simpan perubahan')}</button><button class="btn ghost" type="button" data-mday-shut="1">${T('Cancel', 'Batal')}</button>${bare ? `<button class="linkbtn quiet" type="button" data-mday-off="${esc(id)}">${T('Entered by mistake: remove', 'Salah input: hapus')}</button>` : ''}<span class="msg" id="weMsg-${id}" role="status"></span></div></div>`;
   }
-  // Under a match card: the result (or its form) and the form for the match itself.
-  const foot = (m) => (S.md.edit === m.id ? edit(m) : m.result ? (S.md.result === m.id ? result(m, true) : `<p class="note" data-no-tr>${T(`Result recorded by ${esc(m.result.by)}.`, `Hasil dicatat oleh ${esc(m.result.by)}.`)} ${canWrite(m.title) ? `<button class="linkbtn" type="button" data-mday-again="${esc(m.id)}">${T('Correct', 'Koreksi')}</button>` : ''}</p>`) : canWrite(m.title) ? result(m) : '');
+  // Under a match card: the result (or its form) and the form for the match itself. A result half typed waits out of sight.
+  const foot = (m) => (S.md.edit === m.id ? `${edit(m)}${m.result ? '' : `<div hidden>${result(m)}</div>`}` : m.result ? (S.md.result === m.id ? result(m, true) : `<p class="note" data-no-tr>${T(`Result recorded by ${esc(m.result.by)}.`, `Hasil dicatat oleh ${esc(m.result.by)}.`)} ${canWrite(m.title) ? `<button class="linkbtn" type="button" data-mday-again="${esc(m.id)}">${T('Correct', 'Koreksi')}</button>` : ''}</p>`) : canWrite(m.title) ? result(m) : '');
   const change = (m) => (S.md.edit === m.id || !canWrite(m.title) ? '' : `<button class="btn" type="button" data-mday-edit="${esc(m.id)}" data-no-tr>${m.opponent === 'TBD' ? T('Fill in the opponent', 'Isi lawan') : T('Change', 'Ubah')}</button>`);
 
   // A note between games, opened again.
@@ -67,6 +68,8 @@ export function matchdayUi({ S, esc, tag, setMsg, render, meName, today, save, r
     const d = b.dataset; 
     // The open correction leaves the page before the redraw, so its text cannot land in the next one; other half-typed text stays.
     const shut = () => { S.md.edit = S.md.result = S.md.note = ''; for (const el of document.querySelectorAll('#main .md-e')) el.remove(); };
+    // A save can take long on a poor connection: afterwards only its own form closes, not one opened since.
+    const saved = (kind, key) => { if (S.md[kind] === key) shut(); render(); };
     if (d.mdayOpen) { S.tourTitle = d.mdayOpen; location.hash = 'tour-runbook'; return true; }
     if (d.mdayShut) { shut(); render(); return true; }
     if (d.mdayEdit) { shut(); S.md.edit = d.mdayEdit; render(); document.getElementById(`weO-${d.mdayEdit}`)?.focus(); return true; }
@@ -76,14 +79,14 @@ export function matchdayUi({ S, esc, tag, setMsg, render, meName, today, save, r
       const id = d.mdaySave || d.mdayOff || d.wmResult; const m = find(id); if (!m) return true; const by = meName() || S.me;
       try {
         const n = d.mdayOff ? takeOff(m, by) : d.wmResult ? setResult(m, { result: val(`wrR-${id}`), score: val(`wrS-${id}`), by }) : changeMatch(m, { date: val(`weD-${id}`), time: val(`weT-${id}`).trim(), stage: val(`weS-${id}`).trim(), opponent: val(`weO-${id}`), format: val(`weF-${id}`) });
-        await save(n); shut(); render();
+        await save(n); saved(d.wmResult ? 'result' : 'edit', id);
       } catch (err) { setMsg(`${d.wmResult ? 'wmMsg' : 'weMsg'}-${id}`, err.message, 'err'); }
       return true;
     }
     if (d.mdayNotesave) {
       const [id, at] = d.mdayNotesave.split('|'); const m = find(id); if (!m) return true;
       try { const g = m.games.find((x) => x.at === at);
-        await save(gameNote(m, { at, side: document.getElementById('gfSide') ? val('gfSide') : g?.side, outcome: val('gfOut'), worked: val('gfW'), failed: val('gfF'), adjust: val('gfA'), by: g?.by || meName(), calls: Object.fromEntries([...document.querySelectorAll('input[id^="gfC-"]')].map((x) => [x.dataset.player, x.value])) })); shut(); render();
+        await save(gameNote(m, { at, side: document.getElementById('gfSide') ? val('gfSide') : g?.side, outcome: val('gfOut'), worked: val('gfW'), failed: val('gfF'), adjust: val('gfA'), by: g?.by || meName(), calls: Object.fromEntries([...document.querySelectorAll('input[id^="gfC-"]')].map((x) => [x.dataset.player, x.value])) })); saved('note', d.mdayNotesave);
       } catch (err) { setMsg('gfMsg', err.message, 'err'); }
       return true;
     }

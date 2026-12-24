@@ -57,10 +57,10 @@ test('who cannot save sees no buttons for it, and a refused save is not shown as
 });
 
 test('past midnight, moved events and written times', () => {
-  const late = match({ time: '22:30' }); assert.deepEqual(matchesNow([late], ['eFootball'], '2027-01-16').map((m) => m.id), ['WM-9']); assert.deepEqual(matchesNow([late], ['eFootball'], '2027-01-17'), []);
+  const late = match({ time: '22:30' }); assert.deepEqual(matchesNow([late], ['eFootball'], '2027-01-16').map((m) => m.id), ['WM-9']); assert.equal(matchesNow([late], ['eFootball'], '2027-01-18').length, 1, 'asked for three days'); assert.deepEqual(matchesNow([late], ['eFootball'], '2027-01-19'), []);
   assert.deepEqual(matchesNow([{ ...late, result: { result: 'won' } }], ['eFootball'], '2027-01-16'), []);
   assert.deepEqual(matchesNow([late, match({ id: 'n', date: '2027-01-17' })], ['eFootball'], '2027-01-16').map((m) => m.id), ['WM-9', 'n'], 'the next match is still announced');
-  for (const [t, want] of [['1:00 PM', '11:00'], ['7.30 pm', '17:30'], ['12:15 am', 'D-1 22:15'], ['jam 7.30 malam', '17:30'], ['2.30 siang', '12:30'], ['13:00 WIB', '11:00'], ['13:00-15:00', '11:00'], ['15.01 13:00', ''], ['1.30 malam', ''], ['10:00', '08:00']]) assert.equal(clockAt(t, -120), want, t);
+  for (const [t, want] of [['1:00 PM', '11:00'], ['7.30 pm', '17:30'], ['12:15 am', 'D-1 22:15'], ['jam 7.30 malam', '17:30'], ['2.30 siang', '12:30'], ['13:00 WIB', '11:00'], ['13:00-15:00', '11:00'], ['15.01 13:00', ''], ['1.30 malam', ''], ['12.30 malam', ''], ['11:00-1:00 pm', '09:00'], ['1:00-3:00 pm', '11:00'], ['11:00 am - 1:00 pm', '09:00'], ['13:00:00', '11:00'], ['13:00 UTC+07:00', '11:00'], ['13.00 s.d. 15.00', '11:00'], ['13:00 — 15:00', '11:00'], ['7.30-9.30 malam', '17:30'], ['10:00', '08:00']]) assert.equal(clockAt(t, -120), want, t);
   const ev = eventById('fifae-2026'); try { applySeason({ events: [{ ...ev, start: '2027-01-18', end: '2027-01-24' }] }); assert.equal(changeMatch(match(), { ...match(), opponent: 'Brazil' }).opponent, 'Brazil'); assert.throws(() => changeMatch(match(), { ...match(), date: '2027-01-16' }), /Date must fall/); } finally { applySeason({ events: [] }); }
 });
 
@@ -69,4 +69,20 @@ test('nothing invisible is saved: a taken-back row takes its total along; an unt
   const won = () => ['won', 'lost'].map((k) => p.d.getElementById(`rp-${f}-${k}`).value).join(); p.set(`rpr-${f}-0-us`, '2'); p.set(`rpr-${f}-0-them`, '1'); assert.equal(won(), '1,0'); p.set(`rpr-${f}-0-us`, ''); assert.equal(won(), ','); p.set(`rpr-${f}-0-us`, '0'); assert.equal(won(), '0,1');
   p.set(`rpr-${f}-0-us`, ''); p.set(`rpr-${f}-0-them`, ''); p.set(`rp-${f}-won`, '3'); p.set(`rp-${f}-lost`, '1'); p.set(`rp-${f}-partner`, 'X'); assert.equal(won(), '3,1', 'a total typed by hand stays'); p.close();
   const r = supportReport({ date: '2026-12-24', discipline: 'physical', by: 'x', rows: [{ athlete: 'P', title: 'MLBB', did: 'd', found: '', notify: false, notifyText: 'call 081234567890' }], general: {} }); assert.equal(r.rows[0].notifyText, '');
+});
+
+test('a slow save closes only its own form; half-typed text on the cards stays', async () => {
+  const games = [note(1, '2027-01-15T00:01:00Z', 'A'), note(2, '2027-01-15T00:02:00Z', 'B')]; const B = backend(); B.addUser(u); add(B, match({ games })); const p = await device(B, u).open('#tour-series', {}, NOW); assert.ok(await p.until(() => p.d.querySelectorAll('[data-mday-note]').length === 2));
+  const at = (k) => [...p.d.querySelectorAll('[data-mday-note]')].find((b) => b.dataset.mdayNote.includes(k)); await p.click(at(':01:00')); p.set('gfA', 'first'); const go = p.d.querySelector('[data-mday-notesave]');
+  go.click(); await p.click(at(':02:00')); p.set('gfW', 'typed meanwhile'); assert.ok(await p.until(() => kept(B).games[0].adjust === 'first')); await sleep(400);
+  assert.equal(p.d.getElementById('gfW')?.value, 'typed meanwhile'); p.close();
+
+  const C = backend(); C.addUser(u); add(C, match()); add(C, match({ id: 'WM-8', time: '16:00', opponent: 'Brazil' })); const q = await device(C, u).open('#tour-runbook', {}, NOW); assert.ok(await q.until(() => q.d.querySelectorAll('[data-mday-edit]').length === 2));
+  q.set('wrR-WM-9', 'won'); q.set('wrS-WM-9', '2-0'); await q.click('[data-mday-edit="WM-9"]'); await q.click('[data-mday-shut]'); assert.equal(q.d.getElementById('wrS-WM-9').value, '2-0', 'Change and Cancel keep the result half typed');
+  await q.click('[data-mday-edit="WM-8"]'); q.set('weS-WM-8', 'Final'); await q.click('[data-wm-result="WM-9"]'); assert.ok(await q.until(() => kept(C).result)); await sleep(300); assert.equal(q.d.getElementById('weS-WM-8')?.value, 'Final'); q.close();
+});
+
+test('My day: a missing result and the next match stand under their own headings', async () => {
+  const B = backend(); B.addUser(u); add(B, match({ date: '2027-01-14' })); add(B, match({ id: 'WM-8', date: '2027-01-16', opponent: 'Brazil' })); const p = await device(B, u).open('#today', {}, NOW); assert.ok(await p.until(() => p.d.querySelectorAll('.md-now').length === 2));
+  const [a, b] = [...p.d.querySelectorAll('.md-now')].map((x) => x.textContent); assert.match(a, /Result still missing[\s\S]*Japan/); assert.doesNotMatch(a, /Brazil|ready/); assert.match(b, /Next match[\s\S]*Brazil/); assert.ok(p.d.getElementById('wrR-WM-9')); assert.equal(p.d.getElementById('wrR-WM-8'), null); p.close();
 });
