@@ -104,9 +104,9 @@ function client(B, sessionUserId) {
   B.selected ||= {};
   function query(table) {
     let returning = false; const written = [];
-    const filters = []; let range = null; let single = false; let action = 'select'; let payload = null; let conflict = 'id';
+    const filters = []; const orders = []; let range = null; let single = false; let action = 'select'; let payload = null; let conflict = 'id';
     const q = {
-      select() { if (action !== 'select') returning = true; return q; }, order() { return q; },
+      select() { if (action !== 'select') returning = true; return q; }, order(c, o) { orders.push([c, o?.ascending === false ? -1 : 1]); return q; },
       eq(c, v) { filters.push([c, v]); return q; },
       gte(c, v) { filters.push([c, v, 'gte']); return q; },
       limit(n) { range = [0, n - 1]; return q; },
@@ -129,6 +129,8 @@ function client(B, sessionUserId) {
       const T = B.tables[table]; const id = uid();
       if (action === 'select') {
         let rows = T.filter((r) => match(r) && B.readable(id, table, r)).map((r) => structuredClone(r));
+        // V1.65: Postgres gives rows that tie in the order asked for in any order it likes (B.anyTies = true shows it).
+        if (B.anyTies && orders.length) { B.tie = !B.tie; if (B.tie) rows.reverse(); rows.sort((a, b) => orders.reduce((x, [c, d]) => x || (a[c] < b[c] ? -d : a[c] > b[c] ? d : 0), 0)); }
         if (range) rows = rows.slice(range[0], range[1] + 1);
         B.selected[table] = (B.selected[table] || 0) + rows.length;
         return { data: single ? rows[0] || null : rows, error: null };

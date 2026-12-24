@@ -59,12 +59,13 @@ export function friendlyError(e: { code?: string; message?: string } | null | un
   const err = new Error(text) as Error & { code: string }; err.code = code; return err;
 }
 
+// The id as second order: records saved together share their time, and without it one at the edge of two pages could be left out or come twice.
 async function selectAll(client: SupabaseClient, table: string, cols: string, since = '') {
   const out: Doc[] = [];
   for (let from = 0; ; from += PAGE) {
     let q = client.from(table).select(cols);
     if (since) q = q.gte('updated_at', since);
-    const { data, error } = await q.order('created_at', { ascending: true }).range(from, from + PAGE - 1);
+    const { data, error } = await q.order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, from + PAGE - 1);
     if (error) throw error;
     out.push(...((data || []) as unknown as Doc[]));
     if (!data || data.length < PAGE) return out;

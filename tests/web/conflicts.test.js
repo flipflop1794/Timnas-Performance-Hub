@@ -91,3 +91,11 @@ test('a follow-up edit uses the version the form opened even after a newer row l
   assert.equal(B.tables.scrim_sessions[0].data.followUp.status, 'Done');
   assert.equal(B.tables.scrim_sessions[0].data._version, undefined);
 });
+
+test('more than one page of records: each comes exactly once, although records saved together share their time', async () => {
+  const B = backend(); B.addUser({ id: 'u-a', email: 'a@example.test', name: 'Coach A', roles: ['coach'], titles: ['MLBB'] }); B.anyTies = true;
+  for (let i = 0; i < 2500; i++) { const id = `G-${String(i).padStart(4, '0')}`; const at = new Date(Date.UTC(2026, 0, 1 + Math.floor(i / 7))).toISOString(); B.tables.scrim_games.push({ id, title: 'MLBB', data: { id, title: 'MLBB' }, created_by: 'u-a', created_at: at, updated_at: at }); }
+  const db = createHubDb(B.client('u-a'), { canWellbeing: false, names: {}, debounceMs: 5 });
+  const ids = await new Promise((ok, no) => { db.collection('scrim_games').onSnapshot((s) => ok(s.docs.map((d) => d.id)), no); });
+  assert.equal(ids.length, 2500); assert.equal(new Set(ids).size, 2500);
+});
