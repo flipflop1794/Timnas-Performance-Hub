@@ -95,8 +95,9 @@ export function gameMoments(g, byId, notes) {
 }
 // Moments noted later for a game that is already saved (kept with the scouting records, kind "moments"), or for an
 // opponent's match (kind "rival_game"). The newest answer per moment wins.
-export function momentNote({ title, ref, moments, by }, now = new Date()) {
+// row and before: the score of that game and what is noted already, so that the numbers fit together.
+export function momentNote({ title, ref, moments, by, row = null, before = {} }, now = new Date()) {
   need(ref, 'Which game is this about?'); need(by && by.trim(), 'Who entered it is required.');
-  const m = cleanMoments(title, moments); need(Object.keys(m).length, 'Tap at least one key moment.');
+  const m = cleanMoments(title, moments); need(Object.keys(m).length, 'Tap at least one key moment.'); cleanMoments(title, { ...before, ...m }, row);
   return { id: `KM-${ref}`.slice(0, 120), kind: 'moments', title, nation: '', ref, moments: m, by: by.trim(), date: now.toISOString().slice(0, 10), at: now.toISOString(), origin: 'operational' };
 }

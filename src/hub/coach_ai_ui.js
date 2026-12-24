@@ -173,7 +173,7 @@ export function coachAiUi(ctx) {
         players: merged.players.length ? merged.players : pr.players, lobby: merged.lobby.length ? merged.lobby : pr.lobby, issues: [...merged.issues, ...pr.issues] } : pr;
     }
     const n = S.pubgm.logged.matches.filter((r) => String(r.date) === today()).length;
-    S.brPending = { ...merged, matchLabel: `S-${today().replace(/-/g, '')}-${n + 1}` };
+    S.brPending = { ...merged, matchLabel: `S-${today().replace(/-/g, '')}-${n + 1}${Math.random().toString(36).slice(2, 4)}` };   // two phones can read two matches at once
   }
 
   // ---------------------------------------------------------------- clicks
@@ -234,7 +234,7 @@ export function coachAiUi(ctx) {
       if (ds.coBrDrop) { S.brPending = null; render(); return true; }
       if (ds.coBrSave) {
         const p = S.brPending; const n = (id) => (val(id) === '' ? null : Number(val(id)));
-        const rows = brRows({ matchId: val('brMatch').trim() || p.matchLabel, date: today(), map: val('brMap'), ours: { placement: n('brPlace'), kills: n('brKills'), survivalS: n('brSurv') }, lobby: p.lobby });
+        const rows = brRows({ matchId: val('brMatch').trim() || p.matchLabel, date: today(), map: val('brMap'), ours: { placement: n('brPlace'), kills: n('brKills'), survivalS: n('brSurv') }, lobby: p.lobby, read: p.placement });
         await onSaved(rows); S.brPending = null; render(); setMsg('brMsg', `Saved ${rows.length} row(s) to the match log.`, 'ok'); return true;
       }
     } catch (err) {

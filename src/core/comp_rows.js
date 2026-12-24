@@ -44,6 +44,12 @@ export function cleanRows(title, rows) {
   const kind = rowKind(title); if (!kind || !Array.isArray(rows)) return [];
   const out = [];
   // V1.65 key moments (src/core/moments.js) travel with their row; they are checked against its score.
+  // Started on T, 13-3: only four rounds were left on CT.
+  const fits = (k, us, them, ct, n) => {
+    const total = us + them; const start = k.m?.start; if (ct == null || !start || total <= 12) return k;
+    const extra = Math.max(0, total - 24); const second = Math.min(total, 24) - 12; const over = Math.ceil(extra / 2); const max = (start === 'CT' ? 12 : second) + over; const maxT = (start === 'CT' ? second : 12) + over;
+    need(ct <= max && us - ct <= maxT, `Map ${n}: CT rounds won and the starting side do not fit together. Check both.`); return k;
+  };
   const km = (x, row, label) => { const m = cleanMoments(title, x.m, row, label); return Object.keys(m).length ? { m } : {}; };
   rows.slice(0, 12).forEach((r, i) => {
     const n = i + 1; const x = r || {};
@@ -52,7 +58,7 @@ export function cleanRows(title, rows) {
       const map = snapMap(x.map); need(map, `Map ${n}: pick a map from the Active Duty pool.`);
       const us = whole(x.us, `Map ${n}: rounds won`, 40); const them = whole(x.them, `Map ${n}: rounds lost`, 40);
       const ct = blank(x.ct) ? null : whole(x.ct, `Map ${n}: CT rounds won`, us);
-      out.push({ map, us, them, ...(ct != null ? { ct } : {}), ot: us + them > 24, ...km(x, { us, them }, `Map ${n}`) });
+      out.push({ map, us, them, ...(ct != null ? { ct } : {}), ot: us + them > 24, ...fits(km(x, { us, them }, `Map ${n}`), us, them, ct, n) });
     } else if (kind === 'br') {
       if ([x.place, x.kills].every(blank)) return;
       const place = whole(x.place, `Match ${n}: placement`, 16, 1); const kills = whole(x.kills, `Match ${n}: eliminations`, 80);

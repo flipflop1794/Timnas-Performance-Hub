@@ -158,7 +158,7 @@ const S = {
 // V1.13 AI capture, debrief, patterns and trails (src/hub/capture_ui.js). Created on first use, once
 // every helper below exists.
 let CAP = null;
-let RG = null; const rgUi = () => (RG ||= reportGamesUi({ S, esc, moments: () => kmUi(), linkOf: (r, no) => (S.mode === 'demo' ? null : mdSoon(r.title)?.linkOf(r, no)), heroes: PLATFORM ? heroesFor('MLBB')?.names : [] }));   // the games of a saved report
+let RG = null; const rgUi = () => (RG ||= reportGamesUi({ S, esc, noted: (r, no) => rowMoments(r, no, S.rivals), moments: () => kmUi(), linkOf: (r, no) => (S.mode === 'demo' ? null : mdSoon(r.title)?.linkOf(r, no)), heroes: PLATFORM ? heroesFor('MLBB')?.names : [] }));   // the games of a saved report
 // V1.65 a corrected game or report is the same on every page (src/core/settled.js).
 const settled = () => Object.assign(S, settle({ reports: S.reports, games: S.games, scrims: S.scrims }));
 const capUiReal = () => (CAP ||= captureUi({ S, settled, esc, tag, banner, setMsg, val, render, meName, sid, fillReport, moments: () => kmUi(), gameBlocks: (r, list) => rgUi().blocks(r, list), gameList: (t, ids) => mdSoon(t)?.gameList(t, ids), localToday: localDay, shiftDay, PLATFORM: PLATFORM && !FEAT.ai ? { ...PLATFORM, ai: null } : PLATFORM, reportNote,
@@ -3750,8 +3750,9 @@ async function onClick(e) {
   if (t.dataset.rpClear) { storeDraft(t.dataset.rpClear, {}); render(); return; }
   if (t.dataset.rpEdit) {
     const r = S.reports.find((x) => x.id === t.dataset.rpEdit); if (!r) return;
+    if (S.cap?.[sid(r.title)]?.pending?.fix) { setMsg(`capMsg-${sid(r.title)}`, 'Save or discard the game you are fixing first, then press Edit again.', 'err'); document.getElementById(`capMsg-${sid(r.title)}`)?.scrollIntoView?.({ block: 'center' }); return; }
     // A report that was half typed is set aside while an old one is corrected, and comes back afterwards.
-    const fid = sid(r.title); if (!S.rpEdit?.[fid]) (S.rpAside ||= {})[fid] = rpDraft(fid); (S.rpEdit ||= {})[fid] = { ...r, momentsIn: [...new Set([...(r.momentsIn || []), ...notesOf(r.id, S.rivals)])] }; storeDraft(fid, reportDraft(r));
+    const fid = sid(r.title); if (!S.rpEdit?.[fid]) (S.rpAside ||= {})[fid] = rpDraft(fid); (S.rpEdit ||= {})[fid] = { ...r, fixesTo: (S.games || []).filter((g) => g.reportId === r.id && g.supersedes).map((g) => String(g.createdAt)).sort().at(-1) || '', momentsIn: [...new Set([...(r.momentsIn || []), ...notesOf(r.id, S.rivals)])] }; storeDraft(fid, reportDraft(r));
     if (location.hash !== `#${REPORT_TAB[r.title]}`) location.hash = REPORT_TAB[r.title]; else render();
     setTimeout(() => document.getElementById(`rpForm-${fid}`)?.scrollIntoView?.({ block: 'start' }), 80); return;
   }
@@ -3791,7 +3792,7 @@ async function onClick(e) {
           won: g('won'), lost: g('lost'), drawn: g('drawn'), played: g('played'), points: g('points'), avgPlacement: g('avg'), chicken: g('chicken'),
           focus: g('focus'), progress: g('progress'), worked: g('worked'), failed: g('failed'), detail: g('detail'), playerNotes: g('players'), adjust: g('adjust'), vod: g('vod'), minutes: g('min'), effort: g('eff'), prevAdjust: ed.prevAdjust, fixCheck: g('fix'), asOf: localToday(),
           drills: ed.drills || [], rows: rrRows(g('rows')), comp: g('comp') });
-        const r = { ...made, id: ed.id, createdAt: ed.createdAt, notes: ed.notes || [], ...(ed.momentsIn?.length ? { momentsIn: ed.momentsIn } : {}), editedAt: new Date().toISOString() };
+        const r = { ...made, id: ed.id, createdAt: ed.createdAt, notes: ed.notes || [], fixesTo: ed.fixesTo, ...(ed.momentsIn?.length ? { momentsIn: ed.momentsIn } : {}), editedAt: new Date().toISOString() };
         if (S.db) await S.db.collection('scrim_reports').doc(r.id).set({ ...r, _edit: true });
         else { (S.rpHist ||= []).push({ record_id: r.id, at: r.editedAt, editor_name: HUB_USER?.name || meName(), before: ed, after: r }); }
         const i = S.reports.findIndex((x) => x.id === r.id); if (i >= 0) S.reports[i] = r;

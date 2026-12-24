@@ -424,6 +424,8 @@ export function captureUi(ctx) {
     rec.draft = (old.draft || []).map((a) => ({ ...a, ...(turned ? { side: other(a.side) } : {}), ...(a.action === 'pick' && now.has(a.hero) ? { hero: now.get(a.hero) } : {}) })).filter((a) => a.hero);
     rec.firstPick = old.firstPick && turned ? other(old.firstPick) : old.firstPick || '';
   }
+  // Also the key moments that were added later on the model's page.
+  const momentsNow = (g) => gameMoments(g, Object.fromEntries((S.games || []).map((x) => [x.id, x])), S.rivals);
   // Under a saved report: its games from the screenshots or the Scrim Log form, each with a Fix button (src/hub/report_games.js).
   function reportGames(r) {
     if (!gameOf(r.title)) return '';
@@ -431,7 +433,7 @@ export function captureUi(ctx) {
     const T = (en, id) => (S.lang === 'id' ? id : en); const SIDE = { blue: ['blue side', 'sisi biru'], red: ['red side', 'sisi merah'] };
     const ourPicks = (g) => { const d = (g.draft || []).filter((a) => a.team === 'ours' && a.action === 'pick'); const rows = g.players.filter((p) => p.team === 'ours'); return d.length ? d.map((a) => rows.find((p) => p.hero === a.hero)).filter(Boolean) : rows; };
     const bans = (g, team) => (g.draft || []).filter((a) => a.team === team && a.action === 'ban').map((a) => a.hero).join(', ');
-    const list = gs.map((g) => ({ no: g.gameNo, result: g.result, m: g.moments, note: g.notes || '', vod: g.vod || '', ours: bans(g, 'ours'), theirs: bans(g, 'partner'), fix: S.mode === 'demo' ? '' : `${g.title}|${g.id}`,
+    const list = gs.map((g) => ({ no: g.gameNo, result: g.result, m: momentsNow(g), note: g.notes || '', vod: g.vod || '', ours: bans(g, 'ours'), theirs: bans(g, 'partner'), fix: S.mode === 'demo' ? '' : `${g.title}|${g.id}`,
       facts: [g.durationS ? durationText(g.durationS) : '', g.pickOrder || '', g.mapSide ? T(...(SIDE[g.mapSide] || [g.mapSide, g.mapSide])) : '', g.mapVariant && g.mapVariant !== 'Default Map' ? g.mapVariant : ''],
       picks: ourPicks(g).map((p) => ({ hero: p.hero, player: p.player, kda: p.stats?.kills == null ? '' : `${p.stats.kills}/${p.stats.deaths ?? '–'}/${p.stats.assists ?? '–'}` })) }));
     const fixed = S.games.filter((g) => g.reportId === r.id && g.supersedes).length;
@@ -777,7 +779,8 @@ export function captureUi(ctx) {
       const g = gamesOf(d.capFix.split('|')[0]).find((x) => x.id === d.capFix.split('|')[1]); if (!g) return true;
       const fid = sid(g.title); const s = st(fid);
       if (s.pending) { setMsg(`capMsg-${fid}`, 'Finish or discard the game you are checking first, then press Fix again.', 'err'); document.getElementById(`capMsg-${fid}`)?.scrollIntoView?.({ block: 'center' }); return true; }
-      const all = S.games || []; const known = gameMoments(g, Object.fromEntries(all.map((x) => [x.id, x])), S.rivals);
+      if (S.rpEdit?.[fid]) { setMsg(`rpMsg-${fid}`, 'Save or cancel the report you are editing first, then press Fix again.', 'err'); document.getElementById(`rpMsg-${fid}`)?.scrollIntoView?.({ block: 'center' }); return true; }
+      const known = momentsNow(g);
       s.pending = { base: gameToProposal({ ...g, ...(Object.keys(known).length ? { moments: known } : {}) }), captureIds: [], draft: null, fromScreenshot: false, fix: { gameId: g.id, reportId: g.reportId, date: g.date, partner: g.partner, gameNo: g.gameNo, by: g.by } };
       keep(fid); render();
       document.getElementById(`cg-${fid}-our`)?.closest('.capedit')?.scrollIntoView?.({ block: 'start' });
@@ -799,8 +802,8 @@ export function captureUi(ctx) {
           await put('scrim_games', rec);
           const rep = S.reports.find((r) => r.id === fx.reportId);
           const changed = old ? describeFix(old, rec) : 'values updated';
-          if (rep) { const n = ctx.reportNote(rep, { text: `Game ${fx.gameNo} corrected: ${changed}`, by: meName() || S.me }); if (S.db) await S.db.collection('scrim_reports').doc(rep.id).set(n); else Object.assign(rep, n); }
-          ctx.settled?.(); s.pending = null; keep(fid); render(); setMsg(`capMsg-${fid}`, `Game ${fx.gameNo} fixed (${changed}). A correction note was added to the report.`, 'ok');
+          let noteErr = false; if (rep) try { const n = ctx.reportNote(rep, { text: `Game ${fx.gameNo} corrected: ${changed}`, by: meName() || S.me }); if (S.db) await S.db.collection('scrim_reports').doc(rep.id).set(n); else Object.assign(rep, n); } catch { noteErr = true; }   // the game itself is saved: a second try would store it again
+          ctx.settled?.(); s.pending = null; keep(fid); render(); setMsg(`capMsg-${fid}`, noteErr ? `Game ${fx.gameNo} fixed (${changed}). The note about it on the report could not be saved.` : `Game ${fx.gameNo} fixed (${changed}). A correction note was added to the report.`, noteErr ? 'err' : 'ok');
           return true;
         }
         s.ready.push(rec); s.pending = null; keep(fid);

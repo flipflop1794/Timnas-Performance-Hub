@@ -59,6 +59,10 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 | 17 | Days follow the team's clock (WIB) also before 07:00, and a Sunday session that was not held counts in the week's practice quality | Calendar, draft room, support, weekly summary |
 | 17 | OpenDota: clear words when a file is damaged, and the pasted text stays after a refusal | Dota 2 |
 | 17 | More than a thousand records: each arrives exactly once | Everywhere |
+| 17 | The same game corrected twice (two coaches at once, or a second try without a connection) stays one game; a report form opened before a correction no longer undoes it | Scrim reports |
+| 17 | Key moments added later have to fit the score, and show in the report; CS2 rounds on CT have to be possible from the starting side | Model pages, scrim reports |
+| 17 | Two phones reading two PUBG matches at once keep both; our own line in the lobby list never becomes a rival | PUBG Mobile |
+| 17 | Draft room: the next game of a series no longer replaces the first when it is imported later | MLBB |
 
 ## Put it live (needs the go-ahead)
 Run `20261223120000_event_reviews.sql`, then `20261224010000_day_status.sql`, then merge to `main`.

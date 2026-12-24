@@ -74,7 +74,7 @@ export function finishMock(m, { result = '', note = '', now = new Date() } = {})
 export function setPoolHero(pool, { title, player, hero, tier, by, heroes, now = new Date() }) {
   need(DRAFT_TITLES.includes(title), 'Hero pools are for MLBB and MLBB Women.');
   need(clean(player), 'Choose a player.');
-  const name = heroes.find(hero); need(name, `"${hero}" is not a hero in the list.`);
+  need(String(hero || '').trim(), 'Pick a hero name from the list.'); const name = heroes.find(hero); need(name, `"${hero}" is not a hero in the list.`);
   need(tier === '' || TIERS.includes(tier), 'Rating: main, can play or learning.');
   need(clean(by), 'Who is rating?');
   const base = pool || { id: `pool-${title}-${player}`.replace(/\s+/g, '_'), title, player: clean(player, 60), heroes: {}, origin: 'operational' };
@@ -130,16 +130,19 @@ export function approveBook(book, { by, approvers = [], now = new Date() }) {
 // Heroes within a cell separated by "|". winner is "blue" or "red". source: link to the page read.
 export const PRO_COLUMNS = ['date', 'event', 'blue', 'red', 'winner', 'blue_bans', 'red_bans', 'blue_picks', 'red_picks', 'source'];
 function csvRows(text) {
+  const first = text.split(/\r?\n/).find((l) => l.trim()) || ''; const sep = [',', ';', '\t'].sort((x, y) => first.split(y).length - first.split(x).length)[0];   // Excel in Indonesian writes semicolons
   const rows = []; let row = []; let cell = ''; let q = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; continue; }
-    if (c === '"') q = true; else if (c === ',') { row.push(cell); cell = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += c;
+    if (c === '"') q = true; else if (c === sep) { row.push(cell); cell = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += c;
   }
   if (cell || row.length) { row.push(cell); rows.push(row); }
   return rows.filter((r) => r.some((x) => x.trim()));
 }
-export function parseProCsv(text, { title, heroes, by, now = new Date() }) {
+// known: the games imported before. Another game of the same two teams on the same day gets the next number; the same draft again replaces itself.
+export function parseProCsv(text, { title, heroes, by, known = [], now = new Date() }) {
+  const have = new Map(known.map((g) => [g.id, g])); const draftOf = (g) => JSON.stringify([g.blueBans, g.redBans, g.bluePicks, g.redPicks]);
   need(DRAFT_TITLES.includes(title), 'Pro games are for MLBB and MLBB Women.');
   const rows = csvRows(String(text || ''));
   need(rows.length >= 2, 'The file needs a header row and at least one game.');
@@ -151,7 +154,7 @@ export function parseProCsv(text, { title, heroes, by, now = new Date() }) {
   rows.slice(1).forEach((r, i) => {
     const line = i + 2;
     try {
-      const date = col(r, 'date'); need(/^\d{4}-\d{2}-\d{2}$/.test(date), 'date must be YYYY-MM-DD');
+      const date = col(r, 'date'); need(/^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) && new Date(date).toISOString().startsWith(date), 'date must be YYYY-MM-DD');
       const winner = col(r, 'winner').toLowerCase(); need(['blue', 'red'].includes(winner), 'winner must be blue or red');
       const blue = col(r, 'blue'); const red = col(r, 'red'); need(blue && red && blue !== red, 'two different team names needed');
       const hs = (c, n, exact) => { const xs = col(r, c).split('|').map((s) => s.trim()).filter(Boolean).map((x) => { const h = heroes.find(x); need(h, `unknown hero "${x}" in ${c}`); return h; });
@@ -159,7 +162,10 @@ export function parseProCsv(text, { title, heroes, by, now = new Date() }) {
       const g = { blueBans: hs('blue_bans', 5, false), redBans: hs('red_bans', 5, false), bluePicks: hs('blue_picks', 5, true), redPicks: hs('red_picks', 5, true) };
       const all = [...g.blueBans, ...g.redBans, ...g.bluePicks, ...g.redPicks]; need(new Set(all).size === all.length, 'a hero appears twice in one game');
       const source = col(r, 'source');
-      games.push({ id: `pro-${title}-${date}-${blue}-${red}-${games.filter((x) => x.date === date && x.blue === blue && x.red === red).length + 1}`.replace(/[^\w-]+/g, '_').slice(0, 190),
+      const idOf = (n) => `pro-${title}-${date}-${blue}-${red}`.replace(/[^\w-]+/g, '_').slice(0, 180) + `-${n}`; let n = 1;
+      const same = [...have.values()].find((x) => x.date === date && x.blue === blue && x.red === red && draftOf(x) === draftOf(g) && !games.some((y) => y.id === x.id));
+      while (!same && (have.has(idOf(n)) || games.some((x) => x.id === idOf(n)))) n++;
+      games.push({ id: same ? same.id : idOf(n),
         title, date, event: col(r, 'event'), blue, red, winner, ...g, source, kind: 'public pro', importedBy: clean(by, 80), importedAt: now.toISOString(), origin: 'operational' });
     } catch (e) { errors.push(`Line ${line}: ${e.message}.`); }
   });

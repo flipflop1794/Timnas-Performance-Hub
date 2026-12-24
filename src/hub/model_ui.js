@@ -3,7 +3,7 @@
 // from src/core/drills.js; this file only arranges them. Text in both languages here.
 import { observations, gameModel, exam, turning, patterns, sinceLast, withoutMoments, beforeAfter, levelOverTime, MIN_OWN } from '../core/game_model.js';
 import { SOURCES, KINDS, MODEL_TITLES, hasModel, WORLD, ADVICE } from '../core/model_world.js';
-import { momentsOf, momentBy, momentNote } from '../core/moments.js';
+import { momentsOf, momentBy, momentNote, rowMoments } from '../core/moments.js';
 import { drillsFor, drillBlock, adviceFor, trained } from '../core/drills.js';
 import * as X from '../core/model_text.js';
 import { niceDay } from '../core/dates.js';
@@ -239,7 +239,7 @@ export function modelUi(ctx) {
     if (d.mdLater) {
       const title = d.mdLater; const recs = []; const msg = `mdMsg-${sid(title)}`;
       try {
-        for (const el of document.querySelectorAll(`#mdLater-${sid(title)} [data-ref]`)) { const { ref } = el.dataset; const m = moments().read(`mdL-${sid(ref)}`); if (Object.keys(m).length) recs.push(momentNote({ title, ref, moments: m, by: meName() })); }
+        for (const el of document.querySelectorAll(`#mdLater-${sid(title)} [data-ref]`)) { const { ref } = el.dataset; const m = moments().read(`mdL-${sid(ref)}`); if (Object.keys(m).length) { const [id, no] = ref.split('#'); const r = no && S.reports.find((x) => x.id === id); recs.push(momentNote({ title, ref, moments: m, by: meName(), ...(r ? { row: r.rows?.[no - 1], before: rowMoments(r, Number(no), S.rivals) } : {}) })); } }
         if (!recs.length) throw new Error('Tap at least one key moment.');
         b.disabled = true; for (const r of recs) await ctx.saveNote(r); render(); setMsg(msg, T(`Saved: the model has learned from ${recs.length} more.`, `Tersimpan: model sudah belajar dari ${recs.length} lagi.`), 'ok');
       } catch (e) { b.disabled = false; setMsg(msg, e.message, 'err'); } return true;

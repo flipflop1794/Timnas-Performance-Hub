@@ -4,14 +4,16 @@
 //  - a report whose date or partner was edited takes its games and its daily session along.
 // Running it again on its own output changes nothing.
 import { resultText } from './reports.js';
+import { versionsOf } from './capture.js';
 import { dailyFromReport } from './daily_sessions.js';
 
 const STEP = { win: 'won', loss: 'lost' };
 export function settle({ reports = [], games = [], scrims = [] }) {
-  const byId = new Map(games.map((g) => [g.id, g])); const fixes = new Map();
-  for (const g of games) { const old = g.supersedes && byId.get(g.supersedes); if (old && old.result !== g.result && STEP[old.result] && STEP[g.result]) (fixes.get(g.reportId) || fixes.set(g.reportId, []).get(g.reportId)).push({ at: String(g.createdAt), from: STEP[old.result], to: STEP[g.result] }); }
+  const versions = new Map(); for (const v of versionsOf(games).values()) if (v.length > 1) (versions.get(v[0].reportId) || versions.set(v[0].reportId, []).get(v[0].reportId)).push(v);
   const outReports = reports.map((r) => {
-    const mine = (fixes.get(r.id) || []).filter((f) => f.at > String(r.editedAt || '')); const was = r._was || r.result;
+    // What the saved score already knows: the corrections that were there when its form was opened (`fixesTo`).
+    const known = String(r.fixesTo ?? r.editedAt ?? ''); const was = r._was || r.result;
+    const mine = (versions.get(r.id) || []).map((v) => ({ from: STEP[(v.filter((g) => String(g.createdAt) <= known).at(-1) || v[0]).result], to: STEP[v.at(-1).result] })).filter((f) => f.from && f.to && f.from !== f.to);
     if (!mine.length) { if (!r._was) return r; const { _was, ...rest } = r; return { ...rest, result: r.editedAt ? r.result : _was }; }
     if (was?.mode !== 'wl') return r;
     const now = { ...was }; for (const f of mine) { now[f.from] = Math.max(0, (now[f.from] || 0) - 1); now[f.to] = (now[f.to] || 0) + 1; }

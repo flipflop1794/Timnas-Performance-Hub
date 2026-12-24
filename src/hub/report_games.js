@@ -6,7 +6,7 @@ import { heroPic, heroKey } from './hero_pic.js';
 
 export const unitName = (title) => ({ cs: 'Map', br: 'Match', foot: 'Match' }[rowKind(title)] || 'Game');
 // ctx: S, esc, moments() (src/hub/moments_ui.js), linkOf(report, no) (links into the video, null while there is none), heroes: names with a portrait
-export function reportGamesUi({ S, esc, moments, linkOf, heroes = [] }) {
+export function reportGamesUi({ S, esc, moments, noted = null, linkOf, heroes = [] }) {
   const T = (en, id) => (S.lang === 'id' ? id : en); const faces = new Set(heroes.map(heroKey));
   const TILE = { win: ['w', 'W', 'M', 'won', 'menang'], loss: ['l', 'L', 'K', 'lost', 'kalah'], draw: ['d', 'D', 'S', 'draw', 'seri'] };
   const tile = (x) => (x.place ? `<i class="p" role="img" aria-label="${T(`place ${x.place}`, `peringkat ${x.place}`)}">#${x.place}</i>` : TILE[x.result] ? `<i class="${TILE[x.result][0]}" role="img" aria-label="${T(TILE[x.result][3], TILE[x.result][4])}">${T(TILE[x.result][1], TILE[x.result][2])}</i>` : '');
@@ -30,7 +30,7 @@ export function reportGamesUi({ S, esc, moments, linkOf, heroes = [] }) {
     moba: (x) => [x.side ? T(...(SIDE[x.side] || [x.side, x.side])) : ''],
   };
   function rows(r) {
-    const kind = rowKind(r.title); return FACTS[kind] ? blocks(r, (r.rows || []).map((x, i) => ({ no: i + 1, m: x.m, facts: FACTS[kind](x), ...(kind === 'br' ? { place: x.place } : { result: rowResult(r.title, x) }) }))) : '';
+    const kind = rowKind(r.title); return FACTS[kind] ? blocks(r, (r.rows || []).map((x, i) => ({ no: i + 1, m: noted ? noted(r, i + 1) : x.m, facts: FACTS[kind](x), ...(kind === 'br' ? { place: x.place } : { result: rowResult(r.title, x) }) }))) : '';
   }
   return { blocks, rows };
 }

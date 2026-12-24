@@ -1,7 +1,7 @@
 // V1.65 one athlete on one page: what the hub already holds about a player, put together from the team's records. Nothing
 // new is asked. Nothing about health is read here: readiness, wellbeing and the support staff's reports keep their own
 // pages and their own access. A player is compared with their own earlier games only, never with a teammate.
-import { STAT_DEFS, gameOf, latestGames } from './capture.js';
+import { STAT_DEFS, gameOf, latestGames, versionsOf } from './capture.js';
 import { diffMeans, mean } from './stats.js';
 import { person } from './people.js';
 import { rowResult } from './comp_rows.js';
@@ -20,10 +20,11 @@ export const STAT_NAME = {
 };
 
 // ---------------------------------------------------------------- games
-const byTime = (a, b) => a.date.localeCompare(b.date) || String(a.createdAt).localeCompare(String(b.createdAt)) || (a.gameNo || 0) - (b.gameNo || 0);
+// A corrected game keeps its place in the day.
+const inOrder = (games) => { const first = new Map([...versionsOf(games).values()].map((v) => [v.at(-1).id, v[0].createdAt])); const at = (g) => String(first.get(g.id)); return latestGames(games).sort((a, b) => a.date.localeCompare(b.date) || at(a).localeCompare(at(b)) || (a.gameNo || 0) - (b.gameNo || 0)); };
 // The confirmed scrim games in which this player has a line, oldest first.
 export function gamesOf(title, player, games = []) {
-  return latestGames(games.filter((g) => g.title === title)).sort(byTime).map((g) => ({ g, p: (g.players || []).find((x) => x.team === 'ours' && x.player === player) })).filter((x) => x.p)
+  return inOrder(games.filter((g) => g.title === title)).map((g) => ({ g, p: (g.players || []).find((x) => x.team === 'ours' && x.player === player) })).filter((x) => x.p)
     .map(({ g, p }) => ({ id: g.id, reportId: g.reportId || '', date: g.date, partner: g.partner || '', no: g.gameNo || 0, result: g.result, hero: p.hero || '', map: g.map || '', stats: p.stats || {} }));
 }
 const defsOf = (title, rows) => STAT_DEFS[gameOf(title) || (rows.some((r) => r.stats.adr != null) || /^CS2/.test(title) ? 'cs2' : '')] || [];

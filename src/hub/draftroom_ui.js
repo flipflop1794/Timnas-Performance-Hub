@@ -258,10 +258,10 @@ export function draftRoomUi(ctx) {
         const seconds = Math.round((Date.now() - new Date(run.startedAt)) / 1000);
         const rec = D.recordAttempt(d, { player: val('drDrillPlayer'), hero: val('drDrillHero'), seconds, by: meName() || 'staff', heroes });
         await put('drills', rec); S.dr.drill[title] = { id: d.id, startedAt: '' }; render();
-        const a = rec.attempts.at(-1); setMsg('msg-dr-drill', `${a.hero || 'No answer'} in ${a.seconds} s: ${a.accepted ? 'an accepted answer' : 'not on the accepted list (coach judges)'}${a.inTime ? '' : ', over time'}.`, a.accepted && a.inTime ? 'ok' : ''); return true;
+        const a = rec.attempts.at(-1); setMsg('msg-dr-drill', !a.hero ? 'No answer given.' : `${a.hero} in ${a.seconds} s: ${a.accepted ? 'an accepted answer' : 'not on the accepted list (coach judges)'}${a.inTime ? '' : ', over time'}.`, a.accepted && a.inTime ? 'ok' : ''); return true;
       }
       if (ds.drCheck) {
-        const r = D.parseProCsv(val('drCsv'), { title, heroes, by: meName() || 'staff' });
+        const r = D.parseProCsv(val('drCsv'), { title, heroes, by: meName() || 'staff', known: mine('pro', title) });
         const have = new Set(mine('pro', title).map((g) => g.id)); S.dr.proPreview[title] = { ...r, dupes: r.games.filter((g) => have.has(g.id)).length }; render(); return true;
       }
       if (ds.drImport) { const p = S.dr.proPreview[title]; for (const g of p.games) await put('pro', g); S.dr.proPreview[title] = null; render(); setMsg('msg-dr-pro', `Imported ${p.games.length} game(s).`, 'ok'); return true; }

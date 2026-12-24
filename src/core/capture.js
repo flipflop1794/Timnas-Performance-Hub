@@ -411,12 +411,18 @@ export function gameToProposal(g) {
 
 // Result of a scrim session from its confirmed games (latest version of each game).
 export function latestGames(games) {
-  const by = new Map(); const gone = new Set();
-  for (const g of [...games].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))) {
-    if (g.supersedes) gone.add(g.supersedes);
-    by.set(g.id, g);
+  return [...versionsOf(games).values()].map((v) => v.at(-1)).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+}
+// Every version of each game, oldest first. Two corrections of the same version (two coaches at once, or a second try
+// without a connection) are two versions of one game, not two games: the last one counts.
+export function versionsOf(games) {
+  const byId = new Map(games.map((g) => [g.id, g])); const out = new Map();
+  for (const g of byId.values()) {
+    let root = g; const seen = new Set(); while (root.supersedes && byId.has(root.supersedes) && !seen.has(root.id)) { seen.add(root.id); root = byId.get(root.supersedes); }
+    const key = root.supersedes || root.id; if (!out.has(key)) out.set(key, []); out.get(key).push(g);
   }
-  return [...by.values()].filter((g) => !gone.has(g.id));
+  for (const v of out.values()) v.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  return out;
 }
 export function gamesResult(games) {
   return { won: games.filter((g) => g.result === 'win').length, lost: games.filter((g) => g.result === 'loss').length };

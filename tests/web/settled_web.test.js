@@ -23,3 +23,11 @@ test('Dota 2: a game saved on the wrong side is turned round with one tap', asyn
   await p.click('[data-cap-fix]'); await p.click('[data-cap-seg$="-our"][data-v="dire"]'); await p.click('[data-cap-confirm]'); await sleep(400);
   const g = last(B, 'scrim_games'); assert.equal(g.ourSide, 'dire'); assert.ok(g.players.filter((x) => x.team === 'ours').every((x) => x.side === 'dire' && P.includes(x.player))); p.close();
 });
+test('a fixed game whose note could not be saved is saved once: the form closes and says so', async () => {
+  const B = make(); const write = B.write; const p = await device(B, boss).open('#mlbb-reports', en, NOW);
+  const fid = await played(p, 'MLBB', ['Lancelot', 'Gusion', 'Fanny', 'Ling', 'Hayabusa', 'Tigreal', 'Franco', 'Khufra', 'Atlas', 'Akai'], (f) => p.set(`cg-${f}-po`, 'FP'));
+  B.write = (u, t, ...a) => (t === 'scrim_report_corrections' ? { code: '42501', message: 'new row violates row-level security policy' } : write(u, t, ...a));
+  await p.click('[data-cap-fix]'); p.set(`cg-${fid}-result`, 'loss'); await p.click('[data-cap-confirm]'); await sleep(400);
+  assert.match(p.d.getElementById(`capMsg-${fid}`).textContent, /Game 1 fixed .*could not be saved/); assert.equal(p.d.querySelector('[data-cap-confirm]'), null); assert.equal(B.tables.scrim_games.length, 2);
+  await p.click('[data-rp-edit]'); await p.click('[data-cap-fix]'); assert.match(p.d.getElementById(`rpMsg-${fid}`).textContent, /Save or cancel the report/); p.close();
+});

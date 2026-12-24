@@ -33,7 +33,7 @@ export function proposeBr(raw) {
 }
 
 // The coach's confirmed values → match-log rows. ours: { placement, kills, survivalS }, lobby rows optional.
-export function brRows({ matchId, date, session = '', event = 'Scrim', map, team = 'INA', ours, lobby = [] }) {
+export function brRows({ matchId, date, session = '', event = 'Scrim', map, team = 'INA', ours, lobby = [], read = null }) {
   if (!map || !MAPS.includes(map)) throw new Error('Pick the map.');
   const p = Number(ours.placement); const k = Number(ours.kills);
   if (!Number.isInteger(p) || p < 1 || p > 16) throw new Error('Placement must be 1 to 16.');
@@ -41,7 +41,8 @@ export function brRows({ matchId, date, session = '', event = 'Scrim', map, team
   const row = (t, placement, elims, survival = '') => ({ match_id: matchId, date, session, event, map, lobby_strength: '', team: t, placement, elims,
     elims_early: '', elims_mid: '', elims_late: '', survival_s: survival, drop_spot: '', drop_contested: '', vehicle_by_3min: '', died_phase: '', zone_entry: '', position: '', strategy: '' });
   const rows = [row(team, p, k, ours.survivalS ?? '')];
-  for (const t of lobby) if (t.rank !== p && t.rank <= 16 && t.kills != null) rows.push(row(t.team, t.rank, t.kills));
+  // Our own line in the lobby list stays out, also when our place was corrected or the list writes our name in another way.
+  for (const t of lobby) if (t.rank !== p && t.rank !== read && t.team !== team && t.rank <= 16 && t.kills != null) rows.push(row(t.team, t.rank, t.kills));
   const errors = validateMatches(rows);
   if (errors.length) throw new Error(`Check the values: ${errors[0]}.`);
   return rows;
