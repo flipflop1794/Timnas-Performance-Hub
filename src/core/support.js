@@ -65,12 +65,12 @@ export function supportReport(x) {
 }
 
 // "User hari itu": the athletes seen and teams worked with, from the rows.
-export function usersOfDay(rep) {
+export function usersOfDay(rep, lang = 'en') {
   const by = {};
   for (const r of rep.rows || []) (by[r.title || 'Other'] ||= new Set()).add(r.athlete);
   const titles = Object.entries(by).map(([t, s]) => `${t} ${s.size}`);
   const n = Object.values(by).reduce((a, s) => a + s.size, 0);
-  return { n, titles, teams: rep.general?.teams || [], text: `${n} athlete${n === 1 ? '' : 's'}${titles.length ? `: ${titles.join(', ')}` : ''}${rep.general?.teams?.length ? ` · teams: ${rep.general.teams.join(', ')}` : ''}` };
+  return { n, titles, teams: rep.general?.teams || [], text: `${n} ${lang === 'id' ? 'atlet' : `athlete${n === 1 ? '' : 's'}`}${titles.length ? `: ${titles.join(', ')}` : ''}${rep.general?.teams?.length ? ` · ${lang === 'id' ? 'tim' : 'teams'}: ${rep.general.teams.join(', ')}` : ''}` };
 }
 
 // V1.35 one session, many athletes: the athletes ticked (title|name) plus names typed by hand ("Jonathan (CS2)", comma-separated)
@@ -125,13 +125,13 @@ const WA_ID = { 'What was done (doctor)': 'Yang dilakukan (Dokter)', 'What was d
 // The report as a WhatsApp message (the group keeps going).
 export function whatsappText(rep, lang = 'id') {
   const id = lang === 'id'; const A = ASK[rep.discipline];
-  const head = `${id ? 'Laporan harian' : 'Daily report'} — ${DISC_LABEL[rep.discipline]} · ${rep.by}\n${rep.date}`;
+  const head = `${id ? 'Laporan harian' : 'Daily report'} — ${(id ? DISC_ID : DISC_LABEL)[rep.discipline]} · ${rep.by}\n${rep.date}`;
   const L = id ? WA_ID : null; const lab = (k) => (L ? L[k] : k);
   const rows = rep.rows.map((r, i) => [`${i + 1}. ${r.athlete}${r.title ? ` (${r.title})` : ''}`, r.did && `   ${lab(A.did)}: ${r.did}`, r.found && `   ${lab(A.found)}: ${r.found}`,
     followText(r.followUp) && `   ${lab(A.follow)}: ${followText(r.followUp) === 'Yes' && id ? 'Ya' : followText(r.followUp)}`, r.session && `   ${lab('Session')}: ${lab(SESSION_LABEL[r.session])}`, r.prognosis && `   ${lab('Prognosis')}: ${r.prognosis}`,
     r.region && `   ${lab('Body region')}: ${r.region}`, (r.pain || []).length && `   ${id ? 'Titik nyeri' : 'Pain spots'}: ${painText(r.pain, lang)}`, r.vasBefore != null && `   VAS ${r.vasBefore}/10 → ${r.vasAfter ?? '?'}/10`, r.response && `   ${lab('Response')}: ${lab(r.response)}`].filter(Boolean).join('\n'));
   const g = rep.general.did || rep.general.found ? `\n${id ? 'Tim' : 'Team'}${rep.general.teams.length ? ` (${rep.general.teams.join(', ')})` : ''}:\n${[rep.general.did && `- ${rep.general.did}`, rep.general.found && `- ${rep.general.found}`].filter(Boolean).join('\n')}` : '';
-  return [head, '', ...rows, g, '', `${id ? 'User hari ini' : 'Seen today'}: ${usersOfDay(rep).text}`].join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return [head, '', ...rows, g, '', `${id ? 'User hari ini' : 'Seen today'}: ${usersOfDay(rep, lang).text}`].join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 // ---------------------------------------------------------------- measurements
@@ -278,7 +278,7 @@ export function weekGrid(reports, week) {
 // The week in a few lines for the WhatsApp group: counts only, no names, no findings.
 export function weekText(cur, prev, week, lang = 'id') {
   const id = lang === 'id';
-  const line = (d) => { const b = cur.byDisc[d]; return b.reports ? `- ${id ? DISC_ID[d] : DISC_LABEL[d]}: ${b.reports} ${id ? 'laporan' : `report${b.reports === 1 ? '' : 's'}`}, ${b.athletes} ${id ? 'atlet' : 'athlete visits'}` : null; };
+  const line = (d) => { const b = cur.byDisc[d]; return b.reports ? `- ${id ? DISC_ID[d] : DISC_LABEL[d]}: ${b.reports} ${id ? 'laporan' : `report${b.reports === 1 ? '' : 's'}`}, ${b.athletes} ${id ? 'kunjungan' : `athlete visit${b.athletes === 1 ? '' : 's'}`}` : null; };
   const teams = Object.entries(cur.byTitle).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t} ${n}`).join(', ');
   return [
     `*${id ? 'Rekap mingguan tim pendukung' : 'Support staff weekly'}* — ${week.from} ${id ? 's/d' : 'to'} ${week.to}`, '',

@@ -3,6 +3,7 @@
 // the title coach writes the plan. Draft until the title's focus owner (or title coach) approves it.
 
 import { localDay } from './dates.js';
+import { NATIONS_ID } from './nations.js';
 import { dotaPool, fromWec } from './rosters.js';
 import { formOf, nextField, staleAfter } from './competitors.js';
 
@@ -64,7 +65,7 @@ export function approveCard(plan, { by }) {
   return { ...plan, status: 'approved', approvedBy: by.trim(), approvedAt: new Date().toISOString() };
 }
 
-export function cardMarkdown(a, plan) {
+export function cardMarkdown(a, plan, { draftText = '', book = null } = {}) {
   const L = [];
   L.push(`# ${a.title}: Indonesia vs ${a.nation}`);
   L.push(`Opponent card · ${plan ? (plan.status === 'approved' ? `approved by ${plan.approvedBy}` : `DRAFT by ${plan.by}`) : 'no plan written'} · Internal, Timnas staff and players only.`);
@@ -74,6 +75,8 @@ export function cardMarkdown(a, plan) {
     L.push('', '## Our answer', plan.ourAnswer);
     if (Object.keys(plan.focus).length) { L.push('', '## One focus per player'); for (const [k, v] of Object.entries(plan.focus)) L.push(`- ${k}: ${v}`); }
   }
+  if (book) { L.push('', `## Draft book (v${book.version}, ${book.status === 'approved' ? `approved by ${book.approvedBy}` : `draft by ${book.by}`})`); for (const [k, v] of book.lines) if (v) L.push(`- ${k}: ${v}`); }
+  if (draftText) L.push('', '## Draft plan', draftText);
   if (a.habits) { L.push('', `## What they do (${a.habits.n} matches seen)`); for (const h of a.habits.lines) L.push(`- ${h}`); }
   L.push('', `## Their roster${a.coach ? ` (coach ${a.coach})` : ''}`);
   for (const p of a.roster) L.push(`- ${p.ign}${p.captain ? ' (C)' : ''}${p.role ? ` — ${p.role}` : ''}${p.club ? ` · ${p.club}` : ''}${p.pool?.n ? ` · ${p.pool.top.map((h) => `${h.name} ${h.games}`).join(', ')} (${p.pool.n} club games${p.pool.probable ? ', account probable' : ''})` : ''}`);
@@ -98,7 +101,7 @@ export function cardWhatsApp(a, plan, { pick = {}, draftText = '', lang = 'id' }
   const id = lang === 'id'; const on = (k) => pick[k] !== false;
   const keys = plan.keys.filter((_, i) => (pick.keys || [])[i] !== false);
   const focus = Object.entries(plan.focus || {});
-  const L = [`*${a.title}: Indonesia vs ${a.nation}*`,
+  const L = [`*${a.title}: Indonesia vs ${(id && NATIONS_ID[a.nation]) || a.nation}*`,
     plan.status === 'approved' ? `${id ? 'Disetujui oleh' : 'Approved by'} ${plan.approvedBy}` : (id ? '_DRAF, belum disetujui_' : '_DRAFT, not approved yet_'), ''];
   keys.forEach((k, i) => L.push(`${i + 1}. ${k}`));
   if (on('their') && plan.theirPlan) L.push('', `${id ? 'Kemungkinan mereka' : 'What they are likely to do'}: ${plan.theirPlan}`);

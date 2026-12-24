@@ -35,7 +35,7 @@ test('WhatsApp reading: nicknames match the roster, team written as in the chat,
   assert.equal(p.rows[0].athlete, 'Vivy Indrawaty', 'V1.36: the full name from the national-team list'); assert.equal(p.rows[0].title, 'MLBB Women'); assert.equal(p.rows[0].vasBefore, '4');
   assert.equal(p.rows[1].athlete, ''); assert.deepEqual(p.unmatched, ['Bang Jonathan']);
   const r = rep('2026-11-19', 'physio', p.rows); assert.equal(r.rows[1].athlete, 'Bang Jonathan', 'an unknown name is kept as written');
-  assert.match(whatsappText(r, 'id'), /1\. Vivy Indrawaty \(MLBB Women\)[\s\S]*Yang dilakukan \(Fisio\): Ultrasound[\s\S]*Temuan: tightness quadriceps[\s\S]*VAS 4\/10 → 3\/10[\s\S]*User hari ini: 2 athletes/);
+  assert.match(whatsappText(r, 'id'), /1\. Vivy Indrawaty \(MLBB Women\)[\s\S]*Yang dilakukan \(Fisio\): Ultrasound[\s\S]*Temuan: tightness quadriceps[\s\S]*VAS 4\/10 → 3\/10[\s\S]*User hari ini: 2 atlet/);
 });
 
 test('measurements: week totals, per day, signals; with names: repeat athletes, open follow-ups, pain; day board', () => {

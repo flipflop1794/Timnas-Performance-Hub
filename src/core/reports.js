@@ -133,7 +133,7 @@ export function reportSummary(reports, title, asOf, windowDays = 7) {
   const wl = inWin.filter((r) => r.result.mode === 'wl');
   const won = wl.reduce((s, r) => s + r.result.won, 0); const lost = wl.reduce((s, r) => s + r.result.lost, 0); const drawn = wl.reduce((s, r) => s + r.result.drawn, 0);
   const pr = inWin.filter((r) => r.result.mode === 'points');
-  const last = mine[0] || null;
+  const last = mine.find((r) => r.date <= asOf) || null;   // an earlier week does not show what came after it
   const prog = avg(inWin.map((r) => r.progress)); const progPrev = avg(prev.map((r) => r.progress));
   return {
     total: mine.length, sessions: inWin.length, daysCovered: new Set(inWin.map((r) => r.date)).size, won, lost, drawn,
@@ -166,13 +166,14 @@ export const csvCell = (v) => {
 };
 // Correction notes carry an ISO time (UTC); show the team's day (WIB), as everywhere else in the hub.
 const noteDay = (at) => { const d = new Date(at); return Number.isNaN(d.getTime()) ? String(at || '').slice(0, 10) : localDay(d); };
+const draws = (title) => !title.startsWith('MLBB');   // an MLBB game always has a winner
 // The byte-order mark tells Excel the file is UTF-8, so names like "Türkiye" and dashes are not garbled.
 export const CSV_BOM = '﻿';
 export function reportsCsv(reports, { bom = false } = {}) {
-  const head = ['id', 'date', 'time', 'title', 'coach', 'partner', 'partner_level', 'format', 'roster', 'won', 'lost', 'drawn', 'matches_played', 'points', 'avg_placement', 'plan_followed_1_5', 'minutes', 'effort_1_10', 'focus', 'detail', 'worked', 'failed', 'player_notes', 'next_adjustment', 'previous_adjustment', 'previous_adjustment_check', 'vod', 'corrections', 'drills', 'per_map_or_match', 'competitive_settings'];
+  const head = ['id', 'date', 'time', 'title', 'coach', 'partner', 'partner_level', 'format', 'roster', 'won', 'lost', 'drawn', 'matches_played', 'points', 'avg_placement', 'match_wins', 'plan_followed_1_5', 'minutes', 'effort_1_10', 'focus', 'detail', 'worked', 'failed', 'player_notes', 'next_adjustment', 'previous_adjustment', 'previous_adjustment_check', 'vod', 'corrections', 'drills', 'per_map_or_match', 'competitive_settings'];
   const rows = [...reports].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)).map((r) => {
     const p = r.result.mode === 'points';
-    return [r.id, r.date, r.time, r.title, r.by, r.partner, r.partnerLevel, r.format, r.roster, p ? '' : r.result.won, p ? '' : r.result.lost, p ? '' : r.result.drawn, p ? r.result.played : '', p ? r.result.points : '', p ? (r.result.avgPlacement ?? '') : '', r.progress ?? '', r.minutes ?? '', r.effort ?? '', r.focus, r.detail, r.worked, r.failed, r.playerNotes, r.adjust, r.prevAdjust || '', r.fixCheck || '', r.vod, (r.notes || []).map((n) => `${noteDay(n.at)} ${n.by}: ${n.text}`).join(' | '), (r.drills || []).map((d) => `${d.name}: ${d.met}`).join(' | '), rowsText(r.title, r.rows), r.comp || ''];
+    return [r.id, r.date, r.time, r.title, r.by, r.partner, r.partnerLevel, r.format, r.roster, p ? '' : r.result.won, p ? '' : r.result.lost, p ? '' : r.result.drawn, p ? r.result.played : '', p ? r.result.points : '', p ? (r.result.avgPlacement ?? '') : '', p ? (r.result.wins ?? '') : '', r.progress ?? '', r.minutes ?? '', r.effort ?? '', r.focus, r.detail, r.worked, r.failed, r.playerNotes, r.adjust, r.prevAdjust || '', r.fixCheck || '', r.vod, (r.notes || []).map((n) => `${noteDay(n.at)} ${n.by}: ${n.text}`).join(' | '), (r.drills || []).map((d) => `${d.name}: ${d.met}`).join(' | '), rowsText(r.title, r.rows), r.comp || ''];
   });
   // CRLF line ends: what Excel on Windows expects; other tools read it too.
   return (bom ? CSV_BOM : '') + [head, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
@@ -229,7 +230,7 @@ export function reportsSheets(reports, { titles = REPORT_TITLES, asOf = localDay
     const mine = reports.filter((r) => r.title === t).sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     const result = pts
       ? [{ header: spec.unit === 'races' ? 'Races' : 'Matches', width: 9 }, { header: 'Points', width: 8 }, { header: 'Avg place', width: 9 }, { header: spec.unit === 'races' ? 'Race wins' : 'Match wins', width: 9 }]
-      : [{ header: `${spec.unit[0].toUpperCase()}${spec.unit.slice(1)} won`, width: 9 }, { header: `${spec.unit[0].toUpperCase()}${spec.unit.slice(1)} lost`, width: 9 }, ...(t === 'eFootball' ? [{ header: 'Drawn', width: 8 }] : [])];
+      : [{ header: `${spec.unit[0].toUpperCase()}${spec.unit.slice(1)} won`, width: 9 }, { header: `${spec.unit[0].toUpperCase()}${spec.unit.slice(1)} lost`, width: 9 }, ...(draws(t) ? [{ header: 'Drawn', width: 8 }] : [])];
     const columns = [{ header: 'Date', width: 11 }, { header: 'Time', width: 10 }, { header: 'Sparring partner', width: 20 }, { header: 'Partner level', width: 16 }, { header: 'Format', width: 10 },
       { header: 'Result', width: 14 }, ...result,
       { header: 'Practised (focus)', width: 30, wrap: true }, { header: 'What worked', width: 36, wrap: true }, { header: 'What failed', width: 36, wrap: true },
@@ -238,7 +239,7 @@ export function reportsSheets(reports, { titles = REPORT_TITLES, asOf = localDay
       { header: 'Who played', width: 16 }, { header: 'Competitive settings', width: 11 }, { header: 'VOD', width: 24 }, { header: 'Written by', width: 18 }, { header: 'Corrections', width: 30, wrap: true }, { header: 'Report ID', width: 18 }];
     const rows = mine.map((r) => {
       const R = r.result || {};
-      const res = pts ? [num0(R.played), num0(R.points), num0(R.avgPlacement), R.wins ? R.wins : ''] : [num0(R.won), num0(R.lost), ...(t === 'eFootball' ? [num0(R.drawn)] : [])];
+      const res = pts ? [num0(R.played), num0(R.points), num0(R.avgPlacement), R.wins ? R.wins : ''] : [num0(R.won), num0(R.lost), ...(draws(t) ? [num0(R.drawn)] : [])];
       return [r.date, r.time || '', r.partner, r.partnerLevel || '', r.format || '', r.result ? resultText(r.result) : '', ...res,
         r.focus || '', r.worked || '', r.failed || '', r.adjust || '', FIX_SHORT[r.fixCheck] || '', r.progress ?? '', r.minutes ?? '', r.effort ?? '',
         r.detail || '', rowsText(r.title, r.rows) || '', r.playerNotes || '', r.roster && r.roster !== 'Not applicable' ? r.roster : '', r.comp === 'yes' ? 'Yes' : r.comp === 'no' ? 'No' : '', r.vod || '', r.by, noteText(r), r.id];

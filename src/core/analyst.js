@@ -169,10 +169,10 @@ export function daySummary(titles, date, { reports = [], scrims = [], wtags = []
     const todayTags = {}; for (const t of wtags.filter((x) => x.title === title && x.date === date)) for (const g of t.tags || []) todayTags[g] = (todayTags[g] || 0) + 1;
     const flagged = new Set(weaknessCounts(wtags, title, date, 14).filter((x) => x.flagged).map((x) => x.tag));
     const pri = [];
-    for (const s of notLogged) pri.push({ kind: 'log', text: `Log the result of today's session${s.partner ? ` vs ${s.partner}` : ''}.` });
-    for (const r of reps.filter((x) => x.fixCheck === 'No change' && x.prevAdjust)) pri.push({ kind: 'unfixed', text: `Still not fixed: ${r.prevAdjust}` });
-    for (const g of Object.keys(todayTags).filter((x) => flagged.has(x))) pri.push({ kind: 'recurring', text: `"${g}" keeps coming back (flagged in Weaknesses): plan a drill for it.` });
-    const last = reps.at(-1); if (last?.adjust) pri.push({ kind: 'carry', text: `Start tomorrow from: ${last.adjust}` });
+    for (const s of notLogged) pri.push({ kind: 'log', text: `Log the result of today's session${s.partner ? ` vs ${s.partner}` : ''}.`, id: `Catat hasil sesi hari ini${s.partner ? ` vs ${s.partner}` : ''}.` });
+    for (const r of reps.filter((x) => x.fixCheck === 'No change' && x.prevAdjust)) pri.push({ kind: 'unfixed', text: `Still not fixed: ${r.prevAdjust}`, id: `Belum juga diperbaiki: ${r.prevAdjust}` });
+    for (const g of Object.keys(todayTags).filter((x) => flagged.has(x))) pri.push({ kind: 'recurring', text: `"${g}" keeps coming back (flagged in Weaknesses): plan a drill for it.`, id: `"${g}" terus muncul (ditandai di Kelemahan): rencanakan drill untuknya.` });
+    const last = reps.at(-1); if (last?.adjust) pri.push({ kind: 'carry', text: `Start tomorrow from: ${last.adjust}`, id: `Mulai besok dari: ${last.adjust}` });
     return { title, date, sessions: reps.length, planned: planned.length, notLogged: notLogged.length, result,
       progress: withRating(reps).length ? Math.round((withRating(reps).reduce((a, r) => a + Number(r.progress), 0) / withRating(reps).length) * 10) / 10 : null,
       fix, labels: Object.entries(todayTags).sort((a, b) => b[1] - a[1]).map(([tag, n]) => ({ tag, n })), priorities: pri.slice(0, 3) };
@@ -186,7 +186,7 @@ export function dayText(rows, date, lang = 'en') {
     if (!r.sessions && !r.planned) continue;
     L.push('', `*${r.title}*: ${r.sessions} ${id ? 'laporan' : `report${r.sessions === 1 ? '' : 's'}`}${r.result ? `, ${r.result}` : ''}${r.progress != null ? `, ${id ? 'rencana diikuti' : 'plan followed'} ${r.progress}/5` : ''}${r.notLogged ? `, ${r.notLogged} ${id ? 'sesi belum dicatat' : 'session(s) not logged'}` : ''}.`);
     if (r.labels.length) L.push(`${id ? 'Yang gagal' : 'What failed'}: ${r.labels.map((x) => `${x.tag} (${x.n})`).join(', ')}.`);
-    if (r.priorities.length) { L.push(id ? 'Prioritas besok:' : 'Tomorrow:'); r.priorities.forEach((p, i) => L.push(`${i + 1}. ${p.text}`)); }
+    if (r.priorities.length) { L.push(id ? 'Prioritas besok:' : 'Tomorrow:'); r.priorities.forEach((p, i) => L.push(`${i + 1}. ${id ? p.id : p.text}`)); }
   }
   if (L.length === 1) L.push(id ? 'Belum ada sesi atau laporan hari ini.' : 'No sessions or reports today yet.');
   return L.join('\n');

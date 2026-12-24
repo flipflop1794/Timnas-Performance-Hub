@@ -4,7 +4,7 @@
 // editing with a history the database keeps, "My summary" for each staff member (own data only) and "Support team
 // progress" for Coach Donny, the Head Coach and admins. Logic in src/core/support.js and history.js.
 import { JOBS, DISCS, DISC_LABEL, ASK, RESPONSES, SESSIONS, SESSION_LABEL, followText, supportReport, usersOfDay, fromParse, whatsappText, anonymise, summarize, perDay,
-  weekSignals, repeatAthletes, watchList, dayBoard, weekRange, noticeRecord, groupRows, isBlankRow, REPEAT_AT, HIGH_VAS, calWeek, weekGrid, weekText,
+  weekSignals, repeatAthletes, watchList, dayBoard, noticeRecord, groupRows, isBlankRow, REPEAT_AT, HIGH_VAS, calWeek, weekGrid, weekText,
   openFollowUps, closeFollowUp, reportedOn, reminderText, readinessList, myRecap, recapText, myDays, soFar, roleResult, teamBoard, boardText } from '../core/support.js';
 import { countdown } from '../core/season.js';
 import { playersOf, coachesOf, fullName } from '../core/people.js';
@@ -325,11 +325,11 @@ export function supportUi(ctx) {
     const dots = (g) => `<span class="dots" aria-label="${esc(T(`${g.daysReported} of 7 days`, `${g.daysReported} dari 7 hari`))}">${g.days.map((n, i) => `<i class="${w.days[i] > t0 ? 'future' : n != null ? 'on' : w.days[i] === t0 ? 'today' : ''}" title="${esc(`${DAYS[L()][i]} ${dm(w.days[i])}${n != null ? `: ${n}` : ''}`)}"></i>`).join('')}</span>`;
     const roleLine = (d) => { const s = summarize(anonymise(U.reports.filter((r) => r.discipline === d), w.from, w.to)); const b = cur.byDisc[d];
       const x = d === 'physio' && s.vasN ? T(` · pain −${s.vasDrop}, better ${s.better}/${s.responded}`, ` · nyeri −${s.vasDrop}, membaik ${s.better}/${s.responded}`) : d === 'psych' && s.formal + s.informal ? ` · formal ${s.formal} / informal ${s.informal}` : '';
-      return `<li><b>${esc(DISC_LABEL[d])}</b> <span class="note" data-no-tr>${esc(T(`${b.reports} report${b.reports === 1 ? "" : "s"} · ${b.athletes} athlete${b.athletes === 1 ? "" : "s"}${x}`, `${b.reports} laporan · ${b.athletes} atlet${x}`))}</span></li>`; };
+      return `<li><b>${esc(DISC_LABEL[d])}</b> <span class="note" data-no-tr>${esc(T(`${b.reports} report${b.reports === 1 ? "" : "s"} · ${b.athletes} visit${b.athletes === 1 ? "" : "s"}${x}`, `${b.reports} laporan · ${b.athletes} kunjungan${x}`))}</span></li>`; };
     const roles = DISCS.filter((d) => cur.byDisc[d].reports);
     const edits = U.hist.filter((h) => dayAt(h.at) >= w.from && dayAt(h.at) <= w.to).map((h) => ({ h, r: U.reports.find((x) => x.id === h.record_id) })).filter((x) => x.r);
     return `<div class="panel sw">${weekNav(w, off)}
-      <div class="sw-kpis" data-no-tr>${kpi(T('Reports', 'Laporan'), cur.reports, prev.reports)}${kpi(T('Athletes', 'Atlet'), cur.seen, prev.seen)}${kpi(T('Follow-ups', 'Tindak lanjut'), cur.followUps, prev.followUps)}</div><p class="note sw-vs" data-no-tr>${esc(T('Small numbers: change from the week before.', 'Angka kecil: perubahan dari minggu lalu.'))}</p>
+      <div class="sw-kpis" data-no-tr>${kpi(T('Reports', 'Laporan'), cur.reports, prev.reports)}${kpi(T('Athlete visits', 'Kunjungan atlet'), cur.seen, prev.seen)}${kpi(T('Follow-ups', 'Tindak lanjut'), cur.followUps, prev.followUps)}</div><p class="note sw-vs" data-no-tr>${esc(T('Small numbers: change from the week before.', 'Angka kecil: perubahan dari minggu lalu.'))}</p>
       <div class="h3 sw-rh" data-no-tr>${esc(off === 0 ? T('Team support this week', 'Tim pendukung minggu ini') : T('Team support that week', 'Tim pendukung minggu itu'))}</div>
       ${board.length ? `<ul class="plain sw-people sw-board">${board.map(person).join('')}</ul>
         <p class="note" data-no-tr>${esc(T('Tap a name for their week day by day. This counts the reports filed in the hub, not all the work done: someone who works but does not report shows as empty.', 'Ketuk nama untuk melihat minggunya hari demi hari. Ini menghitung laporan yang masuk ke hub, bukan semua pekerjaan: yang bekerja tapi tidak melapor akan terlihat kosong.'))}</p>`
@@ -404,7 +404,7 @@ export function supportUi(ctx) {
     return `<div class="panel"><h2>Support staff this week</h2><p>${c.reports} report(s) · ${c.seen} athlete visit(s) · ${c.followUps} follow-up(s) · ${c.repeat} athlete(s) seen ${REPEAT_AT}+ times</p><p class="note">Counts only; the details stay with the support staff, Coach Donny, the Head Coach and admins.</p></div>`;
   }
   async function loadSummary() {
-    const w = weekRange(today()); const key = `${w.from}|${w.to}`; if (U.sumFor === key || !S.db?.supportSummary) return;
+    const w = calWeek(today()); const key = `${w.from}|${w.to}`; if (U.sumFor === key || !S.db?.supportSummary) return;
     U.sumFor = key;
     try { const [c, p] = await Promise.all([S.db.supportSummary(w.from, w.to), S.db.supportSummary(w.prevFrom, w.prevTo)]); U.summary = { cur: c, prev: p }; } catch { U.summary = { error: true }; }
     render();

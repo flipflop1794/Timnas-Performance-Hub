@@ -6,6 +6,7 @@
 import { needRival } from './competitors.js';
 import { hasContactNumber } from './pii.js';
 import { localDay } from './dates.js';
+import { NATIONS_ID } from './nations.js';
 import { MOBA_SIDES } from './comp_rows.js';
 
 const need = (c, m) => { if (!c) throw new Error(m); };
@@ -148,7 +149,7 @@ export function daySummaryRecord({ title, nation, date, lines, by }) {
 // Text to share with the players once approved (page language).
 export function briefShareText(pm, approved, lang = 'en') {
   const id = lang === 'id';
-  const L = [`${pm.title}: Indonesia vs ${pm.nation}${pm.match?.date ? ` · ${pm.match.date}` : ''}`, '', id ? '3 poin utama:' : '3 key points:'];
+  const L = [`${pm.title}: Indonesia vs ${(id && NATIONS_ID[pm.nation]) || pm.nation}${pm.match?.date ? ` · ${pm.match.date}` : ''}`, '', id ? '3 poin utama:' : '3 key points:'];
   approved.points.forEach((p, i) => L.push(`${i + 1}. ${p}`));
   if (pm.likely.length) L.push('', `${id ? 'Kemungkinan pick/ban' : 'Likely picks/bans'}: ${pm.likely.slice(0, 6).map((x) => `${x.text} (${x.n}×)`).join(', ')}`);
   L.push('', `${id ? 'Disetujui oleh' : 'Approved by'} ${approved.approvedBy}.`);

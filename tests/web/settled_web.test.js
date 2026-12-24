@@ -15,7 +15,9 @@ test('MLBB: a fixed result, hero and ban are stored, and every page shows the ne
   const fid = await played(p, 'MLBB', ['Lancelot', 'Gusion', 'Fanny', 'Ling', 'Hayabusa', 'Tigreal', 'Franco', 'Khufra', 'Atlas', 'Akai'], (f) => { p.set(`cg-${f}-po`, 'FP'); p.set(`cb-${f}-ours-0`, 'Miya'); });
   assert.equal(last(B, 'scrim_reports').result.won, 1); await p.click('[data-cap-fix]'); p.set(`cg-${fid}-result`, 'loss'); p.set(`cb-${fid}-ours-0`, 'Karina'); p.set(`cg-${fid}-0-hero`, 'Aldous'); await p.click('[data-cap-confirm]'); await sleep(400);
   const g = last(B, 'scrim_games'); assert.ok(g.supersedes); assert.deepEqual(g.draft.filter((a) => a.action === 'ban').map((a) => a.hero), ['Karina']); assert.ok(g.draft.some((a) => a.hero === 'Aldous')); assert.ok(!g.draft.some((a) => a.hero === 'Lancelot'));
-  assert.match(await page(p, 'mlbb-team'), /1 report · 0-1/); assert.match(await page(p, 'mlbb-scrims'), /0-1 vs ONIC/); assert.doesNotMatch(p.text(), /1-0 vs ONIC/); p.close();
+  assert.match(await page(p, 'mlbb-team'), /1 report · 0-1/); assert.match(await page(p, 'mlbb-scrims'), /0-1 vs ONIC/); assert.doesNotMatch(p.text(), /1-0 vs ONIC/);
+  let copied = ''; Object.defineProperty(p.w.navigator, 'clipboard', { value: { writeText: async (t) => { copied = t; } }, configurable: true });
+  await page(p, 'mlbb-reports'); await p.click('[data-rp-wa]'); assert.match(copied, /Result: 0-1/); p.close();
 });
 test('Dota 2: a game saved on the wrong side is turned round with one tap', async () => {
   const B = make(); const p = await device(B, boss).open('#dota-reports', en, NOW);

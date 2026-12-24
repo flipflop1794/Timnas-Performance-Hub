@@ -93,8 +93,11 @@ export const SCRIM_LOG_HEAD = ['DATE', 'COACH', 'TEAM', 'Game', 'Side', ...P.map
 const dur = (s) => (s == null ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
 export function scrimLogRows(games, reports) {
   const rep = new Map(reports.map((r) => [r.id, r]));
+  // One day's sessions in the order they were played: the time slot, else the clock time, else the order they were saved.
+  const startOf = (g) => { const t = rep.get(g.reportId)?.time; const m = /^(\d{1,2})[:.](\d{2})/.exec(t || ''); return slotOrder(t) ?? (m ? 100 + m[1] * 60 + Number(m[2]) : 9999); };
+  const madeAt = (g) => String(rep.get(g.reportId)?.createdAt || '');
   return [...games].filter((g) => isScrimLog(g.title))
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.reportId).localeCompare(String(b.reportId)) || a.gameNo - b.gameNo)
+    .sort((a, b) => a.date.localeCompare(b.date) || startOf(a) - startOf(b) || madeAt(a).localeCompare(madeAt(b)) || String(a.reportId).localeCompare(String(b.reportId)) || a.gameNo - b.gameNo)
     .map((g) => {
       const r = rep.get(g.reportId) || {};
       const d = g.draft || [];

@@ -3202,7 +3202,10 @@ async function onClick(e) {
       if (id === 'ocPrint') { window.print(); return; }
       if (id === 'ocDl') {
         const per = nationProfile(na, compData()).per.find((x) => x.title === ti);
-        const md = cardMarkdown({ ...autoCard({ rivals: S.rivals, title: ti, nation: na, per, team: rosterOf(ti, na), data: DATA, heroes: S.heroes, ours: ti === 'Dota 2' ? dotaTeam().pools : [], asOf: today() }), habits: mdFacts(ti, na, 'en') }, S.oppCards[key] || null);
+        const md = cardMarkdown({ ...autoCard({ rivals: S.rivals, title: ti, nation: na, per, team: rosterOf(ti, na), data: DATA, heroes: S.heroes, ours: ti === 'Dota 2' ? dotaTeam().pools : [], asOf: today() }), habits: mdFacts(ti, na, 'en') }, S.oppCards[key] || null, (() => {
+          const dp = draftPlanOf(ti, na); const bk = FEAT.draftRoom && ['MLBB', 'MLBB Women'].includes(ti) ? drRec().bookFor(ti, na) : null;
+          return { draftText: dp ? draftPlanText(dp, 'en') : '', book: bk && { ...bk, lines: [['Bans', bk.bans.join(', ')], ['Protect', bk.protect.join(', ')], ['Flex', bk.flex.join(', ')], ['Blue', bk.blue], ['Red', bk.red]] } };
+        })());
         const dl = await window.claude?.use?.('downloads'); if (!dl) throw new Error('Downloads are not available in this view; use Print.');
         await dl.save({ filename: `opponent-card-${sid(ti)}-${sid(na)}.md`, data: md }); setMsg('ocMsg', 'Saved.', 'ok'); return;
       }
@@ -3847,7 +3850,8 @@ async function onClick(e) {
     return;
   }
   if (t.dataset.rpWa) {
-    const fid = t.dataset.rpWa; const r = S.rpLast?.[fid]; if (!r) return;
+    const fid = t.dataset.rpWa; const last = S.rpLast?.[fid]; if (!last) return;
+    const r = S.reports.find((x) => x.id === last.id) || last;   // as it stands now: a game may have been fixed or the report edited since
     try { await navigator.clipboard.writeText(reportWhatsApp(r, S.lang)); setMsg(`rpMsg-${fid}`, "Copied: paste it in the team's WhatsApp group.", 'ok'); }
     catch { setMsg(`rpMsg-${fid}`, 'Copy did not work on this device.', 'err'); }
     return;

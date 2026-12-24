@@ -39,7 +39,9 @@ export function summaryUi({ S, another, esc, tag, banner, setMsg, render, sid, t
   const LETTER = { w: ['W', 'M'], d: ['D', 'S'], l: ['L', 'K'] };
   const last = (f) => `<span class="last5" role="img" aria-label="${esc(T('Last sessions, newest on the right', 'Sesi terakhir, terbaru di kanan'))}">${f.last.map((k) => (LETTER[k] ? `<i class="${k}">${T(...LETTER[k])}</i>` : `<i class="p">${esc(k ?? '–')}</i>`)).join('')}</span>`;
   function sheet(w, d, figs, rec) {
-    const e = nextEvent(shiftDay(w, 1)); const n = e ? daysUntil(w, e.start) : 0; const old = !figs.length;
+    const now = rec ? localDay(new Date(rec.publishedAt)) : today(); const after = shiftDay(w, 1);
+    // The countdown runs from the day the page went out (a draft: today), not from the week's Sunday.
+    const e = nextEvent(now > after ? now : after); const n = e ? daysUntil(now, e.start) : 0; const old = !figs.length;
     const event = e ? `<span>${esc(e.name)}</span><b>${n > 0 ? T(`${n} ${n === 1 ? 'day' : 'days'} to go`, `${n} hari lagi`) : T('On now', 'Sedang berlangsung')}</b>` : '';
     const row = (f) => { const line = d.lines[f.title] || '';
       return `<tbody><tr><td class="sh-n"><span class="crest" data-mono="${MONO[f.title] || ''}" aria-hidden="true"></span><b>${esc(f.title)}</b></td>
