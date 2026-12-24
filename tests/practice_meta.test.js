@@ -128,7 +128,7 @@ test('page: plan a session with timed drills; the report asks for each drill; Me
   const scSel = d.getElementById('rp-MLBB-scrim'); if (scSel) { scSel.value = [...scSel.options].find((o) => o.value).value; scSel.dispatchEvent(new dom.window.Event('change', { bubbles: true })); await wait(); }
   assert.match(main(), /Planned drills/); assert.ok(d.getElementById('rp-MLBB-dr0'));
   await go('mlbb-trends'); assert.match(main(), /Weekly trend — MLBB/);
-  await go('mlbb-meta'); assert.match(main(), /Meta — MLBB/); assert.match(main(), /Current patch: TBD/);
+  await go('mlbb-meta'); assert.match(main(), /Meta — MLBB/); assert.match(main(), /Current patch: TBD/); assert.equal(d.querySelector('[data-mt-retire-go]'), null, 'nothing to retire yet');
   set('mtC-MLBB', 'strong'); set('mtI-MLBB', 'Ling'); set('mtS-MLBB', 'MPL ID stats'); set('mtT-MLBB', 'Most banned');
   d.querySelector('[data-mt-add="MLBB"]').click(); await wait();
   assert.match(main(), /to confirm/); assert.match(main(), /Ling is listed as strong — to confirm; no confirmed game/);

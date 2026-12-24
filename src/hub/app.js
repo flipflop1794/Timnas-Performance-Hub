@@ -1447,12 +1447,15 @@ function rowsSection(title, fid, dv) {
   const head = kind === 'cs' ? 'Per map (Active Duty pool)' : kind === 'br' ? 'Per match: placement and eliminations' : kind === 'foot' ? 'Per match' : 'Per game (optional): side and result';
   const hint = kind === 'br' ? `<span class="note">Scoring: ${PUBGM_POINTS.join('-')} for places 1 to 8, then 0; +1 per elimination.</span>` : '';
   const sum = rowsSummary(title, rows);
-  return `<div class="rrows"><div class="h3">${head}</div>${hint}
+  // Dota 2 and other drafts: a game is entered with its players above; side and result alone is the short way, folded until used (V1.65).
+  const comp = COMP_QUESTION[title] ? `<div class="form"><label class="field wide" for="rp-${fid}-comp">${esc(COMP_QUESTION[title])}<select id="rp-${fid}-comp"><option value="">—</option><option value="yes" ${dv('comp') === 'yes' ? 'selected' : ''}>Yes</option><option value="no" ${dv('comp') === 'no' ? 'selected' : ''}>No</option></select></label></div>` : '';
+  const fold = kind === 'moba';
+  return `<div class="rrows">${fold ? `<details class="more"${n ? ' open' : ''}><summary>${head}</summary>` : `<div class="h3">${head}</div>`}${hint}
     <input type="hidden" id="rp-${fid}-rows" data-rr-title="${esc(title)}" value="${esc(JSON.stringify(rows))}">
     ${Array.from({ length: n }, (_, i) => row(rows[i], i)).join('')}
     <div class="toolbar"><button class="btn" type="button" data-rr-add="${esc(fid)}">+ Add ${RR_LABEL[kind].toLowerCase()}</button></div>
     <p class="note${sum.err ? ' err' : ''}" id="rpr-${fid}-sum" aria-live="polite">${esc(sum.text)}</p>
-    ${COMP_QUESTION[title] ? `<div class="form">${`<label class="field wide" for="rp-${fid}-comp">${esc(COMP_QUESTION[title])}<select id="rp-${fid}-comp"><option value="">—</option><option value="yes" ${dv('comp') === 'yes' ? 'selected' : ''}>Yes</option><option value="no" ${dv('comp') === 'no' ? 'selected' : ''}>No</option></select></label>`}</div>` : ''}</div>`;
+    ${fold ? '</details>' : ''}${comp}</div>`;
 }
 const RR_FIELDS = { cs: ['map', 'us', 'them', 'ct'], br: ['map', 'place', 'kills'], foot: ['us', 'them', 'extra', 'penUs', 'penThem'], moba: ['side', 'res'] };
 function rrCollect(fid, title) {
@@ -2368,9 +2371,9 @@ function metaPage(title) {
       <label class="field" for="mtT-${fid}">What it says<textarea rows="2" id="mtT-${fid}" maxlength="300"></textarea></label>
       <label class="check" for="mtK-${fid}"><input type="checkbox" id="mtK-${fid}"> I checked it (confirmed)</label>
       <div class="toolbar"><button class="btn primary" type="button" data-mt-add="${esc(title)}">Save entry</button></div></details>
-    <div class="form"><label class="field" for="mtR-${fid}">Retire<select id="mtR-${fid}"><option value="">—</option>${entries.map((e) => `<option value="${esc(e.id)}">${esc(`${META_LABEL[e.category]} · ${e.item}`)}</option>`).join('')}</select></label>
+    ${entries.length ? `<details class="more"><summary>Retire an entry</summary><div class="form"><label class="field" for="mtR-${fid}">Retire<select id="mtR-${fid}"><option value="">—</option>${entries.map((e) => `<option value="${esc(e.id)}">${esc(`${META_LABEL[e.category]} · ${e.item}`)}</option>`).join('')}</select></label>
       <label class="field wide" for="mtW-${fid}">Why<input type="text" id="mtW-${fid}" placeholder="Outdated, wrong or duplicate"></label></div>
-    <div class="toolbar"><button class="btn" type="button" data-mt-retire-go="${esc(title)}">Retire selected</button><span class="msg" id="mtMsg-${fid}" role="status"></span></div></div>
+    <div class="toolbar"><button class="btn" type="button" data-mt-retire-go="${esc(title)}">Retire selected</button></div></details>` : ''}<span class="msg" id="mtMsg-${fid}" role="status"></span></div>
   ${practiceAiOn() ? `<div class="panel"><h2>Add from text (AI)</h2>
     <p class="note">Paste patch notes, tournament stats, a tier list or your notes (up to 12,000 characters). The AI pulls out entries; each must quote the text, or the hub drops it. Everything comes in "to confirm"; you choose what to add.</p>
     <label class="field" for="mtP-${fid}">Text<textarea id="mtP-${fid}" rows="5"></textarea></label>

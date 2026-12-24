@@ -60,7 +60,7 @@ test('quick picks, progress buttons, highlighted errors, kept setup and drafts',
   await h.go('dota-team'); await h.go('dota-reports');
   assert.equal(d.getElementById('rp-Dota_2-partner').value, 'Team X'); assert.equal(d.getElementById('rp-Dota_2-progress').value, '4');
   assert.match(h.text(), /Draft kept on this device/);
-  assert.ok(d.querySelector('details.more').open, 'More details opens when it holds a draft value');
+  assert.ok(d.getElementById('rp-Dota_2-format').closest('details').open, 'More details opens when it holds a draft value');
   await click('[data-report-save="Dota 2"]');
   assert.equal([...db.store.keys()].filter((k) => k.startsWith('scrim_reports/')).length, 1);
   assert.match(d.getElementById('rpMsg-Dota_2').textContent, /Report saved \(2-1 vs Team X\)/);
