@@ -107,9 +107,16 @@ export function campPlanUi(ctx) {
       <details class="more"><summary>What each phase is for</summary><div class="cp-phases">${C.PHASES.map((p) => `<div class="obj"><h3>${esc(p.label)} <span class="note">≈${p.target}%</span></h3><p class="note">${esc(p.hint)}</p></div>`).join('')}</div></details></div>`;
   }
 
+  // Exercises typed for one weekday wait while another is looked at (in memory only), and come back with that day.
+  const kept = () => (S.cp.kept ||= {}); const dayKey = (w = S.cp.unitDay || 'Mon', t = S.cp.title) => `${t}|${w}`;
+  function setAside() {
+    const typed = C.UNIT_ROWS.map((r) => document.getElementById(`cpU-${r.id}`)).filter((el) => el && el.value !== el.defaultValue).map((el) => [el.id, el.value]);
+    if (typed.length) kept()[dayKey()] = typed; else delete kept()[dayKey()];
+  }
+  function bringBack() { for (const [id, v] of kept()[dayKey()] || []) { const el = document.getElementById(id); if (el) el.value = v; } }
   function unitsPanel(plan, title) {
     const edit = !plan.example && canEdit(title); const wd = S.cp.unitDay || 'Mon';
-    const u = plan.units?.[wd] || {};
+    const u = plan.units?.[wd] || {}; const open = C.WEEKDAYS.filter((w) => w !== wd && kept()[dayKey(w, title)]);
     return `<div class="panel"><h2>Daily unit template</h2>
       <div class="tw"><table class="cp-units"><thead><tr><th>Unit</th>${C.WEEKDAYS.map((w) => `<th>${w}</th>`).join('')}</tr></thead><tbody>
       ${C.UNIT_ROWS.map((r) => `<tr><td><b>${esc(r.label)}</b><br><span class="note">${esc(r.time)}</span></td>${C.WEEKDAYS.map((w) => `<td class="note">${esc(plan.units?.[w]?.[r.id] || '')}</td>`).join('')}</tr>`).join('')}
@@ -118,7 +125,7 @@ export function campPlanUi(ctx) {
       ${edit ? `<details><summary>Edit a weekday</summary>
         <div class="drseg" role="tablist">${C.WEEKDAYS.map((w) => `<button type="button" role="tab" aria-selected="${w === wd}" data-cp-unitday="${w}">${w}</button>`).join('')}</div>
         <div class="grid3">${C.UNIT_ROWS.map((r) => `<label class="field wide">${esc(r.label)} <span class="note">${esc(r.time)}</span><input id="cpU-${r.id}" maxlength="${C.LIMITS.unit}" value="${esc(u[r.id] || '')}"></label>`).join('')}</div>
-        <div class="toolbar"><button class="btn primary" type="button" data-cp-saveunits="${wd}">Save ${wd}</button><span class="msg" id="msg-cp-units" role="status"></span></div></details>` : ''}</div>`;
+        <div class="toolbar"><button class="btn primary" type="button" data-cp-saveunits="${wd}">Save ${wd}</button><span class="msg" id="msg-cp-units" role="status"></span></div>${open.length ? `<p class="note">Not saved yet: ${open.join(', ')}.</p>` : ''}</details>` : ''}</div>`;
   }
 
   function page() {
@@ -149,9 +156,9 @@ export function campPlanUi(ctx) {
     const ds = t.dataset;
     const title = () => (titles().includes(S.cp.title) ? S.cp.title : null);
     try {
-      if (ds.cpTitle) { S.cp.title = ds.cpTitle; S.cp.day = null; S.cp.status = undefined; render(); return true; }
+      if (ds.cpTitle) { setAside(); S.cp.title = ds.cpTitle; S.cp.day = null; S.cp.status = undefined; render(); bringBack(); return true; }
       if (ds.cpDay) { S.cp.day = ds.cpDay; S.cp.status = undefined; render(); return true; }
-      if (ds.cpUnitday) { S.cp.unitDay = ds.cpUnitday; render(); return true; }
+      if (ds.cpUnitday) { setAside(); S.cp.unitDay = ds.cpUnitday; render(); bringBack(); return true; }
       if (ds.cpStatus) {
         const plan = planOf(title()); const d = C.inPlan(plan, S.cp.day) ? S.cp.day : localDay();
         const cur = S.cp.status !== undefined ? S.cp.status : plan.days[d]?.status || '';
@@ -175,7 +182,7 @@ export function campPlanUi(ctx) {
       }
       if (ds.cpSaveunits) {
         const values = Object.fromEntries(C.UNIT_ROWS.map((r) => [r.id, val(`cpU-${r.id}`)]));
-        await save(C.setUnits(await newest(title()), ds.cpSaveunits, values, meName())); render(); setMsg('msg-cp-units', 'Saved.', 'ok'); return true;
+        const key = dayKey(ds.cpSaveunits); await save(C.setUnits(await newest(title()), ds.cpSaveunits, values, meName())); delete kept()[key]; render(); setMsg('msg-cp-units', 'Saved.', 'ok'); return true;
       }
     } catch (e) {
       setMsg(ds.cpCreate ? 'msg-cp-create' : ds.cpSaveweek !== undefined ? 'msg-cp-week' : ds.cpSaveunits ? 'msg-cp-units' : 'msg-cp-day', e.message, 'err'); return true;

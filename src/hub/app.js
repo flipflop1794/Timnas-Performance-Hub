@@ -3995,8 +3995,9 @@ async function onClick(e) {
 const KEEPS = ['compSort', 'trWeeks', 'mtFitOk', 'wkOk', 'rpHist', 'rpHistx', 'rpFill', 'rpProg', 'rpAdd', 'capMic', 'mrOff', 'mdPick', 'mdDrill', 'mdRoad', 'ds', 'dsOpen', 'dsClose', 'dsSave', 'net', 'mdayEdit', 'mdayAgain', 'mdayNote', 'mdayShut', 'mdaySave', 'mdayOff', 'mdayNotesave', 'wmResult', 'plMark', 'plAllpresent', 'plSaveatt', 'plAddconf', 'plDelconf'];
 document.addEventListener('change', () => { CHANGING = true; setTimeout(() => { CHANGING = false; }, 0); }, true); window.addEventListener('change', () => { CHANGING = false; });
 document.addEventListener('click', async (e) => {
-  const b = e.target.closest('button'); const what = b ? b.id || JSON.stringify(b.dataset) : '';
-  if (b && RUNNING.some((x) => x.b === b || (!x.drew && what !== '{}' && x.what === what))) return;   // a second tap while the first is still being saved would save twice
+  const b = e.target.closest('button'); const who = { ciSave: ['ciP', 'ciD'], slSave: ['slP', 'slD', 'slK'] }[b?.id];   // the next player may be saved while the first is on its way
+  const what = who ? [b.id, ...who.map(val)].join('|') : b ? b.id || JSON.stringify(b.dataset) : '';
+  if (b && RUNNING.some((x) => (x.b === b && !who) || (!x.drew && what !== '{}' && x.what === what))) return;   // a second tap while the first is still being saved would save twice
   const run = { b, what, writes: WRITES, at: b ? place(b) : '', keep: !b || ['langBtn', 'modeBtn'].includes(b.id) || KEEPS.some((k) => k in b.dataset) }; if (!run.keep && $('#main')) run.own = ownForm(b, $('#main'));
   PRESSED = b ? focusMark(document) : null; RUNNING.push(run);
   try { run.now = true; let work; try { work = onClick(e); } finally { run.now = false; } await work; } finally {

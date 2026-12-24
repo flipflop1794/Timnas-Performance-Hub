@@ -85,3 +85,16 @@ test('live scouting and event review: the lists on the page and the record that 
   p = await device(B, boss).open('#tour-review', en, '2027-04-30T02:00:00Z'); await p.until(() => p.d.getElementById('rvEvent')); p.set('rvEvent', 'wec-2026'); await sleep(80); await p.click('[data-rv-title="eFootball"]');
   p.set('rv-efootball-path', 'only this event'); p.set('rvEvent', 'fifae-2026'); await sleep(80); assert.equal(val(p, 'rvEvent'), 'fifae-2026'); assert.equal(val(p, 'rv-efootball-path'), ''); p.close();
 });
+test('the next player’s check-in can be saved while the first is on its way; two taps store one', async () => {
+  const B = make(); const D = device(B, boss, { slow: { wellbeing_checkins: 1 } }); D.net.slowWrite = 500; const p = await D.open('#well-log', en, NOW); p.set('wT', 'MLBB'); await sleep(60);
+  const fill = (who, h) => { p.set('ciP', who); p.set('ciH', h); for (const x of p.d.querySelectorAll('select[id^="ci-"]')) p.set(x.id, '3'); };
+  fill('P1', '8'); p.d.getElementById('ciSave').click(); p.d.getElementById('ciSave').click(); fill('P3', '6'); await p.click('#ciSave'); await sleep(1500);
+  assert.deepEqual(rows(B, 'wellbeing_checkins').map((x) => [x.player, Number(x.sleepH)]).sort(), [['P1', 8], ['P3', 6]]); p.close();
+});
+test('camp plan: exercises typed for one weekday come back with that day, and are named until saved', async () => {
+  const B = make(); const p = await device(B, boss).open('#pel-plan', en, NOW); await p.until(() => p.d.querySelector('[data-cp-title]')); await p.click([...p.d.querySelectorAll('[role=tab][data-cp-title]')].find((x) => x.dataset.cpTitle === 'MLBB'));
+  p.set('cpStart', '2026-12-07'); p.set('cpEnd', '2027-01-31'); await p.click('[data-cp-create]'); await p.until(() => p.d.querySelector('[id^="cpU-"]')); const id = p.d.querySelector('[id^="cpU-"]').id;
+  p.set(id, 'typed for Monday'); await p.click('[data-cp-unitday="Tue"]'); assert.notEqual(val(p, id), 'typed for Monday'); assert.match(p.d.getElementById('main').textContent, /Not saved yet: Mon\./);
+  await p.click('[data-cp-unitday="Mon"]'); assert.equal(val(p, id), 'typed for Monday'); await p.click('[data-cp-saveunits]'); await sleep(400); assert.ok(Object.values(rows(B, 'camp_plans')[0].units.Mon).includes('typed for Monday'));
+  await p.click('[data-cp-unitday="Tue"]'); assert.doesNotMatch(p.d.getElementById('main').textContent, /Not saved yet/); p.close();
+});

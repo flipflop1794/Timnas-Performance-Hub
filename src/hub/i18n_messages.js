@@ -141,6 +141,7 @@ export const messageRules = (tr) => {
   const f = (s) => tr(s) ?? s; const or = (s) => s.replace(/ or /g, ' atau ');
   const UNIT = { game: 'game', match: 'pertandingan', map: 'map' };
   return [
+    [/^Not saved yet: ((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:, \w{3})*)\.$/, (m, d) => `Belum disimpan: ${d.split(', ').map(f).join(', ')}.`],
     [/^this is the same moment as (\w+) (\d+)\. Copy the link where (\w+) (\d+) starts\.$/, 'ini momen yang sama dengan $1 $2. Salin tautan di awal $3 $4.'],
     // V1.65 what the database refuses and what the server functions answer
     [/^You don't have permission to (save|read|approve|correct) this record\. Ask the Head Coach or admin to assign you to this title\.$/, (m, w) => `Anda tidak punya izin untuk ${{ save: 'menyimpan', read: 'membaca', approve: 'menyetujui', correct: 'mengoreksi' }[w]} catatan ini. Minta Pelatih Kepala atau admin menugaskan Anda ke title ini.`],
