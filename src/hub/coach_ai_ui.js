@@ -2,6 +2,7 @@
 // (Tournament → Preparation packs), recurring weaknesses (a tab per title) and PUBG Mobile results from
 // screenshots (PUBG Mobile → Log & import). Logic and checks live in src/core/coach_ai.js, weakness.js and
 // src/pubgm/screenshot.js; this file only draws, calls the AI and saves.
+import { isRival } from '../core/matchday.js';
 import { prepMaterial, packFromAi, packSessions } from '../core/coach_ai.js';
 import { tagsOf, tagRecord, untagged, weaknessCounts, cleanTags, FLAG_AT } from '../core/weakness.js';
 import { proposeBr, brRows, MAPS } from '../pubgm/screenshot.js';
@@ -33,7 +34,7 @@ export function coachAiUi(ctx) {
   function prepPage() {
     if (!live()) return `<div class="panel">${banner('synth', '<div>Preparation packs use operational records only.</div>')}</div>`;
     const t0 = today();
-    const matches = S.wecMatches.filter((m) => titleVisible(m.title) && !m.result && m.date >= t0).sort((a, b) => a.date.localeCompare(b.date));
+    const matches = S.wecMatches.filter((m) => titleVisible(m.title) && isRival(m.opponent) && !m.result && m.date >= t0).sort((a, b) => a.date.localeCompare(b.date));
     const card = (m) => {
       const p = S.packs.find((x) => x.matchId === m.id);
       const planned = p ? S.scrims.filter((s) => s.prepPack === p.id) : [];

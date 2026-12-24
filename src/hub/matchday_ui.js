@@ -1,21 +1,32 @@
 // V1.65 match day: today's match on My day, and putting a match, its result or a note between games right afterwards
 // (the opponent is drawn later, the time moves, somebody tapped the wrong result). Rules: src/core/matchday.js.
-import { matchesNow, changeMatch, takeOff, setResult, gameNote, clockAt, tLabel } from '../core/matchday.js';
+import { matchesNow, changeMatch, takeOff, setResult, gameNote, clockAt, tLabel, isRival, LOBBY } from '../core/matchday.js';
 import { matchEvents } from '../core/season.js';
-import { niceDay } from '../core/dates.js';
+import { GAME_SPEC } from '../core/reports.js';
+import { niceDay, shiftDay } from '../core/dates.js';
 
 export function matchdayUi({ S, esc, tag, setMsg, render, meName, today, save, runbook, nations, formats, nationName, canWrite = () => true }) {
   const T = (en, id) => (S.lang === 'id' ? id : en); const val = (id) => document.getElementById(id)?.value || ''; S.md ||= { edit: '', result: '', note: '' };
   const find = (id) => S.wecMatches.find((m) => m.id === id);
   const WON = { won: ['won', 'menang'], lost: ['lost', 'kalah'], draw: ['draw', 'seri'], placed: ['placed', 'peringkat'] }; const word = (k) => T(...(WON[k] || [k, k]));
 
+  const field = (m) => GAME_SPEC[m.title]?.mode === 'points';   // a lobby of many teams, a place instead of a win
+
+  const mark = (r) => tag(r.result === 'won' ? 'c-High' : r.result === 'lost' ? 'c-Blocked' : 'c-Medium', `${word(r.result)}${r.score ? ` ${r.score}` : ''}`);
+  const against = (m) => (m.opponent === LOBBY ? T('Lobby', 'Lobi') : `${T('vs', 'lawan')} ${m.opponent === 'TBD' ? T('not known yet', 'belum diketahui') : nationName(m.opponent)}`);
+  // Main dashboard: what the teams' matches of the last seven days brought, newest first.
+  function results(titles) {
+    const from = shiftDay(today(), -7); const ms = S.wecMatches.filter((m) => m.result && titles.includes(m.title) && m.date >= from && m.date <= today()).sort((a, b) => b.date.localeCompare(a.date) || String(b.result.at).localeCompare(String(a.result.at))).slice(0, 8); if (!ms.length) return '';
+    return `<div data-no-tr><div class="h3">${T('Results, last 7 days', 'Hasil, 7 hari terakhir')}</div><ul class="plain rows days">${ms.map((m) => `<li><b class="r-n">${esc(niceDay(m.date, S.lang))}</b><div class="r-m">${esc(`${m.title} ${against(m)}`)} ${mark(m.result)}</div></li>`).join('')}</ul></div>`;
+  }
+
   // My day: one row a match, with what is next on its checklist.
   function day(titles) {
     const ms = matchesNow(S.wecMatches, titles, today()); if (!ms.length) return ''; const now = ms[0].date === today();
     const row = (m) => { const rb = runbook(m.title).filter((x) => x.t !== 0); const left = rb.filter((x) => !m.done[x.id]); const next = left[0]; const at = next && clockAt(m.time, next.t);
-      return `<li class="md-m"><div data-no-tr><b class="md-t">${esc(ms.length > 1 || titles.length > 1 ? `${m.title}: ` : '')}${T('vs', 'lawan')} ${esc(m.opponent === 'TBD' ? T('not known yet', 'belum diketahui') : nationName(m.opponent))}</b><span class="note">${esc([m.time, m.stage, m.format].filter(Boolean).join(', '))}</span></div>
-        ${m.result ? `<p data-no-tr>${tag(m.result.result === 'won' ? 'c-High' : m.result.result === 'lost' ? 'c-Blocked' : 'c-Medium', `${word(m.result.result)}${m.result.score ? ` ${m.result.score}` : ''}`)}</p>` : `<p><span data-no-tr>${T(`${rb.length - left.length} of ${rb.length} ready.`, `${rb.length - left.length} dari ${rb.length} siap.`)}${next ? ` ${T('Next', 'Berikutnya')}: <b>${esc(at || tl(next.t))}</b></span> <span>${esc(next.item)}` : ''}</span></p>`}
-        <div class="toolbar" data-no-tr><button type="button" class="btn small${m.result ? '' : ' primary'}" data-mday-open="${esc(m.title)}">${m.result ? T('Open the match', 'Buka pertandingan') : T('Checklist', 'Checklist')}</button><button type="button" class="btn small" data-series="${esc(m.id)}">${T('Between games', 'Antar game')}</button>${m.opponent === 'TBD' ? '' : `<button type="button" class="btn small" data-card="${esc(`${m.title}|${m.opponent}`)}">${T('Opponent card', 'Kartu lawan')}</button>`}</div>${m.result || !now || !canWrite(m.title) ? '' : `<details class="more" data-no-tr><summary>${T('Enter the result', 'Catat hasil')}</summary>${result(m)}</details><span class="msg" id="wmMsg-${esc(m.id)}" role="status"></span>`}</li>`; };
+      return `<li class="md-m"><div data-no-tr><b class="md-t">${esc(ms.length > 1 || titles.length > 1 ? `${m.title}: ` : '')}${esc(against(m))}</b><span class="note">${esc([m.time, m.stage, m.format].filter(Boolean).join(', '))}</span></div>
+        ${m.result ? `<p data-no-tr>${mark(m.result)}</p>` : `<p><span data-no-tr>${T(`${rb.length - left.length} of ${rb.length} ready.`, `${rb.length - left.length} dari ${rb.length} siap.`)}${next ? ` ${T('Next', 'Berikutnya')}: <b>${esc(at || tl(next.t))}</b></span> <span>${esc(next.item)}` : ''}</span></p>`}
+        <div class="toolbar" data-no-tr><button type="button" class="btn small${m.result || ms.length > 1 ? '' : ' primary'}" data-mday-open="${esc(m.title)}">${m.result ? T('Open the match', 'Buka pertandingan') : T('Checklist', 'Checklist')}</button><button type="button" class="btn small" data-series="${esc(m.id)}">${T('Between games', 'Antar game')}</button>${!isRival(m.opponent) ? '' : `<button type="button" class="btn small" data-card="${esc(`${m.title}|${m.opponent}`)}">${T('Opponent card', 'Kartu lawan')}</button>`}</div>${m.result || !now || !canWrite(m.title) ? '' : `<details class="more" data-no-tr><summary>${T('Enter the result', 'Catat hasil')}</summary>${result(m)}</details><span class="msg" id="wmMsg-${esc(m.id)}" role="status"></span>`}</li>`; };
     return `<div class="panel md-now"><h2 data-no-tr>${now ? T(ms.length > 1 ? 'Matches today' : 'Match today', 'Pertandingan hari ini') : `${T('Next match', 'Pertandingan berikutnya')}: ${esc(niceDay(ms[0].date, S.lang))}`}</h2><ul class="plain">${ms.map(row).join('')}</ul></div>`;
   }
   const tl = (t) => { const x = tLabel(t); return S.lang === 'id' ? x.replace(/^D-/, 'H-').replace(/(\d+)h/, '$1 jam').replace(/(\d+)m$/, '$1 mnt') : x; };
@@ -26,13 +37,13 @@ export function matchdayUi({ S, esc, tag, setMsg, render, meName, today, save, r
   const opts = (xs, v) => xs.map(([k, label]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(label)}</option>`).join('');
   function result(m, again) {
     const r = m.result || {};
-    return `<div class="form" data-no-tr>${F(`wrR-${m.id}`, T('Result', 'Hasil'), `<select id="wrR-${m.id}">${opts([['', '—'], ...Object.keys(WON).map((k) => [k, word(k)])], r.result || '')}</select>`)}${F(`wrS-${m.id}`, T('Score / placement', 'Skor / peringkat'), txt(`wrS-${m.id}`, r.score || '', T('2-1, or 3rd with 45 points', '2-1, atau ke-3, 45 poin')))}</div>
+    return `<div class="form" data-no-tr>${F(`wrR-${m.id}`, T('Result', 'Hasil'), `<select id="wrR-${m.id}">${opts([['', '—'], ...(field(m) ? ['placed'] : Object.keys(WON).slice(0, 3)).map((k) => [k, word(k)])], r.result || '')}</select>`)}${F(`wrS-${m.id}`, T('Score / placement', 'Skor / peringkat'), txt(`wrS-${m.id}`, r.score || '', field(m) ? T('3rd, 45 points', 'ke-3, 45 poin') : '2-1'))}</div>
       <div class="toolbar" data-no-tr><button class="btn" type="button" data-wm-result="${esc(m.id)}">${T('Save result', 'Simpan hasil')}</button>${again ? `<button class="btn ghost" type="button" data-mday-shut="1">${T('Cancel', 'Batal')}</button>` : ''}</div>`;
   }
   function edit(m) {
     const ev = matchEvents(today(), m.title).find((e) => e.id === m.event) || {}; const id = m.id; const bare = !m.result && !m.games.length;
     return `<div class="md-e" data-no-tr><div class="h3">${T('Change this match', 'Ubah pertandingan ini')}</div><div class="form">${F(`weD-${id}`, T('Date', 'Tanggal'), `<input type="date" id="weD-${id}" value="${esc(m.date)}" ${ev.start ? `min="${ev.start}" max="${ev.end || ev.start}"` : ''}>`)}${F(`weT-${id}`, T('Time', 'Waktu'), txt(`weT-${id}`, m.time, '13:00 WIB'))}
-      ${F(`weO-${id}`, T('Opponent', 'Lawan'), `<select id="weO-${id}">${opts([['TBD', T('Not known yet', 'Belum diketahui')], ...[...new Set([...nations(m.title), m.opponent])].filter((n) => n !== 'TBD').map((n) => [n, nationName(n)])], m.opponent)}</select>`)}${F(`weS-${id}`, T('Stage', 'Babak'), txt(`weS-${id}`, m.stage))}
+      ${F(`weO-${id}`, T('Opponent', 'Lawan'), `<select id="weO-${id}">${opts([...(field(m) ? [[LOBBY, T('Lobby (all teams)', 'Lobi (semua tim)')]] : []), ['TBD', T('Not known yet', 'Belum diketahui')], ...[...new Set([...nations(m.title), m.opponent])].filter(isRival).map((n) => [n, nationName(n)])], m.opponent)}</select>`)}${F(`weS-${id}`, T('Stage', 'Babak'), txt(`weS-${id}`, m.stage))}
       ${F(`weF-${id}`, 'Format', `<select id="weF-${id}">${opts([['', '—'], ...[...new Set([...formats(m.title), m.format])].filter(Boolean).map((f) => [f, f])], m.format)}</select>`)}</div>
       <div class="toolbar"><button class="btn primary" type="button" data-mday-save="${esc(id)}">${T('Save changes', 'Simpan perubahan')}</button><button class="btn ghost" type="button" data-mday-shut="1">${T('Cancel', 'Batal')}</button>${bare ? `<button class="linkbtn quiet" type="button" data-mday-off="${esc(id)}">${T('Entered by mistake: remove', 'Salah input: hapus')}</button>` : ''}</div></div>`;
   }
@@ -75,5 +86,5 @@ export function matchdayUi({ S, esc, tag, setMsg, render, meName, today, save, r
     }
     return false;
   }
-  return { day, when, foot, change, fixing, fixButton, fixForm, onClick };
+  return { day, results, when, foot, change, fixing, fixButton, fixForm, onClick };
 }

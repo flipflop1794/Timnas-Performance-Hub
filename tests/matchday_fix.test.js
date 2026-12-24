@@ -34,3 +34,6 @@ test('scouting asks what the game has', () => {
 test('no number of scrim reports is asked in the week of the own event', () => {
   assert.equal(weekStatus('eFootball', {}, '2027-01-13').want, null); assert.equal(weekStatus('eFootball', {}, '2027-01-13').away, 'FIFAe Finals'); assert.equal(weekStatus('eFootball', {}, '2027-01-20').want, 4); assert.equal(weekStatus('MLBB', {}, '2027-01-13').want, 4);
 });
+test('nothing is prepared against a lobby or an opponent still to be drawn', () => {
+  const at = '2027-01-13'; const w = (opponent) => weekStatus('eFootball', { matches: [{ ...m0(), opponent }] }, at).open.some((o) => o.k === 'card'); assert.deepEqual(['Japan', 'TBD', 'Lobby'].map(w), [true, false, false]);
+});

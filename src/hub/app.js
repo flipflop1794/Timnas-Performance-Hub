@@ -59,7 +59,7 @@ if (HUB_USER) assignedTitles(HUB_USER.titles);
 import { staffObservation, recommendationRecord } from '../core/records.js';
 import { TIERS, board as rivalBoard, rivalNote, crossTitle, nationProfile, coverage, formOf, fieldForm, FORM_READ, formKey, rivalResult, retireResult, isNote, fieldsOf, nextField, rosterWatch, rivalEvents, mainEvent, medalWeight, WATCH_DAYS } from '../core/competitors.js';
 import { planScrim, completeScrim, summary as scrimSummary, formatsOf, KINDS as SCRIM_KINDS } from '../core/scrims.js';
-import { defaultRunbook, tLabel, wecMatch, tick, gameNote, markApplied, REPORTED_SCHEDULE, onTracker, nextGame } from '../core/matchday.js';
+import { defaultRunbook, tLabel, wecMatch, tick, gameNote, markApplied, REPORTED_SCHEDULE, onTracker, nextGame, isRival, LOBBY } from '../core/matchday.js';
 import { VOD_TAGS, vod, reviewVod, LEVELS, partner as partnerRec, partnerStats, AREAS, GOAL_STATUS, goal as goalRec, updateGoal, plan as newPlan } from '../core/library.js';
 import { weeklyBrief } from '../core/brief.js';
 import { localDay, shiftDay, niceDay, niceRange, niceDates, dayAt, clockAt } from '../core/dates.js';
@@ -693,7 +693,7 @@ function reportsGap(rows) {
 }
 function reportsTodayPanel(me) {
   const mine = me.id === 'aufa' || me.id === 'user' ? me.focus : WEC_TITLES.map((t) => t.id); const t0 = localToday();
-  const rows = reportsGap(mine.filter((t) => GAME_SPEC[t]).map((t) => ({ t, s: reportSummary(S.reports, t, t0) })));
+  const rows = reportsGap(mine.filter((t) => GAME_SPEC[t] && !eventOn(t0, t)?.titles.includes(t)).map((t) => ({ t, s: reportSummary(S.reports, t, t0) })));
   if (!rows.length) return '';
   const done = rows.filter((r) => r.s.daysSince === 0).length;
   const line = (r) => (r.s.daysSince === 0 ? `${tag('c-Verified', 'filed today')} <b class="r-n">${esc(r.t)}</b> <a href="#${REPORT_TAB[r.t]}">Open</a>`
@@ -2073,7 +2073,7 @@ V.overview = () => {
   <div class="panel"><div class="ph"><h2>National teams</h2><div class="toolbar"><span class="msg" id="ovCsvMsg"></span><button class="btn small" type="button" id="ovCsv">Download CSV</button></div></div>
     ${sqUi().board(rows.map((r) => ({ ...r, href: `#${TEAM_TAB[r.title]}`, trendHref: `#${teamOf(r.title)}-trends`, trend: r.verdict ? verdictTag(r.verdict) : '' })), t0)}
     <details class="howto"><summary>How to read this</summary><p class="note">Last five: the newest session is on the right; PUBG Mobile shows points per match. Last 7 days: a filled day had a session, a darker one two or more. Practice quality: how rigorously the title practises (sessions held, objectives, reports, follow-ups), 0–100, ▲▼ against the week before; the mark on the bar is 70, the target proposed on the roadmap. Results trend: last 2 weeks against the 2 before; "Better" or "Worse" only when the change is beyond chance.</p></details></div>
-  <div class="cols3"><div class="panel"><h2>Matches coming up</h2>${ahead.length ? `<ul class="plain rows days">${ahead.slice(0, 8).map((m) => matchRow(m)).join('')}</ul>` : '<p class="empty">No match entered yet (Tournament → Match-day runbook).</p>'}
+  <div class="cols3"><div class="panel"><h2>Matches coming up</h2>${ahead.length ? `<ul class="plain rows days">${ahead.slice(0, 8).map((m) => matchRow(m)).join('')}</ul>` : '<p class="empty">No match entered yet (Tournament → Match-day runbook).</p>'}${mtUi().results(titles)}
     <div class="toolbar"><a class="btn small" href="#staff-quality">Practice quality</a></div></div>${FEAT.support ? supUi().overviewLine() : ''}${told ? '' : brief}</div>`;
 };
 
@@ -2455,7 +2455,7 @@ V['tour-runbook'] = () => {
     return `<div class="obj"><header><div><span class="note">${esc(m.date)}${m.time ? ` ${esc(m.time)}` : ''}${m.stage ? ` · ${esc(m.stage)}` : ''}${m.format ? ` · ${esc(m.format)}` : ''}</span><h3>vs ${esc(m.opponent)}</h3></div>${m.result ? tag(m.result.result === 'won' ? 'c-High' : m.result.result === 'lost' ? 'c-Blocked' : 'c-Medium', `${m.result.result}${m.result.score ? ` ${m.result.score}` : ''}`) : tag('c-Low', `${n}/${todo.length} ready`)}</header>
       <ul class="plain check">${rb.map((x) => `<li><button type="button" class="tick ${m.done[x.id] ? 'on' : ''}" data-tick="${esc(m.id)}|${esc(x.id)}" aria-pressed="${!!m.done[x.id]}" aria-labelledby="tk-${esc(m.id)}-${esc(x.id)}">${m.done[x.id] ? '✓' : ''}</button>${mtUi().when(m, x)}<span id="tk-${esc(m.id)}-${esc(x.id)}">${esc(x.item)}${x.owner && x.owner !== '—' ? ` <span class="note">${esc(x.owner)}${m.done[x.id] ? ` · ticked by ${esc(m.done[x.id].by)}` : ''}</span>` : ''}</span></li>`).join('')}</ul>
       ${mtUi().foot(m)}
-      <div class="toolbar">${mtUi().change(m)}${m.opponent !== 'TBD' ? `<button class="btn" type="button" data-card="${esc(m.title)}|${esc(m.opponent)}">Opponent card</button>` : ''}<button class="btn" type="button" data-series="${esc(m.id)}">Between-games sheet (${m.games.length})</button><span class="msg" id="wmMsg-${m.id}"></span></div></div>`;
+      <div class="toolbar">${mtUi().change(m)}${isRival(m.opponent) ? `<button class="btn" type="button" data-card="${esc(m.title)}|${esc(m.opponent)}">Opponent card</button>` : ''}<button class="btn" type="button" data-series="${esc(m.id)}">Between-games sheet (${m.games.length})</button><span class="msg" id="wmMsg-${m.id}"></span></div></div>`;
   };
   // V1.63: the title's own events from the season calendar, the next one first; the last one stays, for late results.
   const evs = matchEvents(today(), t); const ev = evs.find((x) => x.id === S.tourEvent) || evs[0]; const over = ev && ev.end < today();
@@ -2467,7 +2467,7 @@ V['tour-runbook'] = () => {
   ${ev ? `<div class="panel"><h2>Add a match</h2><div class="form">
     <label class="field" for="wmD">Date<input type="date" id="wmD" min="${ev.start}" max="${ev.end}" value="${today() > ev.start && !over ? today() : ev.start}"></label><label class="field" for="wmTm">Time<input type="text" id="wmTm" placeholder="13:00 WIB"></label>
     <label class="field" for="wmSt">Stage<input type="text" id="wmSt" placeholder="Group B, round 1"></label>
-    <label class="field" for="wmO">Opponent<select id="wmO"><option>TBD</option>${nationOpts(t)}</select></label>
+    <label class="field" for="wmO">Opponent<select id="wmO">${GAME_SPEC[t]?.mode === 'points' ? `<option value="${LOBBY}">Lobby (all teams)</option>` : ''}<option value="TBD">Not known yet</option>${nationOpts(t)}</select></label>
     <label class="field" for="wmF">Format<select id="wmF"><option value=""></option>${formatsOf(t).map((k) => `<option>${k}</option>`).join('')}</select></label></div>
     <div class="toolbar"><button class="btn primary" type="button" id="wmAdd">Add match</button><span class="msg" id="wmAddMsg"></span></div></div>` : ''}
   ${ev?.id === 'wec-2026' ? reportedPanel(t) : ''}`, `<div class="panel"><h2>Match-day runbook — ${esc(t)}</h2>

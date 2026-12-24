@@ -67,14 +67,14 @@ test('check 13: practice quality of 70 in each of the last four weeks, not on av
 test('check 15: an approved opponent card seven days before every match of the next event', () => {
   const asOf = '2027-01-02'; const e = nextEvent(asOf); assert.equal(e.id, 'fifae-2026');
   const m = (opponent, date) => ({ title: 'eFootball', opponent, date }); const card = (day, status = 'approved') => ({ status, approvedAt: day ? `${day}T03:00:00.000Z` : null });
-  assert.match(at(roadmap({}, asOf), 15).now.en, /No match entered yet for FIFAe Finals 2026/);
+  assert.match(at(roadmap({}, asOf), 15).now.en, /No match with a known opponent yet for FIFAe Finals 2026/);
   const matches = [m('Japan', '2027-01-15'), m('Malaysia', '2027-01-16')];
   const on = (a, b) => at(roadmap({ matches, cards: { 'eFootball|Japan': a, 'eFootball|Malaysia': b } }, asOf), 15);
   assert.equal(on(card('2027-01-08'), card('2027-01-09')).status, 'done');
   assert.equal(on(card('2027-01-08'), card('2027-01-10')).status, 'part'); assert.match(on(card('2027-01-08'), card('2027-01-10')).now.en, /1 of 2 matches/);
   assert.equal(on(card('2027-01-08'), card('', 'draft')).status, 'part'); assert.equal(on(card('2027-01-08')).status, 'part');
   // A match of another event does not count.
-  assert.match(at(roadmap({ matches: [m('Japan', '2026-12-16')] }, asOf), 15).now.en, /No match entered yet/);
+  assert.match(at(roadmap({ matches: [m('Japan', '2026-12-16')] }, asOf), 15).now.en, /No match with a known opponent yet/);
 });
 
 test('check 19: the weekly summary, four weeks in a row, published and not only drafted', () => {

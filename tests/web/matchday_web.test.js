@@ -32,3 +32,14 @@ test('a match entered twice is taken off, for everybody', async () => {
 test('scouting an eFootball rival asks for a formation, not for bans', async () => {
   const B = backend(); B.addUser(foot); const p = await device(B, foot).open('#tour-scout', {}, NOW); assert.ok(await p.until(() => p.d.getElementById('scSave'))); assert.equal(p.d.querySelector('[data-sc-type="ban"]'), null); assert.match(p.text(), /Formation/); assert.doesNotMatch(p.text(), /Likely picks/); p.close();
 });
+test('PUBG Mobile plays a lobby: entered with two taps, a place instead of a win, no opponent card', async () => {
+  const B = backend(); const c = { ...coach, titles: ['PUBG Mobile'] }; B.addUser(c); const p = await device(B, c).open('#tour-runbook', {}, '2027-09-20T01:00:00Z'); assert.ok(await p.until(() => p.d.getElementById('wmAdd')), p.text().slice(0, 200));
+  assert.equal(p.d.getElementById('wmO').value, 'Lobby'); assert.equal(p.d.getElementById('wmD').value, '2027-09-20', 'today, in the middle of the event'); await p.click('#wmAdd'); assert.ok(await p.until(() => B.tables.wec_matches.length === 1), p.d.getElementById('wmAddMsg')?.textContent); const id = B.tables.wec_matches[0].id;
+  p.w.location.hash = 'today'; assert.ok(await p.until(() => /Match today/.test(p.text()))); assert.equal(p.d.querySelector('.md-now [data-card]'), null); assert.deepEqual([...p.d.getElementById(`wrR-${id}`).options].map((o) => o.value), ['', 'placed']);
+  p.set(`wrR-${id}`, 'placed'); p.set(`wrS-${id}`, '3rd, 45 points'); await p.click(`[data-wm-result="${id}"]`); assert.ok(await p.until(() => kept(B, id).result)); assert.match(p.text(), /placed 3rd, 45 points/); p.close();
+});
+test('a result entered today stands on the main dashboard, and a playing team is not asked for a scrim report', async () => {
+  const B = backend(); const hc = { ...coach, id: 'u-h', email: 'h@example.test', roles: ['head_coach'], titles: [] }; B.addUser(hc); add(B, match({ opponent: 'Japan', result: { result: 'won', score: '2-1', by: 'C', at: '2027-01-15T05:00:00Z' } }));
+  const p = await device(B, hc).open('#overview', {}, NOW); assert.ok(await p.until(() => /Results, last 7 days/.test(p.text()))); assert.match(p.text(), /eFootball vs Japan won 2-1/);
+  p.w.location.hash = 'today'; assert.ok(await p.until(() => p.d.querySelector('.md-now'))); const h = [...p.d.querySelectorAll('.panel')].find((x) => /Scrim reports today/.test(x.textContent)); assert.ok(h); assert.doesNotMatch(h.textContent, /eFootball/); p.close();
+});

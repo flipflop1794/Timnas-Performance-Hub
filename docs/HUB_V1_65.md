@@ -16,6 +16,7 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 | 14 | **PUBG Mobile, eFootball and CS2 reports:** the matches give the totals, penalty boxes appear only after a shoot-out, date and writer share a row on phones | Scrim reports |
 | 17 | **Match day, played through with the FIFAe Finals:** My day opens with today's match, the checklist shows clock times, a match can be changed (opponent drawn later, new time) or taken off, results and notes between games can be corrected. All of it also without a connection | My day, Tournament |
 | 17 | Live scouting asks what the game has: formations and halves for eFootball, maps for CS2, no bans where there are none | Live scouting |
+| 17 | PUBG Mobile enters a lobby and a place, not an opponent and a win; nothing is prepared against an opponent still to be drawn; results of the last seven days stand on the main dashboard | Tournament, Main dashboard |
 | 17 | In the week of a team's own event no number of scrim reports is asked | My day, reports |
 | 14 | On phones the number boxes of a report stand side by side; every page measured at 360 px in both languages | Everywhere |
 | 8 | **The first advice counts how unsure each level is.** A point counted at a champion's level over few games stays on the list and says so; the page tells where the same advice for every team is just as good | AI model |

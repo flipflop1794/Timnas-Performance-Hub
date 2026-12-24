@@ -59,6 +59,10 @@ export function clockAt(time, t) {
   const min = (+m[1] * 60 + +m[2] + t + 2880) % 1440; return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 }
 
+// A nation we can prepare for: not an opponent still to be drawn, and not a lobby of many teams.
+export const LOBBY = 'Lobby';
+export const isRival = (opponent) => !!opponent && opponent !== 'TBD' && opponent !== LOBBY;
+
 const need = (c, m) => { if (!c) throw new Error(m); };
 function inEvent(x) {
   const ev = x.event ? eventById(x.event) : WEC; need(ev, 'Pick the event.'); const end = ev.end || ev.start;

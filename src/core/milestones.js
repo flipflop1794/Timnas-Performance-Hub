@@ -11,6 +11,7 @@ import { reviewBoard, REVIEW_DAYS } from './event_review.js';
 import { rosterState, ROSTER_DAYS } from './roster_check.js';
 import { loadBetween } from './load.js';
 import { backupState, NIGHTS } from './backup_state.js';
+import { isRival } from './matchday.js';
 import { shiftDay, niceDay } from './dates.js';
 import { PQ_TARGET, REPORTS_A_WEEK, CARD_DAYS } from './targets.js';
 import { onTimeDays, LOOK_BACK, BY_HOUR } from './day_status.js';
@@ -82,8 +83,8 @@ const LIVE = {
   },
   15: (s, asOf) => {
     const e = nextEvent(asOf); if (!e) return { status: 'part', now: L('No event with confirmed days is on the calendar.', 'Belum ada event dengan tanggal pasti di kalender.') };
-    const ms = s.matches.filter((m) => m.date >= e.start && m.date <= (e.end || e.start));
-    if (!ms.length) return { status: 'part', now: L(`No match entered yet for ${e.name}.`, `Belum ada pertandingan yang dimasukkan untuk ${e.name}.`) };
+    const ms = s.matches.filter((m) => m.date >= e.start && m.date <= (e.end || e.start) && isRival(m.opponent));
+    if (!ms.length) return { status: 'part', now: L(`No match with a known opponent yet for ${e.name}.`, `Belum ada pertandingan dengan lawan yang sudah diketahui untuk ${e.name}.`) };
     const ok = ms.filter((m) => { const c = s.cards[`${m.title}|${m.opponent}`]; return c?.status === 'approved' && String(c.approvedAt || '').slice(0, 10) <= shiftDay(m.date, -CARD_DAYS) && c.approvedAt; }).length;
     return { status: ok === ms.length ? 'done' : 'part', now: L(`${e.name}: a card on time for ${ok} of ${ms.length} matches.`, `${e.name}: kartu tepat waktu untuk ${ok} dari ${ms.length} pertandingan.`) };
   },

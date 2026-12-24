@@ -6,6 +6,7 @@ import { sessionLoad } from './load.js';
 import { rosterState } from './roster_check.js';
 import { reviewToDo, openChanges } from './event_review.js';
 import { daysUntil, seaTitles, eventOn } from './season.js';
+import { isRival } from './matchday.js';
 import { NATIONS_ID } from './nations.js';
 import { REPORTS_A_WEEK, CARD_DAYS } from './targets.js';
 
@@ -24,7 +25,7 @@ export function weekStatus(title, state = {}, asOf = localDay()) {
   if (want && mine.length < want) open.push({ k: 'reports', n: want - mine.length });
   const late = s.scrims.filter((x) => x.title === title && x.status === 'planned' && x.date < asOf && x.date >= shiftDay(asOf, -14)).length; if (late) open.push({ k: 'results', n: late });
   const bare = mine.filter((r) => sessionLoad(r) == null).length; if (bare) open.push({ k: 'load', n: bare });
-  const card = s.matches.filter((m) => m.title === title && !m.result && m.date >= asOf && daysUntil(asOf, m.date) <= CARD_DAYS + 7).sort((a, b) => a.date.localeCompare(b.date)).find((m) => s.cards[`${m.title}|${m.opponent}`]?.status !== 'approved');
+  const card = s.matches.filter((m) => m.title === title && isRival(m.opponent) && !m.result && m.date >= asOf && daysUntil(asOf, m.date) <= CARD_DAYS + 7).sort((a, b) => a.date.localeCompare(b.date)).find((m) => s.cards[`${m.title}|${m.opponent}`]?.status !== 'approved');
   if (card) open.push({ k: 'card', n: 1, opponent: card.opponent, date: card.date });
   if (s.on.reviews) {
     const R = reviewToDo(s.reviews, [title], asOf); if (R && R.rows[0]?.state !== 'done') open.push({ k: 'review', n: 1, event: R.event.name, due: R.due, late: R.late });
