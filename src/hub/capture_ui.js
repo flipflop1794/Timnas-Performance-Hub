@@ -26,6 +26,8 @@ import { isScrimLog, PICK_ORDER, PICK_ORDER_LABEL, MLBB_MAPS, MAX_BANS, NOTES_MA
 import { scannerGame, applyLocalScan, sameReviewedResult } from '../core/scrim_log_ocr.js';
 import { referenceSet } from '../core/hero_icons.js';
 import { lazyPart } from './lazy.js';
+import { heroKey } from './hero_pic.js';
+import { choice, quickHtml, tapChoice, tapHero, syncQuick } from './quick_pick.js';
 
 const HEROES = {
   mlbb: heroIndex(DATA.mlbbHeroes),
@@ -89,7 +91,7 @@ export function capEnter(event) {
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
   const fields = [...box.querySelectorAll('input:not([type="hidden"]), select, textarea, button[data-cap-confirm]')]
-    .filter((field) => !field.disabled && !field.closest('details:not([open])') && !field.closest('.hub-local-scanner'));
+    .filter((field) => !field.disabled && !field.hidden && !field.closest('details:not([open])') && !field.closest('.hub-local-scanner'));
   const next = fields[fields.indexOf(el) + 1];
   next?.focus(); if (next?.matches('input')) next.select();
   return true;
@@ -265,11 +267,15 @@ export function captureUi(ctx) {
     const fromDraft = (team) => (dr?.actions || []).filter((a) => a.action === 'ban' && a.hero && (team === 'ours' ? a.side === g.ourSide : a.side && a.side !== g.ourSide)).map((a) => a.hero);
     const typed = (team) => (g.bans?.[team] || []).filter(Boolean);
     const bans = { ours: typed('ours').length ? typed('ours') : fromDraft('ours'), partner: typed('partner').length ? typed('partner') : fromDraft('partner') };
-    const row = (team, label) => `<div class="form banrow"><span class="note"><b>${label}</b></span>${Array.from({ length: MAX_BANS }, (_, k) => `<label class="field" for="cb-${fid}-${team}-${k}">B${k + 1}<input type="text" id="cb-${fid}-${team}-${k}" list="capHeroes-${fid}" size="8" value="${esc(bans[team][k] || '')}"></label>`).join('')}</div>`;
-    return onlyTeam ? row(onlyTeam, onlyTeam === 'ours' ? 'Our bans' : 'Opponent bans')
+    const row = (team, label) => `<div class="form banrow">${label ? `<span class="note"><b>${label}</b></span>` : ''}${Array.from({ length: MAX_BANS }, (_, k) => `<label class="field" for="cb-${fid}-${team}-${k}">B${k + 1}<input type="text" id="cb-${fid}-${team}-${k}" list="capHeroes-${fid}" size="8" value="${esc(bans[team][k] || '')}"></label>`).join('')}</div>`;
+    return onlyTeam ? row(onlyTeam, '')
       : `<div class="h3">Bans</div>${row('ours', 'Our bans')}${row('partner', 'Their bans')}${dr ? '<p class="note">Bans pre-filled from the draft screenshot: check them.</p>' : ''}`;
   }
+  const T = (en, id) => (S.lang === 'id' ? id : en);
+  // On a phone the optional parts of a game start folded, unless something is in them already.
+  const phone = () => !!globalThis.matchMedia?.('(max-width:640px)').matches;
   function editorHtml(title, fid, pend) {
+    const roomy = !phone() || !!pend.fix;
     const g = pend.base; const game = gameOf(title); const sides = GAME_SIDES[game]; const defs = STAT_DEFS[game]; const roster = rosterOf(title);
     const block = g.issues.some((i) => i.level === 'block');
     const iss = g.issues.length ? banner(block ? 'block' : 'synth', `<div><b>${block ? 'Cannot use this screenshot.' : 'Check before confirming:'}</b><ul class="plain">${g.issues.map((i) => `<li>${esc(i.text)}</li>`).join('')}</ul></div>`) : (pend.fromScreenshot && !g.players.some((p) => p.flags.length) ? banner('real', '<div>Read cleanly. Still check each value against the screenshot.</div>') : '');
@@ -279,9 +285,13 @@ export function captureUi(ctx) {
     const SHORT = { left: 'Left', right: 'Right', blue: 'Blue', red: 'Red', radiant: 'Radiant', dire: 'Dire' };
     const sideSel = (id, cur, extra = '', list = sides, words = SIDE_LABEL) => `<select id="${id}"${extra}><option value=""></option>${list.map((x) => `<option value="${x}" ${x === cur ? 'selected' : ''}>${words[x]}</option>`).join('')}</select>`;
     const help = heroHelp(title);
-    const chips = (p, i) => { const c = heroChoices(p, help); return c.length ? `<div class="herochips">${c.map((h) => `<button type="button" class="hchip" data-cap-hero="${esc(`${fid}|${i}|${h}`)}">${esc(h)}</button>`).join('')}</div>` : ''; };
+    const chips = (p, i) => { if (!pend.fromScreenshot && p.side === g.ourSide) return ''; const c = heroChoices(p, help); return c.length ? `<div class="herochips">${c.map((h) => `<button type="button" class="hchip" data-cap-hero="${esc(`${fid}|${i}|${h}`)}">${esc(h)}</button>`).join('')}</div>` : ''; };
     const heroBlank = g.players.filter((p) => !p.hero).length;
     const log = isScrimLog(title);
+    const mine = g.players.map((p, i) => ({ p, i })).filter(({ p }) => p.side === g.ourSide);
+    const marked = pend.fromScreenshot || g.players.some((p) => p.flags?.length);
+    // V1.65 a game typed by hand starts with taps: each player with the heroes they usually play.
+    const quick = pend.fromScreenshot ? '' : quickHtml({ esc, lang: S.lang, fid, players: roster.filter((n) => n && !/^stand[ -]?in$/i.test(n)), heroes: help.playerHeroes, rows: mine.map(({ i }) => i), faces: log && PLATFORM ? new Set(heroesFor(title).names.map(heroKey)) : null, order: log });
     // V1.39: the pick number is the row's place in its team (top row = P1); it is shown, not chosen.
     const pickSel = (p, i) => { const k = p.side ? g.players.slice(0, i + 1).filter((x) => x.side === p.side).length : 0; return `<td class="n">${k ? `P${k}` : '—'}</td>`; };
     // Phone first: hero, player and K/D/A come before the wider columns.
@@ -295,44 +305,48 @@ export function captureUi(ctx) {
       const ours = team === 'ours';
       const picks = g.players.map((p, i) => ({ p, i })).filter(({ p }) => (p.side === g.ourSide) === ours);
       return `<div class="tw"><table class="capgrid"><thead><tr><th>Pick</th><th>Hero</th>${ours ? '<th>Our player</th>' : ''}</tr></thead><tbody>${picks.map(({ p, i }) => `<tr>${pickSel(p, i)}
-        <td><input type="text" id="cg-${fid}-${i}-hero" list="capHeroes-${fid}" value="${esc(p.hero)}"${cell(p, 'hero')} size="12" placeholder="Select or enter hero">${p.hero ? '' : chips(p, i)}
+        <td><input type="text" id="cg-${fid}-${i}-hero" list="capHeroes-${fid}" value="${esc(p.hero)}"${cell(p, 'hero')} size="12" placeholder="Hero">${p.hero ? '' : chips(p, i)}
           <input type="hidden" id="cg-${fid}-${i}-side" value="${esc(p.side)}"><input type="hidden" id="cg-${fid}-${i}-name" value="${esc(p.nameSeen)}">${ours ? '' : `<input type="hidden" id="cg-${fid}-${i}-player" value="${esc(p.player || '')}">${defs.map((d) => `<input type="hidden" id="cg-${fid}-${i}-${d.key}" value="${esc(p.stats[d.key] ?? '')}">`).join('')}`}</td>
         ${ours ? `<td><input type="text" id="cg-${fid}-${i}-player" list="capPlayers-${fid}" value="${esc(p.player || '')}" size="10" autocomplete="off" placeholder="Player"></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
     };
-    const logPlayerResults = () => `<details class="cap-log-results" open><summary><strong>Player results</strong> <span class="note">IRR and optional stats for our five players</span></summary>
-      <div class="tw"><table class="capgrid cap-results"><thead><tr><th>Pick</th><th>Player</th>${defs.map((d) => `<th class="n">${esc(d.label)}</th>`).join('')}</tr></thead><tbody>${g.players.map((p, i) => ({ p, i })).filter(({ p }) => p.side === g.ourSide).map(({ p, i }) => `<tr>${pickSel(p, i)}<td>${esc(p.player || p.hero || `Pick ${i + 1}`)}</td>${defs.map((d) => `<td><input type="number" inputmode="${d.decimal ? 'decimal' : 'numeric'}" step="${d.decimal ? '0.1' : '1'}" min="0" id="cg-${fid}-${i}-${d.key}" value="${esc(p.stats[d.key] ?? '')}"${cell(p, d.key)} aria-label="${esc(`${d.label} for pick ${i + 1}`)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+    const logPlayerResults = () => `<details class="cap-log-results"${roomy || mine.some(({ p }) => Object.values(p.stats).some((v) => v != null && v !== '')) ? ' open' : ''}><summary><strong>Player results</strong> <span class="note">IRR and optional stats for our five players</span></summary>
+      <div class="tw"><table class="capgrid cap-results"><thead><tr><th>Pick</th><th>Player</th>${defs.map((d) => `<th class="n">${esc(d.label)}</th>`).join('')}</tr></thead><tbody>${g.players.map((p, i) => ({ p, i })).filter(({ p }) => p.side === g.ourSide).map(({ p, i }) => `<tr>${pickSel(p, i)}<td data-qp-name="${fid}-${i}">${esc(p.player || p.hero || `Pick ${i + 1}`)}</td>${defs.map((d) => `<td><input type="number" inputmode="${d.decimal ? 'decimal' : 'numeric'}" step="${d.decimal ? '0.1' : '1'}" min="0" id="cg-${fid}-${i}-${d.key}" value="${esc(p.stats[d.key] ?? '')}"${cell(p, d.key)} aria-label="${esc(`${d.label} for pick ${i + 1}`)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
     const draftHtml = log ? '' : dr ? `<div class="h3">Draft</div>${dr.issues.length ? banner('synth', `<div><ul class="plain">${dr.issues.map((i) => `<li>${esc(i.text)}</li>`).join('')}</ul></div>`) : ''}
       <label class="field" for="cd-${fid}-first">First pick${sideSel(`cd-${fid}-first`, dr.firstPick)}</label>
       <div class="tw"><table class="capdraft"><thead><tr><th class="n">#</th><th>Team</th><th>Action</th><th>Hero</th></tr></thead><tbody>${dr.actions.map((a, i) => `<tr><td class="n">${a.order}</td><td>${sideSel(`cd-${fid}-${i}-side`, a.side, '', sides, SHORT)}</td><td><select id="cd-${fid}-${i}-action"><option ${a.action === 'pick' ? 'selected' : ''}>pick</option><option ${a.action === 'ban' ? 'selected' : ''}>ban</option></select></td><td><input type="text" id="cd-${fid}-${i}-hero" list="capHeroes-${fid}" value="${esc(a.hero)}" placeholder="${a.hero ? '' : esc(a.candidates.slice(0, 2).join(' / ') || 'pick')}"${a.flags.length ? ` class="flag" title="${esc(a.flags.map((f) => f.reason).join('; '))}" aria-invalid="true"` : ''}></td></tr>`).join('')}</tbody></table></div>
       <p class="note">Clear a hero to drop a row you cannot read.</p>` : '';
+    const momentsHtml = ctx.moments ? ctx.moments().field(title, `cg-${fid}-m`, g.moments) : '';
+    const hasBans = (team) => !!(g.bans?.[team] || []).filter(Boolean).length || !!dr?.actions?.some((a) => a.action === 'ban' && a.hero);
+    const banFold = (team) => `<details class="cap-bans"${roomy || hasBans(team) ? ' open' : ''}><summary><h4>${team === 'ours' ? 'Our bans' : 'Opponent bans'}</h4> <span class="note" data-no-tr>${T('optional', 'opsional')}</span></summary>${banRows(fid, g, dr, team)}</details>`;
     const names = Object.entries(g.teamNames || {}).filter(([, v]) => v);
-    return `<div class="capedit" role="group" aria-label="Check the game">
+    return `<div class="capedit" data-title="${esc(title)}" role="group" aria-label="Check the game">
       ${pend.fix ? banner('synth', `<div><b>Fixing game ${pend.fix.gameNo} of the report vs ${esc(pend.fix.partner)} (${esc(pend.fix.date)}).</b> The old version is kept in the history; the report gets a correction note.</div>`) : ''}
       ${iss}${dl}
       ${names.length ? `<p class="note">Teams on screen: ${names.map(([k, v]) => `${esc(SIDE_LABEL[k])}: ${esc(v)}`).join(' · ')}</p>` : ''}
-      <div class="form">
-        ${log ? `<input type="hidden" id="cg-${fid}-our" value="${esc(g.ourSide)}">` : `<label class="field" for="cg-${fid}-our">Our team${sideSel(`cg-${fid}-our`, g.ourSide)}</label>`}
-        <label class="field" for="cg-${fid}-result">Result<select id="cg-${fid}-result"><option value=""></option><option value="win" ${g.result === 'win' ? 'selected' : ''}>Win</option><option value="loss" ${g.result === 'loss' ? 'selected' : ''}>Loss</option></select></label>
-        <label class="field" for="cg-${fid}-dur">Duration (mm:ss)<input type="text" inputmode="numeric" id="cg-${fid}-dur" data-mmss maxlength="5" value="${g.durationS == null ? '' : esc(durationText(g.durationS))}" placeholder="1842"></label>
-        ${log ? `<label class="field" for="cg-${fid}-po">Side<select id="cg-${fid}-po"><option value=""></option>${PICK_ORDER.map((o) => `<option value="${o}" ${g.pickOrder === o ? 'selected' : ''}>${esc(PICK_ORDER_LABEL[o])}</option>`).join('')}</select></label>
-        <label class="field" for="cg-${fid}-jmap">Map<select id="cg-${fid}-jmap"><option value=""></option>${[...MLBB_MAPS, ...(g.mapVariant && !MLBB_MAPS.includes(g.mapVariant) ? [g.mapVariant] : [])].map((m) => `<option ${g.mapVariant === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>`
-    : game === 'mlbb' ? `<label class="field" for="cg-${fid}-map">Our map side (optional)${sideSel(`cg-${fid}-map`, g.mapSide, '', MAP_SIDES.mlbb)}</label>` : ''}
+      <div class="form capmain">
+        ${log ? `<input type="hidden" id="cg-${fid}-our" value="${esc(g.ourSide)}">` : choice({ esc, id: `cg-${fid}-our`, label: 'Our team', value: g.ourSide, options: sides.map((x) => [x, SHORT[x]]) })}
+        ${choice({ esc, id: `cg-${fid}-result`, label: 'Result', value: g.result, options: [['win', 'Win'], ['loss', 'Loss']] })}
+        ${log ? choice({ esc, id: `cg-${fid}-po`, label: 'Side', value: g.pickOrder, options: PICK_ORDER.map((o) => [o, PICK_ORDER_LABEL[o]]) }) : ''}
+        <label class="field" for="cg-${fid}-dur">Duration (mm:ss)<input type="text" inputmode="numeric" id="cg-${fid}-dur" data-mmss maxlength="5" value="${g.durationS == null ? '' : esc(durationText(g.durationS))}" placeholder="18:42"></label>
+        ${!log && game === 'mlbb' ? `<label class="field" for="cg-${fid}-map">Our map side (optional)${sideSel(`cg-${fid}-map`, g.mapSide, '', MAP_SIDES.mlbb)}</label>` : ''}
         ${game === 'dota' ? `<label class="field" for="cg-${fid}-mid">Match ID (optional)<input type="text" inputmode="numeric" id="cg-${fid}-mid" value="${esc(pend.matchId || '')}"></label>` : ''}
-        ${log ? `<label class="field" for="cg-${fid}-mvp">MVP (optional)<select id="cg-${fid}-mvp"><option value="">Not selected</option>${g.players.map((p, i) => p.side === g.ourSide ? `<option value="${i}" ${p.mvp ? 'selected' : ''}>${esc(p.player || p.hero || `Pick ${i + 1}`)}</option>` : '').join('')}</select></label>
-          <label class="field" for="cg-${fid}-team-kills">Team kills (optional)<input type="number" min="0" max="99" id="cg-${fid}-team-kills" value="${g.teamKills ?? ''}"></label>
-          <label class="field" for="cg-${fid}-opponent-kills">Opponent kills (optional)<input type="number" min="0" max="99" id="cg-${fid}-opponent-kills" value="${g.opponentTeamKills ?? ''}"></label>` : ''}
       </div>
-      ${log ? '<p class="note">Rows go in pick order: the top row of each team is P1, the next P2, down to P5. Our rows: hero and player. K/D/A and the other stats are optional. Duration: type the digits only (2040 = 20:40).</p>'
-    : game === 'mlbb' ? '<p class="note">The MLBB result screen does not show which base (blue or red) a team played; set it from the draft or your notes, or leave it empty. Blue/red splits on the Patterns tab use only games where it is set.</p>' : ''}
-      ${heroBlank ? `<p class="note"><b>${heroBlank} hero${heroBlank > 1 ? 'es' : ''} to pick.</b> Hero portraits are often skins, so the AI fills only heroes it is sure of. Tap a suggestion under the box (the AI's guesses, earlier corrections and the player's usual heroes) or type the name.${ai() && !dr ? ' A draft screenshot fills them too.' : ''}</p>` : ''}
-      ${log ? `<div class="cap-log-grid"><section class="cap-log-team"><h4>Our draft</h4>${banRows(fid, g, dr, 'ours')}<h4>Our picks</h4>${logDraftTable('ours')}</section>
-        <section class="cap-log-team opponent"><h4>Opponent draft</h4>${banRows(fid, g, dr, 'partner')}<h4>Opponent picks</h4>${logDraftTable('partner')}</section></div>
-        ${dr ? '<p class="note">Draft screenshot values are pre-filled; check the bans and picks.</p>' : ''}${logPlayerResults()}`
+      ${quick}
+      ${heroBlank && marked ? `<p class="note"><b>${heroBlank} hero${heroBlank > 1 ? 'es' : ''} to pick.</b> Hero portraits are often skins, so the AI fills only heroes it is sure of. Tap a suggestion under the box (the AI's guesses, earlier corrections and the player's usual heroes) or type the name.${ai() && !dr ? ' A draft screenshot fills them too.' : ''}</p>` : ''}
+      ${log ? `<div class="cap-log-grid"><section class="cap-log-team"><h4>Our picks</h4>${logDraftTable('ours')}${banFold('ours')}</section>
+        <details class="cap-log-team opponent"${roomy || g.players.some((p) => p.side !== g.ourSide && p.hero) || hasBans('partner') ? ' open' : ''}><summary><h4>Opponent picks</h4> <span class="note" data-no-tr>${T('optional', 'opsional')}</span></summary>${logDraftTable('partner')}${banFold('partner')}</details></div>
+        ${dr ? '<p class="note">Draft screenshot values are pre-filled; check the bans and picks.</p>' : ''}
+        ${momentsHtml}${logPlayerResults()}
+        <details class="cap-log-results"${roomy || (g.mapVariant && g.mapVariant !== 'Default Map') || g.teamKills != null || g.opponentTeamKills != null || g.players.some((p) => p.mvp) ? ' open' : ''}><summary><strong data-no-tr>${T('Map, MVP and kills', 'Map, MVP, dan kill')}</strong> <span class="note" data-no-tr>${T('optional', 'opsional')}</span></summary><div class="form">
+          <label class="field" for="cg-${fid}-jmap">Map<select id="cg-${fid}-jmap"><option value=""></option>${[...MLBB_MAPS, ...(g.mapVariant && !MLBB_MAPS.includes(g.mapVariant) ? [g.mapVariant] : [])].map((m) => `<option ${g.mapVariant === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
+          <label class="field" for="cg-${fid}-mvp">MVP<select id="cg-${fid}-mvp"><option value="">Not selected</option>${mine.map(({ p, i }) => `<option value="${i}" ${p.mvp ? 'selected' : ''}>${esc(p.player || p.hero || `Pick ${i + 1}`)}</option>`).join('')}</select></label>
+          <label class="field" for="cg-${fid}-team-kills">Team kills<input type="number" inputmode="numeric" min="0" max="99" id="cg-${fid}-team-kills" value="${g.teamKills ?? ''}"></label>
+          <label class="field" for="cg-${fid}-opponent-kills">Opponent kills<input type="number" inputmode="numeric" min="0" max="99" id="cg-${fid}-opponent-kills" value="${g.opponentTeamKills ?? ''}"></label></div></details>`
         : `<div class="tw"><table class="capgrid"><thead><tr><th>Team</th><th>Hero</th><th>Our player</th>${defs.map((d) => `<th class="n">${esc(d.label)}</th>`).join('')}<th>Name on screen</th></tr></thead><tbody>${rows}</tbody></table></div>`}
       ${log ? '<p class="warn-line" role="status" data-cap-dup></p>' : ''}
-      <p class="note">Highlighted cells are ones the AI was unsure of or that failed a check: hover or tap for the reason. Empty = not shown on the screen. On a phone, swipe the table sideways for the numbers.</p>
+      ${marked ? '<p class="note">Highlighted cells are ones the AI was unsure of or that failed a check: hover or tap for the reason. Empty = not shown on the screen. On a phone, swipe the table sideways for the numbers.</p>' : ''}
       ${draftHtml}
-      ${ctx.moments ? ctx.moments().field(title, `cg-${fid}-m`, g.moments) : ''}
+      ${log ? '' : momentsHtml}
       ${log ? `<div class="form"><label class="field wide" for="cg-${fid}-gnotes">Game notes (optional)<textarea rows="2" id="cg-${fid}-gnotes" maxlength="${NOTES_MAX}" placeholder="e.g. Lord fight telat, vision kurang di sisi kiri">${esc(g.notes || '')}</textarea></label>
         <label class="field wide" for="cg-${fid}-vod">VOD link (optional)<input type="url" id="cg-${fid}-vod" value="${esc(g.vod || '')}" placeholder="https://"></label></div>` : ''}
       <div class="toolbar">${block ? '' : `<button class="btn primary" type="button" data-cap-confirm="${esc(title)}">${pend.fix ? 'Save the fix' : 'Confirm game'}</button>`}
@@ -656,8 +670,20 @@ export function captureUi(ctx) {
     finally { if (t) t.value = ''; }
     return true;
   }
+  // A hand-typed Dota game starts as Radiant; choosing Dire turns all ten rows round.
+  function turnSides(id, was, now) {
+    const fid = /^cg-(.+)-our$/.exec(id)?.[1]; const pend = fid && st(fid).pending; if (!pend || pend.fromScreenshot || pend.fix || !now || now === was) return;
+    for (const [i] of pend.base.players.entries()) { const el = document.getElementById(`cg-${fid}-${i}-side`); if (el?.value) el.value = el.value === now ? was : now; }
+  }
+  // What is typed or tapped in a game is kept on this device at once, so a closed browser loses nothing.
+  function typed(el) {
+    const box = el?.closest?.('.capedit'); if (!box) return; syncQuick(box);
+    const title = box.dataset.title; const fid = sid(title); if (!st(fid).pending) return; syncPending(title, fid); keep(fid);
+  }
   async function onClick(t) {
     const d = t.dataset || {};
+    if (d.capSeg) { const was = val(d.capSeg); const now = tapChoice(t); turnSides(d.capSeg, was, now); typed(t); return true; }
+    if (d.capQuick) { tapHero(t, S.lang); typed(t); return true; }
     if (d.capApplyReplay) {
       const title = d.capApplyReplay; const fid = sid(title);
       const pending = st(fid).pending;
@@ -856,5 +882,5 @@ export function captureUi(ctx) {
     db.collection('player_aliases').onSnapshot((snap) => { S.aliases = Object.fromEntries(snap.docs.map((x) => x.data()).filter((x) => x?.origin === 'operational' && x.title).map((x) => [x.title, x])); }, () => {});
   }
 
-  return { gamesSection, reportGames, debriefSection, beforeSave, afterSave, patternsPage, standInLine, waitingCount, onChange, onClick, subscribe, prepImage, attachLocalScanner, warm: () => SC.warm() };
+  return { gamesSection, reportGames, debriefSection, beforeSave, afterSave, patternsPage, standInLine, waitingCount, onChange, onClick, subscribe, prepImage, attachLocalScanner, typed, sync: syncQuick, warm: () => SC.warm() };
 }

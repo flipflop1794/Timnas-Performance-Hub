@@ -308,6 +308,8 @@ export function confirmGame(edited, { reportId = '', date, partner, gameNo, by, 
   need(durationS == null || (Number.isInteger(durationS) && durationS >= 60 && durationS <= 10800), 'Duration must be between 1:00 and 180:00.');
   // V1.39 Scrim Log: the pick number is the row's place in its team (top row = P1), never typed.
   const seat = {};
+  // V1.65: a game typed by hand may have no numbers at all. Once one of our players has K/D/A, all five need it.
+  const kda = !!base || edited.players.some((p) => p.side === edited.ourSide && ['kills', 'deaths', 'assists'].some((k) => p.stats?.[k] != null && p.stats[k] !== ''));
   const players = edited.players.map((p) => {
     need(sides.includes(p.side), 'Every row needs a team.');
     seat[p.side] = (seat[p.side] || 0) + 1;
@@ -321,8 +323,8 @@ export function confirmGame(edited, { reportId = '', date, partner, gameNo, by, 
       need(v == null || (Number.isFinite(v) && v >= 0), `${d.label} for ${p.player || p.nameSeen || hero} must be a number.`);
       stats[d.key] = v == null ? null : d.decimal ? Math.round(v * 10) / 10 : Math.round(v);
     }
-    // Scrim Log games may have no stats (draft and result only); screenshot and Dota games need K/D/A.
-    if (ours && !log) for (const k of ['kills', 'deaths', 'assists']) need(stats[k] != null, `K/D/A is required for our players (${p.player || p.nameSeen || hero}).`);
+    // Scrim Log games may have no stats (draft and result only); games from a screenshot need K/D/A.
+    if (ours && !log && kda) for (const k of ['kills', 'deaths', 'assists']) need(stats[k] != null, `K/D/A is required for our players (${p.player || p.nameSeen || hero}).`);
     const pick = log && hero ? seat[p.side] : null;
     return { team: ours ? 'ours' : 'partner', side: p.side, slot: Number(p.slot) || 0, ...(log ? { pick } : {}), nameSeen: String(p.nameSeen || '').slice(0, 60), player: ours ? String(p.player || '') : '', hero: hero || '', aiHero: p.aiHero || '', mvp: !!p.mvp, stats };
   });

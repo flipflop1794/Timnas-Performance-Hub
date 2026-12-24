@@ -2918,7 +2918,7 @@ function restoreForms(st) {
     else if (el.value !== x.v && !(el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === x.v))) el.value = x.v;
   }
   for (const b of m.querySelectorAll('[data-rp-prog]')) { const h = document.getElementById(`rp-${b.dataset.rpProg}-progress`); if (h) b.setAttribute('aria-pressed', String(h.value === b.dataset.v)); }
-  ldUi().sync(m); kmUi().sync(m);
+  ldUi().sync(m); kmUi().sync(m); capUi().sync?.(m);
   if (st.focus) { const el = document.getElementById(st.focus.id); if (el) { el.focus({ preventScroll: true }); try { if (st.focus.s != null) el.setSelectionRange(st.focus.s, st.focus.e); } catch { /* not a text field */ } } }
 }
 // V1.59 daily login: the first render of each (Jakarta) day records that this person opened the hub, then loads the
@@ -3654,7 +3654,7 @@ async function onClick(e) {
   }
   if (t.dataset.rpProg) { fillReport(t.dataset.rpProg, { progress: t.dataset.v }); return; }
   if (ldUi().onClick(t)) return;
-  if (t.dataset.km) { rowsInput(kmUi().onClick(t)); return; }
+  if (t.dataset.km) { rowsInput(kmUi().onClick(t)); capUi().typed?.(t); return; }
   // A drill of the model goes into the first free row of the plan being written; nothing is drawn again, so typed text stays.
   if (t.dataset.mdFill) {
     const [title, k, i] = t.dataset.mdFill.split('|'); const fid = sid(title); const b = mdUi()?.block(title, k, Number(i)); if (!b) return; const rows = [0, 1, 2, 3]; const put = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
@@ -3918,7 +3918,7 @@ document.addEventListener('click', async (e) => {
   try { await onClick(e); } finally { KEEP_FORMS = true; PRESSED = null; }
 });
 document.addEventListener('pointerover', (e) => showDay(e.target));   // mouse and touch: the caption of a chart follows the day
-for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(kmUi().onInput(e.target) || e.target); supUi().onInput(e.target); rvUi().onInput(e.target); wsUi().onInput(e.target); if (e.target?.closest?.('.ld')) ldUi().sync(); });
+for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(kmUi().onInput(e.target) || e.target); supUi().onInput(e.target); rvUi().onInput(e.target); wsUi().onInput(e.target); if (e.target?.closest?.('.ld')) ldUi().sync(); if (ev === 'change') capUi().typed?.(e.target); });
 
 // V1.47 Ask AI: screenshots are read by the hub's screenshot reader first (result screen, or draft screen), then go
 // with the next question as S1, S2… The AI answers from what was read, not from the picture itself.

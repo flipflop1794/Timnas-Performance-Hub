@@ -658,6 +658,19 @@ h2.rv-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}h2.rv-h .tag
 .cap-log-team{min-width:0;padding:14px;border-radius:9px;background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--side-blue)}.cap-log-team.opponent{border-top-color:var(--side-red)}
 .cap-log-team h4{margin:0 0 8px;font-size:14.5px}.cap-log-team h4:not(:first-child){margin-top:14px}
 .cap-log-team .banrow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.cap-log-team .banrow>.note{grid-column:1/-1}.cap-log-team .banrow input{width:100%;min-width:0}
+/* V1.65 a game by tapping: short choices as buttons, each player with their usual heroes */
+.qs .km-b button{min-height:44px;flex:1 1 auto}.qs select[hidden]{display:none}.capmain{margin-bottom:0}
+.qp{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}.qp h4{margin:0;font-size:14.5px}.qp .note{margin:2px 0 0}.qp .note:empty{display:none}
+.qp ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:2px 28px;margin:6px 0 0;padding:0;list-style:none}
+.qp li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;align-items:baseline;padding:8px 0}.qp li>b{font-size:14px;font-weight:600}.qp li>div{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 10px;margin-top:5px}
+.qp-n{font-size:13.5px;color:var(--muted)}.qp li.in .qp-n{color:var(--ink);font-weight:600}
+.qp-h{position:relative;display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--ink-2);font:inherit;font-size:13.5px;cursor:pointer}
+.qp-h .hp{width:44px;height:44px}.qp-h.txt{padding:0 12px;border:1px solid var(--line-2);border-radius:22px;background:var(--sunk)}
+.qp-h[aria-pressed="true"]{box-shadow:0 0 0 2px var(--surface),0 0 0 5px var(--ink)}.qp-h.txt[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--surface);box-shadow:none}
+.qp li.in .qp-h[data-h]:not([aria-pressed="true"]) .hp{opacity:.38;filter:grayscale(.7)}
+.capedit details>summary h4{display:inline;margin:0}.cap-log-team>summary,.cap-bans>summary,.cap-log-results>summary{min-height:40px;align-content:center}.cap-bans{margin-top:8px}.cap-log-results .form{margin-top:10px}
+.cap-log-team .capgrid th:first-child{width:44px}.capedit>.form+.toolbar{margin-top:14px}
+@media (max-width:640px){.capmain{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.capmain .field{min-width:0}.cap-log-team .banrow{grid-template-columns:repeat(3,minmax(0,1fr))!important}.cap-log-team .capgrid{table-layout:fixed}.cap-log-team .capgrid th:first-child{width:38px}.cap-log-team .capgrid td input{min-width:0!important}}
 .cap-log-team .capgrid{width:100%}.cap-log-results{margin:12px 0;padding:12px 14px;border:1px solid var(--line-2);border-radius:8px}.cap-log-results .tw{margin-top:10px}
 @media (max-width:900px){.cap-log-grid{grid-template-columns:1fr}}
 .capgrid input,.capgrid select,.capdraft input,.capdraft select{width:100%;min-width:56px;min-height:36px;padding:5px 7px;font-size:13.5px}

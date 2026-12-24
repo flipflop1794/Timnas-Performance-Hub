@@ -74,7 +74,7 @@ test('without the website AI, games are typed the Scrim Log way and still feed t
   // V1.39: the pick number is the row's place in its team, shown and not chosen; FP / SP without words; four maps.
   assert.equal(h.d.getElementById('cg-MLBB-0-pick'), null, 'no pick-number box');
   assert.deepEqual([...h.d.querySelectorAll('.cap-log-grid .capgrid tbody tr')].map((r) => r.cells[0].textContent), ['P1', 'P2', 'P3', 'P4', 'P5', 'P1', 'P2', 'P3', 'P4', 'P5']);
-  assert.match(h.d.querySelector('.cap-log-grid').textContent, /Our draft.*Our picks.*Opponent draft.*Opponent picks/s);
+  assert.match(h.d.querySelector('.cap-log-grid').textContent, /Our picks.*Our bans.*Opponent picks.*Opponent bans/s);
   assert.equal(h.d.querySelectorAll('.cap-log-results tbody tr').length, 5);
   assert.deepEqual([...h.d.getElementById('cg-MLBB-po').options].map((o) => o.textContent).filter(Boolean), ['FP', 'SP']);
   assert.deepEqual([...h.d.getElementById('cg-MLBB-jmap').options].map((o) => o.value).filter(Boolean), ['Default Map', 'Flying Clouds', 'Golden Turret', 'Healing Turtle', 'Revealing Wisps']);
