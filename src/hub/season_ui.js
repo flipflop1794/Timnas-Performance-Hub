@@ -5,7 +5,7 @@
 import { SEA_EVENTS, seasonList, cancelledEvents, announced, nextEvent, daysUntil, eventById, seaEntries, openTitles, SEASON_TITLES, SEVEN_TITLES, FINISH } from '../core/season.js';
 import { seasonEvent, withEvent, withoutEvent, withEntries, isBuiltIn, ENTRY } from '../core/season_edit.js';
 import { isExtra } from '../core/titles.js';
-import { niceDay } from '../core/dates.js';
+import { niceDay, dayAt } from '../core/dates.js';
 import { touched } from './touched.js';
 import { NATIONS_ID } from '../core/nations.js';
 
@@ -36,7 +36,7 @@ export function seasonUi({ S, esc, tag, banner, setMsg, render, today, meName, c
     const open = S.sn.edit === e.id && editor();
     return `<li${e.cancelled || over(e) ? ' class="past"' : ''}><b class="cal-d">${esc(when(e))}</b><div class="cal-m"><div class="cal-n"><b>${esc(e.name)}</b>${state(e, next)}</div>
       <span class="note">${esc(t(e.place))}. ${esc(teams(e))}.</span>${t(e.note) ? `<span class="note">${esc(t(e.note))}</span>` : ''}${results(e)}
-      <span class="note">${e.source ? `<a href="${esc(e.source)}" target="_blank" rel="noopener">${esc(host(e.source) || T('Source', 'Sumber'))}</a>` : ''}${e.by ? `${e.source ? '. ' : ''}${T('Changed by', 'Diubah oleh')} ${esc(e.by)}, ${esc(niceDay(String(e.at || '').slice(0, 10), lang()))}` : ''}</span>${e.cancelled ? '' : opponents(e)}</div>
+      <span class="note">${e.source ? `<a href="${esc(e.source)}" target="_blank" rel="noopener">${esc(host(e.source) || T('Source', 'Sumber'))}</a>` : ''}${e.by ? `${e.source ? '. ' : ''}${T('Changed by', 'Diubah oleh')} ${esc(e.by)}, ${esc(niceDay(dayAt(e.at), lang()))}` : ''}</span>${e.cancelled ? '' : opponents(e)}</div>
       ${editor() ? `<button type="button" class="btn small" data-sn-edit="${esc(e.id)}" aria-expanded="${open}">${T('Change', 'Ubah')}</button>` : ''}${open ? form(e) : ''}</li>`;
   }
 
@@ -75,7 +75,7 @@ export function seasonUi({ S, esc, tag, banner, setMsg, render, today, meName, c
       <p class="note">${T('Whether Indonesia enters is a decision of PB ESI: write it down here once it is made. A new team then gets its own pages in the menu: roster, scrim plan, reports, analysis and opponents.', 'Ikut atau tidaknya Indonesia adalah keputusan PB ESI: catat di sini setelah diputuskan. Tim baru lalu mendapat halamannya sendiri di menu: roster, rencana scrim, laporan, analisis, dan lawan.')}</p>
       <div class="tw"><table class="text cal-e${editor() ? '' : ' ro'}"><thead><tr><th>${T('Event', 'Nomor')}</th><th>${T('Page in the hub', 'Halaman di hub')}</th><th>${T('Indonesia', 'Indonesia')}</th><th>${T('In charge', 'Penanggung jawab')}</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${editor() ? `<datalist id="snPeople">${[...new Set([meName(), ...Object.values(E).map((r) => r.owner)].filter(Boolean))].map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist><div class="toolbar"><button type="button" class="btn primary" data-sn-entries="1">${T('Save the entries', 'Simpan pilihan nomor')}</button><span class="msg" id="snEMsg" role="status"></span></div>` : ''}
-      ${doc().entriesBy ? `<p class="note">${T('Last changed by', 'Terakhir diubah oleh')} ${esc(doc().entriesBy)}, ${esc(niceDay(String(doc().entriesAt || '').slice(0, 10), lang()))}.</p>` : ''}</div>`;
+      ${doc().entriesBy ? `<p class="note">${T('Last changed by', 'Terakhir diubah oleh')} ${esc(doc().entriesBy)}, ${esc(niceDay(dayAt(doc().entriesAt), lang()))}.</p>` : ''}</div>`;
   }
 
   function page() {

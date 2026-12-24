@@ -70,16 +70,20 @@ export function observations(title, data = {}) {
       add(r.result.won || 0, 1); add(r.result.lost || 0, 0); add(r.result.drawn || 0, 0.5);
     } else for (let i = 0; i < (r.result.played || 0); i++) out.push({ ...base(r, 0), id: `${r.id}~${i}`, y: null, pts: r.result.points / r.result.played, bare: true });
   }
+  // A match that is in the scrim report and in the match log is one match: the log adds its landing, vehicle and zone.
+  const told = kind === 'br' ? out.filter((o) => o.who === 'us' && o.place) : [];
   if (kind === 'br' && data.pubgm?.team) for (const r of data.pubgm.rows.filter((x) => x.team === data.pubgm.team && x.placement)) {
     const f = (v, yes, no) => (v === '' || v == null ? null : Number(v) ? yes : no);
     const m = { drop: f(r.drop_contested, 'hot', 'free'), car: f(r.vehicle_by_3min, 'yes', 'no'), zone: /^early/.test(r.zone_entry) ? 'early' : /^(late|forced)/.test(r.zone_entry) ? 'late' : null };
+    const same = told.findIndex((o) => o.date === String(r.date || '') && o.place === r.placement && o.kills === r.elims && (!o.map || !r.map || o.map === r.map));
+    if (same >= 0) { const [o] = told.splice(same, 1); o.m = { ...Object.fromEntries(Object.entries(m).filter(([, v]) => v)), ...(o.m || {}) }; continue; }
     out.push({ title, who: 'us', id: `log-${r.match_id}`, reportId: '', date: String(r.date || ''), at: String(r.match_id), no: 0, partner: r.event || '', level: '', lv: 0, time: '', minutes: null, effort: null, full: null, side: 0, y: null,
       map: r.map || '', place: r.placement, kills: r.elims, pts: data.pubgm.points ? data.pubgm.points(r) : placementPoints(r.placement) + r.elims, m: Object.fromEntries(Object.entries(m).filter(([, v]) => v)) });
   }
   if (title === 'Dota 2' && data.dota) for (const x of data.dota.matches || []) {
     const mine = (x.pl || []).filter((p) => data.dota.accounts?.has(p.acc)); const rad = mine.filter((p) => p.slot < 128).length; const us = Math.max(rad, mine.length - rad);
     const side = us >= 4 ? rad >= mine.length - rad : true; const team = (x.pl || []).filter((p) => (p.slot < 128) === side);
-    out.push({ title, who: us >= 4 ? 'us' : 'other', id: `od-${x.id}`, reportId: '', date: new Date(x.start * 1000).toISOString().slice(0, 10), at: String(x.start), no: 0, partner: (side ? x.dteam : x.rteam) || '', level: '', lv: 0, time: '', minutes: null, effort: null, full: us >= 4 ? 1 : null,
+    out.push({ title, who: us >= 4 ? 'us' : 'other', id: `od-${x.id}`, reportId: '', date: localDay(new Date(x.start * 1000)), at: String(x.start), no: 0, partner: (side ? x.dteam : x.rteam) || '', level: '', lv: 0, time: '', minutes: null, effort: null, full: us >= 4 ? 1 : null,
       side: side ? 1 : -1, y: x.rw === side ? 1 : 0, m: dotaMoments(x, side), map: '', len: x.dur, deaths: us >= 4 && team.length === 5 ? team.reduce((a, p) => a + (p.d || 0), 0) / 5 : null, public: true });
   }
   for (const n of notes) if (n.kind === 'rival_game' && !n.retired) { const o = { title, who: n.nation, id: n.id, reportId: '', date: n.date, at: n.at || '', no: 0, partner: n.vs || '', level: '', lv: 0, time: '', minutes: null, effort: null, full: null,

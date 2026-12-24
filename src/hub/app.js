@@ -12,7 +12,7 @@ import { SOURCES } from '../core/registry.js';
 import { CONTEXT_LABEL, tagOrigin, assertOperational } from '../core/records.js';
 import { DEFAULT_RULES, snapshot, changedSince, updateRule, provisional, mergeRules, rulesMaterial } from '../core/rules.js';
 import { propose, review, logSession, decide, nextStep, trail, REVIEW, DECISIONS, EXECUTION, RESULT } from '../core/cycle.js';
-import { parseCSV, scorer, validateMatches, MATCH_COLUMNS, FIGHT_COLUMNS } from '../pubgm/scoring.js';
+import { parseCSV, scorer, validateMatches, cleanLog, cleanFights, alreadyLogged, MATCH_COLUMNS, FIGHT_COLUMNS } from '../pubgm/scoring.js';
 import { standings, teamSummary } from '../pubgm/analytics.js';
 import { simulate, DEFAULT_ASSUMPTIONS } from '../pubgm/simulator.js';
 import { dotaTeamPipeline, dotaMatchPipeline, pubgmPipeline, todayList, PUBGM_MIN_MATCHES } from './pipeline.js';
@@ -66,6 +66,7 @@ import { localDay, shiftDay, niceDay, niceRange, niceDates, dayAt, clockAt } fro
 import { streak, coachBadges, newlyEarned } from '../core/streaks.js';
 import { countdown, eventById, eventOn, nextEvent, matchEvents, FINISH, applySeason, assignedTitles, follow } from '../core/season.js';
 import { EXTRA, EVERY_TITLE, extraBy, isExtra } from '../core/titles.js';
+import { settle } from '../core/settled.js';
 import { scrimReport, addNote as reportNote, byDay as reportDays, reportSummary, reportsCsv, reportsSheets, tableCsv, scrimLogCsv, resultText, reportWhatsApp, GAME_SPEC, PROGRESS, ROSTER_PLAYED, FIX_CHECK } from '../core/reports.js';
 import { isScrimLog, TIME_SLOTS } from '../core/scrim_log.js';
 import { seedRosters, effective, editPlayers, recordCheck, newRoster, checkStatus, fromWec, dotaPool, ACCOUNT_KIND, ROLE_HINT, rosterKey, CHECK_EVERY_DAYS } from '../core/rosters.js';
@@ -76,7 +77,6 @@ import { LOST, lazyPart } from './lazy.js';
 import { readinessView } from '../readiness/view.js';
 import { addTexts, translateDom, dateDom, tr as trId, plural, pluralDom } from './i18n.js';
 import { NATIONS_ID } from '../core/nations.js';
-import { publicEvent, publicResult, publicSource } from '../core/results_id.js';
 import { icon, MONO } from './icons.js';
 import { autoCard, cardPlan, approveCard, cardMarkdown, cardWhatsApp } from '../core/oppcard.js';
 import { draftPlan, lineText, draftPlanText, dataDepth, LOW as LOW_SAMPLE } from '../core/draft_plan.js';
@@ -159,7 +159,9 @@ const S = {
 // every helper below exists.
 let CAP = null;
 let RG = null; const rgUi = () => (RG ||= reportGamesUi({ S, esc, moments: () => kmUi(), linkOf: (r, no) => (S.mode === 'demo' ? null : mdSoon(r.title)?.linkOf(r, no)), heroes: PLATFORM ? heroesFor('MLBB')?.names : [] }));   // the games of a saved report
-const capUiReal = () => (CAP ||= captureUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, fillReport, moments: () => kmUi(), gameBlocks: (r, list) => rgUi().blocks(r, list), gameList: (t, ids) => mdSoon(t)?.gameList(t, ids), localToday: localDay, shiftDay, PLATFORM: PLATFORM && !FEAT.ai ? { ...PLATFORM, ai: null } : PLATFORM, reportNote,
+// V1.65 a corrected game or report is the same on every page (src/core/settled.js).
+const settled = () => Object.assign(S, settle({ reports: S.reports, games: S.games, scrims: S.scrims }));
+const capUiReal = () => (CAP ||= captureUi({ S, settled, esc, tag, banner, setMsg, val, render, meName, sid, fillReport, moments: () => kmUi(), gameBlocks: (r, list) => rgUi().blocks(r, list), gameList: (t, ids) => mdSoon(t)?.gameList(t, ids), localToday: localDay, shiftDay, PLATFORM: PLATFORM && !FEAT.ai ? { ...PLATFORM, ai: null } : PLATFORM, reportNote,
   // V1.52: the recap reader fills the result rows too (the form is redrawn with the rows, then the totals follow).
   recapOn: () => FEAT.recapAi, applyRows: (fid, title, read) => { const was = rrCollect(fid, title); const raw = read.map((x, i) => ({ ...x, m: was[i]?.m || '' })); storeDraft(fid, { ...rpDraft(fid), rows: JSON.stringify(raw), at: new Date().toISOString() }); render(); rrApply(fid, title, raw); },
   staffObservation, recommendationRecord, propose, saveObj, owner, rulesFor: (title) => snapshot(S.rules, title === 'PUBG Mobile' ? ['pubgm-scoring'] : title === 'Dota 2' ? ['dota-patch'] : []) }));
@@ -227,6 +229,10 @@ const DRP = lazyPart(() => import('./draftroom_ui.js'), () => render());
 const CPP = lazyPart(() => import('./camp_plan_ui.js'), () => render());
 // The Indonesian for the rules' advice comes with the pages that show it.
 const ADVICE_ID = lazyPart(() => import('./i18n_advice.js').then((m) => { addTexts(m.ADVICE, m.adviceRules); return m; }), () => render());
+// The Indonesian for public results and events too; until it is there the page shows the source's own words.
+const RID = lazyPart(() => import('../core/results_id.js'), () => render());
+const inId = (f) => (text, lang) => (lang === 'id' && text ? RID.now()?.[f](text, lang) ?? text : text);
+const publicEvent = inId('publicEvent'); const publicResult = inId('publicResult'); const publicSource = inId('publicSource');
 const XL = lazyPart(() => import('../core/xlsx.js'));
 const SNP = lazyPart(() => import('./season_ui.js'), () => render());
 // V1.65 the guide too: long texts, opened now and then.
@@ -250,7 +256,7 @@ const atUi = () => { const p = AT.now(); return p ? (AU ||= p.athleteUi({ S, esc
   publicPool: (t, x) => { const pl = t === 'Dota 2' && Object.values(S.players).find((y) => y.name === x || y.account === x); return pl?.games?.length ? { games: pl.games.length, won: pl.games.filter((g) => g.win).length, heroes: heroPool(pl, S.heroes).pool.slice().sort((a, b) => b.games - a.games) } : null; } })) : null; };
 // V1.65 a match day without internet (src/hub/offline_ui.js): the line above every page, and a part of the match-day page.
 let NU = null;
-const nUi = () => (NU ||= offlineUi({ S, esc, render, PLATFORM, notes: () => liveQueue().length, today: () => localDay(), say: (x) => msgText('net', x), warm: () => [MD, AT, GD, DRP, SNP, CPP, XL].forEach((p) => p.warm()) }));
+const nUi = () => (NU ||= offlineUi({ S, esc, render, PLATFORM, notes: () => liveQueue().length, today: () => localDay(), say: (x) => msgText('net', x), warm: () => [MD, AT, GD, DRP, SNP, CPP, RID, ADVICE_ID, XL].forEach((p) => p.warm()) }));
 // What the models say on other pages. The first view of a page does not wait for their part: it is fetched a moment later
 // and the page is drawn again. Records only, so the demo sandbox shows nothing.
 let MD_SOON = null;
@@ -387,26 +393,26 @@ async function initCaps() {
       (e) => { if (e?.code === 'permission_denied') return; S.loadErr = { ...(S.loadErr || {}), [label]: true }; render(); });
     db.collection('dota_matches').onSnapshot((snap) => {
       clearTimeout(t);
-      for (const d of snap.docs) { const x = d.data(); if (x?.m && x.origin === 'operational') S.matches[x.m.id] = { m: x.m, origin: 'operational', retrieved: x.retrieved || x.at?.slice(0, 10), source: x.source || 'Shared store' }; }
+      for (const d of snap.docs) { const x = d.data(); if (x?.m && Number.isFinite(x.m.start) && x.origin === 'operational') S.matches[x.m.id] = { m: x.m, origin: 'operational', retrieved: x.retrieved || dayAt(x.at), source: x.source || 'Shared store' }; }
       render();
     }, fail);
     db.collection('pubgm_logs').onSnapshot((snap) => {
       const m = [], f = [];
       for (const d of snap.docs) { const x = d.data(); if (!x || x.origin !== 'operational') continue; (x.kind === 'fights' ? f : m).push(...tagOrigin(x.rows || [], 'operational')); }
-      S.pubgm.logged = { matches: m, fights: f }; render();
+      S.pubgm.logged = { matches: cleanLog(m), fights: cleanFights(f) }; render();
     }, fail);
     db.collection('cycle').onSnapshot((snap) => { S.cycle = snap.docs.map((d) => d.data()).filter((o) => o?.origin === 'operational'); render(); }, fail);
     on(db.collection('rivals'), 'Scouting notes', (snap) => { S.rivals = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational'); render(); if (liveQueue().length) syncLive(); });   // V1.25: send live entries left on this phone
     on(db.collection('rival_tiers'), 'Threat tiers', (snap) => { S.tiers = Object.fromEntries(snap.docs.map((d) => { const x = d.data(); return [`${x.title}|${x.nation}`, x]; })); render(); });
     db.collection('scrims').onSnapshot((snap) => {
       S.scrims = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational');
-      S.scrimLoad = 'ready'; S.scrimRefreshFailed = false; render();
+      settled(); S.scrimLoad = 'ready'; S.scrimRefreshFailed = false; render();
     }, () => {
       if (S.scrimLoad === 'ready') S.scrimRefreshFailed = true;
       else S.scrimLoad = 'error';
       render();
     });
-    db.collection('scrim_reports').onSnapshot((snap) => { S.reports = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational'); S.reportLoad = 'ready'; render(); }, () => { S.reportLoad = 'error'; render(); });
+    db.collection('scrim_reports').onSnapshot((snap) => { S.reports = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational'); settled(); S.reportLoad = 'ready'; render(); }, () => { S.reportLoad = 'error'; render(); });
     if (FEAT.capture) try { capUi().subscribe(db); } catch { /* older store without the V1.13 collections */ }
     if (FEAT.draftRoom) try { drRec().subscribe(db); } catch { /* older store without the V1.14 collections */ }
     if (FEAT.pelatnas) try { plUi().subscribe(db); } catch { /* older store without the V1.16 collections */ }
@@ -1169,7 +1175,7 @@ function trendsPage(title) {
   const team = teamTrends(title, { reports: S.reports, pubgm, games: readGameOf(title) === 'efootball' && FEAT.capture ? latestGames((S.games || []).filter((g) => g.title === title)) : [] }, W);
   const perPlayer = !!gameOf(title) || readGameOf(title) === 'cs2'; const games = perPlayer && FEAT.capture ? latestGames((S.games || []).filter((g) => g.title === title)) : [];
   const players = playerTrends(games, W);
-  const changes = S.cycle.filter((o) => o.title === title).flatMap((o) => (o.reviews || []).filter((r) => ['accepted', 'modified'].includes(r.decision) && String(r.at).slice(0, 10) >= W[0].from).map((r) => ({ at: String(r.at).slice(0, 10), what: o.rec?.problem || o.id, drill: o.objective?.drill || '' })))
+  const changes = S.cycle.filter((o) => o.title === title).flatMap((o) => (o.reviews || []).filter((r) => ['accepted', 'modified'].includes(r.decision) && dayAt(r.at) >= W[0].from).map((r) => ({ at: String(r.at).slice(0, 10), what: o.rec?.problem || o.id, drill: o.objective?.drill || '' })))
     .sort((a, b) => a.at.localeCompare(b.at));
   const versus = (m) => `<p class="note">this period ${trFmt(m, m.after)} (${m.nAfter}) vs ${trFmt(m, m.before)} (${m.nBefore}) the ${n === 1 ? 'week' : `${n} weeks`} before</p>`;
   return `<div class="panel"><div class="lead">${esc(title)}: <em>trends</em></div>
@@ -1954,7 +1960,7 @@ export function checkPubgmImport(mText, fText) {
   const rows = mText ? parseCSV(mText) : [], fights = fText ? parseCSV(fText) : [];
   if (/SYNTHETIC/i.test(mText + fText)) errs.push('These rows are marked SYNTHETIC. Demo data cannot be imported as operational data.');
   if (rows.length) { const missing = ['match_id', 'date', 'session', 'map', 'team', 'placement', 'elims', 'died_phase'].filter((c) => !(c in rows[0])); if (missing.length) errs.push(`Match CSV is missing column(s): ${missing.join(', ')}. Copy the template header.`); }
-  errs.push(...validateMatches(rows));
+  errs.push(...validateMatches(rows, today()));
   fights.forEach((r, i) => { if (!r.match_id || !r.team) errs.push(`fight row ${i + 2}: match_id and team are required`); });
   if (!rows.length && !fights.length) errs.push('Paste or load at least one CSV.');
   return { rows, fights, errs };
@@ -3101,7 +3107,7 @@ async function doImport(text, label) {
     S.matches[r.match.id] = rec; S.selMatch = r.match.id;
     if (S.db) { try { await S.db.collection('dota_matches').doc(String(r.match.id)).set({ ...rec, at: new Date().toISOString() }); } catch (e) { r.warnings.push(`Saved in this tab only: the shared store refused the write (${e.code || e.message}).`); } }
   }
-  render();
+  render(); if (!r.ok && !label.includes('file') && document.getElementById('mPaste')) document.getElementById('mPaste').value = text;   // refused: the text stays, to correct or to try again
 }
 async function cycleAct(act, id) {
   const o = S.cycle.find((x) => x.id === id); if (!o) return;
@@ -3324,7 +3330,7 @@ async function onClick(e) {
   if (id === 'dLock') { const h = heroByName()[val('dHero').trim().toLowerCase()]; if (!h) return setMsg('dMsg', 'Pick a hero name from the list.', 'err'); if (S.draft.steps.includes(h)) return setMsg('dMsg', 'Already picked or banned.', 'err'); S.draft.steps.push(h); render(); }
   if (id === 'dUndo') { S.draft.steps.pop(); render(); }
   if (id === 'dReset') { S.draft.steps = []; render(); }
-  if (id === 'dSaveA' || id === 'dSaveB') { const st = draftState(); if (!st.ours.length) return setMsg('dMsg', 'Pick at least one hero first.', 'err'); S.draft.saved[id === 'dSaveA' ? 'A' : 'B'] = st; render(); }
+  if (id === 'dSaveA' || id === 'dSaveB') { const st = draftState(); if (!st.ours.length) return setMsg('dMsg', 'Pick at least one hero first.', 'err'); S.draft.saved[id === 'dSaveA' ? 'A' : 'B'] = st; render(); setMsg('dMsg', 'Saved.', 'ok'); }
   if (id === 'mParse') await doImport(val('mPaste'), 'OpenDota JSON (pasted)');
   if (id === 'mFetch') {
     const mid = val('mId').trim(); if (!/^\d{6,12}$/.test(mid)) return setMsg('mMsg', 'Enter a numeric match ID.', 'err');
@@ -3348,12 +3354,12 @@ async function onClick(e) {
     const { rows, fights, errs } = checkPubgmImport(val('lMatches').trim(), val('lFights').trim());
     const box = document.getElementById('lMsg');
     if (errs.length) { box.className = 'msg err'; box.innerHTML = `<b>${esc(msgText('', `${errs.length} problem(s), nothing saved:`))}</b><ul class="plain">${errs.slice(0, 8).map((x) => `<li>${esc(msgText('', x))}</li>`).join('')}</ul>`; MSGS.set('lMsg', { html: box.innerHTML, cls: box.className, at: Date.now() }); return; }
-    const mr = tagOrigin(rows, 'operational'), fr = tagOrigin(fights, 'operational');
+    const again = alreadyLogged(rows, S.pubgm.logged.matches); const mr = tagOrigin(rows, 'operational'), fr = tagOrigin(fights, 'operational');
     if (S.db) {
       try { if (mr.length) await S.db.collection('pubgm_logs').add({ kind: 'matches', origin: 'operational', rows: mr, at: new Date().toISOString() }); if (fr.length) await S.db.collection('pubgm_logs').add({ kind: 'fights', origin: 'operational', rows: fr, at: new Date().toISOString() }); }
       catch (err) { setMsg('lMsg', `Could not save to the shared log (${err.code || err.message}). Check that you have edit access.`, 'err'); return; }
-    } else { S.pubgm.logged.matches.push(...mr); S.pubgm.logged.fights.push(...fr); }
-    render(); setMsg('lMsg', `Saved ${mr.length} match rows and ${fr.length} fight rows.`, 'ok');
+    } else S.pubgm.logged = { matches: cleanLog([...S.pubgm.logged.matches, ...mr]), fights: cleanFights([...S.pubgm.logged.fights, ...fr]) };
+    render(); setMsg('lMsg', `Saved ${mr.length} match rows and ${fr.length} fight rows.${again ? ` ${again} of them were in the log already: they count once, with the new values.` : ''}`, 'ok');
   }
   if (id === 'sRun') {
     const c = S.pubgm.sim; c.matches = Math.max(1, Math.min(24, +val('sN') || 6)); c.ourPts = +val('sOur') || 0; c.rival = val('sRival'); c.rivalPts = +val('sRivalPts') || 0;
@@ -3789,6 +3795,7 @@ async function onClick(e) {
         if (S.db) await S.db.collection('scrim_reports').doc(r.id).set({ ...r, _edit: true });
         else { (S.rpHist ||= []).push({ record_id: r.id, at: r.editedAt, editor_name: HUB_USER?.name || meName(), before: ed, after: r }); }
         const i = S.reports.findIndex((x) => x.id === r.id); if (i >= 0) S.reports[i] = r;
+        settled();
         delete S.rpEdit[fid]; draftBack(fid); await loadRpHist(true);
         (S.rpDone ||= {})[fid] = { text: 'Changes saved. The old version is in the edit history.', at: Date.now() };
         render(); setMsg(`rpMsg-${fid}`, S.rpDone[fid].text, 'ok');

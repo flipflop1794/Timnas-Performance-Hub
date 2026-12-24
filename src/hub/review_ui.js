@@ -5,7 +5,7 @@
 import { catchUp } from '../core/catch_up.js';
 import { REVIEW_DAYS, LINES, GOALS, reviewId, reviewRecord, reviewBoard, reviewToDo, tickChange, openChanges, reportLines, reviewText } from '../core/event_review.js';
 import { playedEvents, FINISH } from '../core/season.js';
-import { niceDay, shiftDay } from '../core/dates.js';
+import { niceDay, shiftDay, dayAt } from '../core/dates.js';
 import { coachesOf } from '../core/people.js';
 import { MONO } from './icons.js';
 
@@ -82,7 +82,7 @@ export function reviewUi({ S, another = () => render(), esc, tag, banner, setMsg
       <div class="h3">${T('What worked', 'Yang berhasil')}</div><ul class="plain">${x.worked.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
       <div class="h3">${T('What changes', 'Yang diubah')}</div><ul class="plain rows wide-tag rv-ch">${x.change.map((c, i) => changeRow({ ...c, i, id: x.id, title: r.title }, write)).join('')}</ul>
       ${x.next ? `<div class="h3">${T('For the next team', 'Untuk tim berikutnya')}</div><p>${esc(x.next)}</p>` : ''}
-      <p class="note">${T(`Written by ${esc(x.by)}, ${esc(day(String(x.doneAt || x.at).slice(0, 10)))}.`, `Ditulis oleh ${esc(x.by)}, ${esc(day(String(x.doneAt || x.at).slice(0, 10)))}.`)}</p>
+      <p class="note">${T(`Written by ${esc(x.by)}, ${esc(day(dayAt(x.doneAt || x.at)))}.`, `Ditulis oleh ${esc(x.by)}, ${esc(day(dayAt(x.doneAt || x.at)))}.`)}</p>
       <div class="toolbar">${write ? `<button class="btn" type="button" data-rv-edit="1">${T('Edit', 'Ubah')}</button>` : ''}<button class="btn" type="button" data-rv-copy="${esc(x.id)}">${T('Copy for WhatsApp', 'Salin untuk WhatsApp')}</button><span class="msg" id="rvMsg" role="status"></span></div></div>`;
   }
   const changeRow = (c, write, withTitle = false) => `<li>${c.doneAt ? tag('c-High', T('Done', 'Selesai')) : c.by < today() ? tag('c-Blocked', T('Late', 'Terlambat')) : tag('', T('Open', 'Berjalan'))}<div class="r-m">${withTitle ? `<b>${esc(c.title)}</b> ` : ''}${esc(c.text)} <span class="note">${esc(c.who)}, ${T('until', 'sampai')} ${esc(day(c.by))}</span></div>${write ? `<button type="button" class="btn small" data-rv-tick="${esc(c.id)}" data-i="${c.i}" data-done="${c.doneAt ? '' : '1'}">${c.doneAt ? T('Open again', 'Buka lagi') : T('Mark as done', 'Tandai selesai')}</button>` : ''}</li>`;

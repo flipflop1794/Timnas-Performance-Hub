@@ -168,11 +168,13 @@ test('AC8 import failures explain what to do', () => {
   assert.match(importMatch('<html>').problems[0], /api\.opendota\.com\/api\/matches/);
   assert.match(importMatch('{"match_id": 1, "players": [').problems[0], /cut off/);
   assert.match(importMatch('{"error":"Not Found"}').problems[0], /Check the match ID/);
-  const raw = { match_id: 5, duration: 2000, radiant_win: true, players: Array.from({ length: 10 }, (_, i) => ({ account_id: 1000 + i, player_slot: i < 5 ? i : 123 + i, hero_id: 1 })) };
+  const raw = { match_id: 5, duration: 2000, start_time: 1796000000, radiant_win: true, players: Array.from({ length: 10 }, (_, i) => ({ account_id: 1000 + i, player_slot: i < 5 ? i : 123 + i, hero_id: 1 })) };
   const r = importMatch(JSON.stringify(raw), { ourAccounts: ACC });
   assert.equal(r.ok, false); assert.match(r.problems[0], /None of the national players/);
   raw.players[0].account_id = ACC[0];
   const ok = importMatch(JSON.stringify(raw), { ourAccounts: ACC });
+  const noStart = importMatch(JSON.stringify({ ...raw, start_time: undefined }), { ourAccounts: ACC }); assert.equal(noStart.ok, false); assert.match(noStart.problems[0], /no start time/);
+  assert.match(importMatch(JSON.stringify({ ...raw, teamfights: [{}] }), { ourAccounts: ACC }).problems[0], /missing or damaged/); assert.match(importMatch('{x').problems[0], /not a complete match JSON/);
   assert.equal(ok.ok, true); assert.ok(ok.warnings.some((w) => /Request a parse/.test(w)));
 });
 

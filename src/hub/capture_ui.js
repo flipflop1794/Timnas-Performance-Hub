@@ -418,6 +418,12 @@ export function captureUi(ctx) {
       for (const [k, v] of Object.entries(p.stats)) if (q.stats[k] !== v) out.push(`${who} ${k} ${q.stats[k] ?? '—'} → ${v ?? '—'}`); });
     return out.length ? out.slice(0, 8).join('; ') + (out.length > 8 ? `; +${out.length - 8} more` : '') : 'no value changed';
   }
+  // A corrected Dota game keeps the draft that was read earlier, with the heroes and the side as they are now.
+  function keptDraft(old, rec) {
+    const turned = old.ourSide !== rec.ourSide; const other = (x) => (rec.players.find((p) => p.side !== x)?.side || x); const now = new Map(old.players.map((p, i) => [p.hero, rec.players[i]?.hero]).filter(([a, b]) => a && a !== b));
+    rec.draft = (old.draft || []).map((a) => ({ ...a, ...(turned ? { side: other(a.side) } : {}), ...(a.action === 'pick' && now.has(a.hero) ? { hero: now.get(a.hero) } : {}) })).filter((a) => a.hero);
+    rec.firstPick = old.firstPick && turned ? other(old.firstPick) : old.firstPick || '';
+  }
   // Under a saved report: its games from the screenshots or the Scrim Log form, each with a Fix button (src/hub/report_games.js).
   function reportGames(r) {
     if (!gameOf(r.title)) return '';
@@ -682,7 +688,7 @@ export function captureUi(ctx) {
   const show = (sel, block) => document.querySelector(sel)?.scrollIntoView?.({ block });
   // A hand-typed Dota game starts as Radiant; choosing Dire turns all ten rows round.
   function turnSides(id, was, now) {
-    const fid = /^cg-(.+)-our$/.exec(id)?.[1]; const pend = fid && st(fid).pending; if (!pend || pend.fromScreenshot || pend.fix || !now || now === was) return;
+    const fid = /^cg-(.+)-our$/.exec(id)?.[1]; const pend = fid && st(fid).pending; if (!pend || pend.fromScreenshot || !now || now === was) return;
     for (const [i] of pend.base.players.entries()) { const el = document.getElementById(`cg-${fid}-${i}-side`); if (el?.value) el.value = el.value === now ? was : now; }
   }
   // What is typed or tapped in a game is kept on this device at once, so a closed browser loses nothing.
@@ -788,13 +794,13 @@ export function captureUi(ctx) {
         if (fx) {
           const old = gamesOf(title).find((x) => x.id === fx.gameId);
           rec.reportId = fx.reportId; rec.supersedes = fx.gameId; rec.fixedBy = meName() || S.me; rec.source = old?.source || rec.source; rec.captureIds = old?.captureIds || []; rec.corrections = old?.corrections || [];
-          if (old && !draft) { rec.draft = old.draft || []; rec.firstPick = old.firstPick || ''; }   // a fix of the numbers keeps the draft
+          if (old && !draft && !isScrimLog(title)) keptDraft(old, rec);   // the Scrim Log builds its draft from the bans and picks on the form
           if (old && !rec.externalMatchId) rec.externalMatchId = old.externalMatchId || '';
           await put('scrim_games', rec);
           const rep = S.reports.find((r) => r.id === fx.reportId);
           const changed = old ? describeFix(old, rec) : 'values updated';
           if (rep) { const n = ctx.reportNote(rep, { text: `Game ${fx.gameNo} corrected: ${changed}`, by: meName() || S.me }); if (S.db) await S.db.collection('scrim_reports').doc(rep.id).set(n); else Object.assign(rep, n); }
-          s.pending = null; keep(fid); render(); setMsg(`capMsg-${fid}`, `Game ${fx.gameNo} fixed (${changed}). A correction note was added to the report.`, 'ok');
+          ctx.settled?.(); s.pending = null; keep(fid); render(); setMsg(`capMsg-${fid}`, `Game ${fx.gameNo} fixed (${changed}). A correction note was added to the report.`, 'ok');
           return true;
         }
         s.ready.push(rec); s.pending = null; keep(fid);
@@ -888,7 +894,7 @@ export function captureUi(ctx) {
 
   // Subscriptions (website build: the shared database; artifact build: this tab only).
   function subscribe(db) {
-    db.collection('scrim_games').onSnapshot((snap) => { S.games = snap.docs.map((x) => x.data()).filter((x) => x?.origin === 'operational'); render(); }, () => {});
+    db.collection('scrim_games').onSnapshot((snap) => { S.games = snap.docs.map((x) => x.data()).filter((x) => x?.origin === 'operational'); ctx.settled?.(); render(); }, () => {});
     db.collection('scrim_captures').onSnapshot((snap) => { S.captures = Object.fromEntries(snap.docs.map((x) => [x.id, x.data()]).filter(([, x]) => x?.origin === 'operational')); render(); }, () => {});
     db.collection('pattern_findings').onSnapshot((snap) => { S.findings = snap.docs.map((x) => x.data()).filter((x) => x?.origin === 'operational'); render(); }, () => {});
     db.collection('player_aliases').onSnapshot((snap) => { S.aliases = Object.fromEntries(snap.docs.map((x) => x.data()).filter((x) => x?.origin === 'operational' && x.title).map((x) => [x.title, x])); }, () => {});

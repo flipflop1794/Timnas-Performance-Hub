@@ -12,7 +12,7 @@ import { rosterState, ROSTER_DAYS } from './roster_check.js';
 import { loadBetween } from './load.js';
 import { backupState, NIGHTS } from './backup_state.js';
 import { isRival } from './matchday.js';
-import { shiftDay, niceDay } from './dates.js';
+import { shiftDay, niceDay, dayAt } from './dates.js';
 import { PQ_TARGET, REPORTS_A_WEEK, CARD_DAYS } from './targets.js';
 import { onTimeDays, LOOK_BACK, BY_HOUR } from './day_status.js';
 
@@ -77,7 +77,7 @@ const LIVE = {
     return { status: ok === WEEKS ? 'done' : 'part', now: L(`Weeks reached, of the last ${WEEKS}: ${ok}. ${now.n ? `Last 7 days: ${pc}% of the sessions.` : 'No session in the last 7 days.'}`, `Minggu yang tercapai, dari ${WEEKS} minggu terakhir: ${ok}. ${now.n ? `7 hari terakhir: ${pc}% dari semua sesi.` : 'Belum ada sesi dalam 7 hari terakhir.'}`) };
   },
   13: (s, asOf) => {
-    const W = weeksBack(asOf).map((w) => practiceQuality(seaTitles(), s, w.to, 7));
+    const W = weeksBack(asOf).map((w) => practiceQuality(seaTitles(), s, w.to, 7, asOf));
     const rows = seaTitles().map((title, i) => ({ title, weeks: W.filter((w) => w[i].score != null && !w[i].lowSample && w[i].score >= PQ_TARGET).length }));
     return { status: rows.length && rows.every((r) => r.weeks === WEEKS) ? 'done' : 'part', now: L(`Weeks at ${PQ_TARGET} or more, of the last ${WEEKS}: ${perTitle(rows)}.`, `Minggu dengan nilai ${PQ_TARGET} atau lebih, dari ${WEEKS} minggu terakhir: ${perTitle(rows)}.`) };
   },
@@ -85,7 +85,7 @@ const LIVE = {
     const e = nextEvent(asOf); if (!e) return { status: 'part', now: L('No event with confirmed days is on the calendar.', 'Belum ada event dengan tanggal pasti di kalender.') };
     const ms = s.matches.filter((m) => m.date >= e.start && m.date <= (e.end || e.start) && isRival(m.opponent));
     if (!ms.length) return { status: 'part', now: L(`No match with a known opponent yet for ${e.name}.`, `Belum ada pertandingan dengan lawan yang sudah diketahui untuk ${e.name}.`) };
-    const ok = ms.filter((m) => { const c = s.cards[`${m.title}|${m.opponent}`]; return c?.status === 'approved' && String(c.approvedAt || '').slice(0, 10) <= shiftDay(m.date, -CARD_DAYS) && c.approvedAt; }).length;
+    const ok = ms.filter((m) => { const c = s.cards[`${m.title}|${m.opponent}`]; return c?.status === 'approved' && dayAt(c.approvedAt) <= shiftDay(m.date, -CARD_DAYS) && c.approvedAt; }).length;
     return { status: ok === ms.length ? 'done' : 'part', now: L(`${e.name}: a card on time for ${ok} of ${ms.length} matches.`, `${e.name}: kartu tepat waktu untuk ${ok} dari ${ms.length} pertandingan.`) };
   },
   19: (s, asOf) => {
@@ -94,7 +94,7 @@ const LIVE = {
   },
   20: (s, asOf) => {
     const e = playedEvents(asOf)[0]; if (!e) return { status: 'none', now: L('No event has been played yet.', 'Belum ada event yang selesai.') };
-    const B = reviewBoard(e, s.reviews, e.titles, asOf); const onTime = B.rows.filter((r) => r.state === 'done' && String(r.rec.doneAt || '').slice(0, 10) <= B.due).length;
+    const B = reviewBoard(e, s.reviews, e.titles, asOf); const onTime = B.rows.filter((r) => r.state === 'done' && dayAt(r.rec.doneAt) <= B.due).length;
     return { status: onTime === B.total ? 'done' : 'part', now: L(`${e.name}: ${B.done} of ${B.total} teams have written theirs, due ${niceDay(B.due, 'en', asOf)}.`, `${e.name}: ${B.done} dari ${B.total} tim sudah menulis, batas ${niceDay(B.due, 'id', asOf)}.`) };
   },
 };

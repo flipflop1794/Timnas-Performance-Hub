@@ -3,7 +3,7 @@
 // AI may write a first version, a person always publishes. Team level only: no athlete's wellbeing, no win chances.
 import { weekDays, weekStatus } from './week_check.js';
 import { GAME_SPEC, lastResults, reportSummary } from './reports.js';
-import { practiceQuality } from './practice_quality.js';
+import { titleQuality } from './practice_quality.js';
 import { daysUntil, nextEvent } from './season.js';
 import { localDay, niceDay, niceRange, shiftDay } from './dates.js';
 
@@ -22,7 +22,8 @@ export const briefOf = (briefs, weekEnding) => (briefs || []).filter((b) => b.st
 
 const full = (state) => ({ titles: [], reports: [], scrims: [], cycle: [], matches: [], cards: {}, reviews: [], rosterChecks: [], rosters: {}, on: {}, ...state });
 export function weekFigures(state, weekEnding, today = localDay()) {
-  const s = full(state); const asOf = weekEnding < today ? weekEnding : today; const pq = practiceQuality(s.titles, s, asOf, 7);
+  const s = full(state); const asOf = weekEnding < today ? weekEnding : today; // The week's own days, Monday to now, like the results beside it; compared with the whole week before.
+  const mon = shiftDay(weekEnding, -6); const pq = s.titles.map((t) => { const now = titleQuality(t, s, mon, asOf, today); const prev = titleQuality(t, s, shiftDay(mon, -7), shiftDay(mon, -1), today); return { ...now, change: now.score != null && prev.score != null && !now.lowSample && !prev.lowSample ? now.score - prev.score : null }; });
   return s.titles.map((title) => {
     const sm = reportSummary(s.reports, title, weekEnding); const q = pq.find((r) => r.title === title); const mode = GAME_SPEC[title].mode;
     const next = s.matches.filter((m) => m.title === title && m.date > weekEnding && !m.result).sort((a, b) => a.date.localeCompare(b.date))[0];

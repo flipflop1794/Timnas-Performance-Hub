@@ -65,10 +65,11 @@ export function focusMark(doc) {
   const safe = (v) => String(v).replace(/["\\]/g, '\\$&');
   const data = [...a.attributes].filter((x) => x.name === 'href' || x.name === 'for' || x.name.startsWith('data-')).map((x) => `[${x.name}="${safe(x.value)}"]`).join('');
   const sel = a.id ? `[id="${safe(a.id)}"]` : a.tagName.toLowerCase() + data;
-  return { sel, i: [...doc.querySelectorAll(sel)].indexOf(a), panel: [...doc.querySelectorAll('#main .panel')].indexOf(a.closest('.panel')) };
+  return { title: a.matches('#main h1,#main [aria-level="1"]'), sel, i: [...doc.querySelectorAll(sel)].indexOf(a), panel: [...doc.querySelectorAll('#main .panel')].indexOf(a.closest('.panel')) };
 }
 export function focusBack(doc, mark) {
   if (!mark || (doc.activeElement && doc.activeElement !== doc.body)) return;
+  if (mark.title) { toTitle(doc.querySelector('#main [aria-level="1"],#main h1')); return; }   // a page that was just opened and drawn again as its data came in
   const same = doc.querySelectorAll(mark.sel)[mark.i]; const panel = mark.panel >= 0 ? doc.querySelectorAll('#main .panel')[mark.panel] : null;
   if (same) same.focus({ preventScroll: true }); else if (panel) { panel.tabIndex = -1; panel.focus({ preventScroll: true }); }
 }

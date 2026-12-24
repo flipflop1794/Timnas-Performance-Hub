@@ -54,6 +54,11 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 | 14 | Camp answers: tapping a team brings its form into view | Pelatnas |
 | 17 | The weekly summary shows every column on tablets and small laptops; "Next match" was cut off there | Weekly summary |
 | 14 | Nothing is cut off on the narrowest phones (320 px) or when zoomed in: attendance, effort choices, camp calendar | Pelatnas, scrim report |
+| 17 | A corrected game moves the score of its report on every page; corrected bans, picks and sides are stored; a report moved to another day or partner takes its games and its daily session along | Scrim reports, all team pages |
+| 17 | The PUBG match log refuses impossible values, accepts files from an Indonesian Excel, and counts a match once even when it is sent in twice or is also in the report | PUBG Mobile |
+| 17 | Days follow the team's clock (WIB) also before 07:00, and a Sunday session that was not held counts in the week's practice quality | Calendar, draft room, support, weekly summary |
+| 17 | OpenDota: clear words when a file is damaged, and the pasted text stays after a refusal | Dota 2 |
+| 17 | More than a thousand records: each arrives exactly once | Everywhere |
 
 ## Put it live (needs the go-ahead)
 Run `20261223120000_event_reviews.sql`, then `20261224010000_day_status.sql`, then merge to `main`.

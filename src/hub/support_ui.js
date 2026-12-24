@@ -9,6 +9,7 @@ import { JOBS, DISCS, DISC_LABEL, ASK, RESPONSES, SESSIONS, SESSION_LABEL, follo
 import { countdown } from '../core/season.js';
 import { playersOf, coachesOf, fullName } from '../core/people.js';
 import { historyOf } from '../core/history.js';
+import { dayAt } from '../core/dates.js';
 import { POINTS, bodySvg, pointLabel, painText, painCounts } from '../core/painmap.js';
 import { streak, supportBadges, newlyEarned } from '../core/streaks.js';
 
@@ -326,7 +327,7 @@ export function supportUi(ctx) {
       const x = d === 'physio' && s.vasN ? T(` · pain −${s.vasDrop}, better ${s.better}/${s.responded}`, ` · nyeri −${s.vasDrop}, membaik ${s.better}/${s.responded}`) : d === 'psych' && s.formal + s.informal ? ` · formal ${s.formal} / informal ${s.informal}` : '';
       return `<li><b>${esc(DISC_LABEL[d])}</b> <span class="note" data-no-tr>${esc(T(`${b.reports} report${b.reports === 1 ? "" : "s"} · ${b.athletes} athlete${b.athletes === 1 ? "" : "s"}${x}`, `${b.reports} laporan · ${b.athletes} atlet${x}`))}</span></li>`; };
     const roles = DISCS.filter((d) => cur.byDisc[d].reports);
-    const edits = U.hist.filter((h) => String(h.at).slice(0, 10) >= w.from && String(h.at).slice(0, 10) <= w.to).map((h) => ({ h, r: U.reports.find((x) => x.id === h.record_id) })).filter((x) => x.r);
+    const edits = U.hist.filter((h) => dayAt(h.at) >= w.from && dayAt(h.at) <= w.to).map((h) => ({ h, r: U.reports.find((x) => x.id === h.record_id) })).filter((x) => x.r);
     return `<div class="panel sw">${weekNav(w, off)}
       <div class="sw-kpis" data-no-tr>${kpi(T('Reports', 'Laporan'), cur.reports, prev.reports)}${kpi(T('Athletes', 'Atlet'), cur.seen, prev.seen)}${kpi(T('Follow-ups', 'Tindak lanjut'), cur.followUps, prev.followUps)}</div><p class="note sw-vs" data-no-tr>${esc(T('Small numbers: change from the week before.', 'Angka kecil: perubahan dari minggu lalu.'))}</p>
       <div class="h3 sw-rh" data-no-tr>${esc(off === 0 ? T('Team support this week', 'Tim pendukung minggu ini') : T('Team support that week', 'Tim pendukung minggu itu'))}</div>

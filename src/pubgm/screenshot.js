@@ -2,9 +2,9 @@
 // proposal the coach checks, then rows of the existing match log (one per team per match, MATCH_COLUMNS),
 // so the PUBG Mobile analysis, Trends and the scrim report's points fill without pasting a CSV.
 // The AI's answer is never trusted: every value is range-checked and flagged for the coach.
-import { validateMatches } from './scoring.js';
+import { validateMatches, MAPS } from './scoring.js';
 
-export const MAPS = ['Erangel', 'Miramar', 'Sanhok', 'Vikendi', 'Livik', 'Rondo', 'Karakin', 'Nusa'];
+export { MAPS };
 const num = (v, lo, hi) => { const n = Number(v); return v == null || v === '' || !Number.isFinite(n) || n < lo || n > hi ? null : Math.round(n); };
 const mapOf = (s) => MAPS.find((m) => m.toLowerCase() === String(s || '').trim().toLowerCase()) || '';
 

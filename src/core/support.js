@@ -3,7 +3,7 @@
 // Health data stays with the author, Coach Donny (readiness owner), the Head Coach and admins (database rules);
 // everyone else sees counts only (summarize() on the names-free rows from support_summary()).
 import { hasContactNumber } from './pii.js';
-import { localDay, shiftDay } from './dates.js';
+import { localDay, shiftDay, dayAt } from './dates.js';
 import { person } from './people.js';
 import { cleanPain, painText } from './painmap.js';
 
@@ -301,7 +301,7 @@ export function myRecap(reports, by, week) {
     const inW = mine.filter((r) => r.date >= from && r.date <= to); const rows = inW.flatMap((r) => r.rows.map((x) => ({ ...x, disc: r.discipline })));
     const who = {}; for (const x of rows) { const name = x.athlete || x.athleteSeen || ''; if (!name) continue; const k = `${x.title || ''}|${name}`; (who[k] ||= { athlete: name, title: x.title || '', n: 0 }).n++; }
     const teams = {}; for (const a of Object.values(who)) teams[a.title || 'Other'] = (teams[a.title || 'Other'] || 0) + 1;
-    const closed = mine.flatMap((r) => r.rows).filter((x) => x.fuDone && String(x.fuDone.at).slice(0, 10) >= from && String(x.fuDone.at).slice(0, 10) <= to).length;
+    const closed = mine.flatMap((r) => r.rows).filter((x) => x.fuDone && dayAt(x.fuDone.at) >= from && dayAt(x.fuDone.at) <= to).length;
     const s = summarize(anonymise(inW, from, to));
     return { reports: inW.length, days: new Set(inW.map((r) => r.date)).size, athletes: Object.keys(who).length, visits: rows.filter((x) => x.athlete || x.athleteSeen).length,
       followUps: rows.filter((x) => followText(x.followUp)).length, closed, teams, regulars: Object.values(who).filter((a) => a.n >= 2).sort((a, b) => b.n - a.n),

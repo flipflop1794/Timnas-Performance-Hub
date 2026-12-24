@@ -5,6 +5,7 @@ import { heroesFor } from './capture_ui.js';
 import { latestGames } from '../core/capture.js';
 import { fieldOf } from '../core/workspace.js';
 import { owner, TITLES as WEC_TITLES } from '../core/staff.js';
+import { dayAt } from '../core/dates.js';
 import * as D from '../core/draftroom.js';
 import { heroKey, heroPic } from './hero_pic.js';
 import { COLL } from './draft_records.js';
@@ -65,7 +66,7 @@ export function draftRoomUi(ctx) {
     const m = running(title);
     const past = mine('mocks', title).filter((x) => x.status === 'done').sort((a, b) => String(b.finishedAt).localeCompare(String(a.finishedAt))).slice(0, 8);
     const pastHtml = `<div class="panel"><h2>Recent mock drafts</h2>${past.length ? `<div class="tw"><table><thead><tr><th>When</th><th>Side</th><th>Opponent</th><th>Our picks</th><th class="n">Over time</th><th>Result</th></tr></thead><tbody>${past.map((x) => {
-      const st = D.mockState(x); return `<tr><td>${esc(String(x.finishedAt).slice(0, 10))}</td><td data-no-tr>${esc(cap(x.ourSide))}</td><td>${esc(x.opponent || '—')}${x.standInFor ? ` <span class="note">(stand-in for ${esc(x.standInFor)})</span>` : ''}</td><td><span class="hns">${st.picks[x.ourSide].map(hn).join('')}</span></td><td class="n">${x.overSteps || 0}</td><td data-no-tr>${esc(RESULT[x.result]?.[S.lang === 'id' ? 1 : 0] || '—')}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">No mock draft yet.</p>'}</div>`;
+      const st = D.mockState(x); return `<tr><td>${esc(dayAt(x.finishedAt))}</td><td data-no-tr>${esc(cap(x.ourSide))}</td><td>${esc(x.opponent || '—')}${x.standInFor ? ` <span class="note">(stand-in for ${esc(x.standInFor)})</span>` : ''}</td><td><span class="hns">${st.picks[x.ourSide].map(hn).join('')}</span></td><td class="n">${x.overSteps || 0}</td><td data-no-tr>${esc(RESULT[x.result]?.[S.lang === 'id' ? 1 : 0] || '—')}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">No mock draft yet.</p>'}</div>`;
     if (!m) {
       return `<div class="panel"><h2>Start a mock draft</h2>
         <div class="grid3"><label class="field" for="drSide">Our side<select id="drSide"><option value="blue">Blue (first ban, first pick)</option><option value="red">Red</option></select></label>
@@ -114,7 +115,7 @@ export function draftRoomUi(ctx) {
     const v = (k) => esc(book ? (Array.isArray(book[k]) ? book[k].join(', ') : book[k]) : '');
     return `<div class="panel"><h2>Draft book</h2>
       <div class="toolbar"><label class="field" for="drBookOpp">Opponent<select id="drBookOpp" data-dr-bookopp="${esc(title)}">${[...new Set([...opponents(title), ...all.map((b) => b.opponent)])].map((n) => `<option ${n === opp ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-        ${book ? `${tag(book.status === 'approved' ? 's-done' : 's-proposed', book.status === 'approved' ? `approved by ${book.approvedBy}` : 'draft')} <span class="note">v${book.version} · ${esc(book.updatedBy)} · ${esc(String(book.updatedAt).slice(0, 10))}</span>` : '<span class="note">No book for this opponent yet.</span>'}</div>
+        ${book ? `${tag(book.status === 'approved' ? 's-done' : 's-proposed', book.status === 'approved' ? `approved by ${book.approvedBy}` : 'draft')} <span class="note">v${book.version} · ${esc(book.updatedBy)} · ${esc(dayAt(book.updatedAt))}</span>` : '<span class="note">No book for this opponent yet.</span>'}</div>
       ${datalist('drBookHeroes', title)}
       <div class="grid3"><label class="field" for="drBans">Ban list (comma separated)<input id="drBans" list="drBookHeroes" value="${v('bans')}"></label>
         <label class="field" for="drProtect">Protect (do not let them have)<input id="drProtect" value="${v('protect')}"></label>
@@ -128,7 +129,7 @@ export function draftRoomUi(ctx) {
           : `<label class="field" for="drApprover">Approver<select id="drApprover">${ap.map((n) => `<option>${esc(n)}</option>`).join('')}</select></label><button class="btn" data-dr-approve="${esc(title)}">Approve this version</button>`) : ''}
         <span class="msg" id="msg-dr-book" role="status"></span></div>
       <p class="note">Approval: ${HUB_USER ? 'the Head Coach or an assistant coach' : esc(ap.join(', '))}; not the writer of the version. The approved book is shown on the opponent card and the match-day runbook (90 minutes before).</p>
-      ${book?.history?.length ? `<details><summary class="btn ghost">Earlier versions (${book.history.length})</summary><ul class="plain">${book.history.slice().reverse().map((h) => `<li>v${h.version} · ${esc(h.by)} · ${esc(String(h.at).slice(0, 10))} · bans ${esc((h.bans || []).join(', ') || '—')}${h.status === 'approved' ? ` ${tag('s-done', 'was approved')}` : ''}</li>`).join('')}</ul></details>` : ''}</div>
+      ${book?.history?.length ? `<details><summary class="btn ghost">Earlier versions (${book.history.length})</summary><ul class="plain">${book.history.slice().reverse().map((h) => `<li>v${h.version} · ${esc(h.by)} · ${esc(dayAt(h.at))} · bans ${esc((h.bans || []).join(', ') || '—')}${h.status === 'approved' ? ` ${tag('s-done', 'was approved')}` : ''}</li>`).join('')}</ul></details>` : ''}</div>
       <div class="panel"><h2>All books — ${esc(title)}</h2>${all.length ? `<ul class="plain">${all.map((b) => `<li><b>${esc(b.opponent)}</b> v${b.version} ${tag(b.status === 'approved' ? 's-done' : 's-proposed', b.status)} <span class="note">bans ${esc(b.bans.join(', ') || '—')}</span></li>`).join('')}</ul>` : '<p class="empty">None yet.</p>'}</div>`;
   }
 

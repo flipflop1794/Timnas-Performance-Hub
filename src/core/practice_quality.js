@@ -26,11 +26,11 @@ export const MIN_SESSIONS = 3;
 const wibDay = (iso) => (iso ? new Date(Date.parse(iso) + 7 * 3600000).toISOString().slice(0, 10) : '');
 const share = (hit, n) => (n ? { value: hit / n, hit, n } : null);
 
-export function titleQuality(title, { scrims = [], reports = [], cycle = [] }, from, to) {
+export function titleQuality(title, { scrims = [], reports = [], cycle = [] }, from, to, today = to) {
   const inWin = (d) => d >= from && d <= to;
   const mine = scrims.filter((s) => s.title === title && s.origin !== 'demo');
   const reps = reports.filter((r) => r.title === title && inWin(r.date));
-  const due = mine.filter((s) => inWin(s.date) && s.date < to);                      // sessions that should have happened
+  const due = mine.filter((s) => inWin(s.date) && s.date < today);                   // sessions that should have happened; in a week that is over, its last day counts too
   const held = mine.filter((s) => s.status === 'done' && inWin(s.date));
   const reportFor = new Set(reports.filter((r) => r.scrimId).map((r) => r.scrimId));
   const filed = [
@@ -38,7 +38,7 @@ export function titleQuality(title, { scrims = [], reports = [], cycle = [] }, f
     // A daily report made from a scrim report (V1.16 one form) is the same filing: counted once, as the report.
     ...held.filter((s) => s.dailyReport && !s.dailyReport.fromReport).map((s) => ({ date: s.date, at: s.dailyReport.filedAt })),
   ];
-  const fu = mine.filter((s) => s.followUp && inWin(s.followUp.due) && s.followUp.due < to);
+  const fu = mine.filter((s) => s.followUp && inWin(s.followUp.due) && s.followUp.due < today);
   const props = cycle.filter((o) => o.title === title && inWin(wibDay(o.createdAt)));
   const parts = {
     planKept: share(due.filter((s) => s.status === 'done').length, due.length),   // cancelled or never closed = not held
@@ -60,12 +60,12 @@ export function titleQuality(title, { scrims = [], reports = [], cycle = [] }, f
 }
 
 // One row per title for the window ending `asOf` (inclusive), with the previous window for comparison.
-export function practiceQuality(titles, data, asOf, windowDays = 7) {
+export function practiceQuality(titles, data, asOf, windowDays = 7, today = asOf) {
   const from = shiftDay(asOf, -(windowDays - 1));
   const prevTo = shiftDay(from, -1); const prevFrom = shiftDay(prevTo, -(windowDays - 1));
   return titles.map((title) => {
-    const now = titleQuality(title, data, from, asOf);
-    const prev = titleQuality(title, data, prevFrom, prevTo);
+    const now = titleQuality(title, data, from, asOf, today);
+    const prev = titleQuality(title, data, prevFrom, prevTo, today);
     const change = now.score != null && prev.score != null && !now.lowSample && !prev.lowSample ? now.score - prev.score : null;
     return { ...now, prevScore: prev.score, change, from, to: asOf };
   });
