@@ -5,12 +5,13 @@
 //    before / after when a coach edits an AI draft. These records are what later team preferences and quality
 //    reports are built from. Kept with the scouting notes (kind "ai_feedback"): no database change.
 import { localDay } from './dates.js';
+import { noCodes } from './ai_check.js';
 import { hasContactNumber } from './pii.js';
 
 const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ');
 const NUM = /\d+(?:[.,]\d+)?/g;
-export const numbersIn = (x) => new Set(JSON.stringify(x ?? '').match(NUM) || []);
-export const numbersOk = (text, allowed) => (String(text || '').match(NUM) || []).every((n) => allowed.has(n));
+export const numbersIn = (x) => new Set(noCodes(JSON.stringify(x ?? '')).match(NUM) || []);
+export const numbersOk = (text, allowed) => (noCodes(text).match(NUM) || []).every((n) => allowed.has(n));
 // Keep a cited line only if it cites at least one known id and all its numbers are in the material.
 export function grounded(lines, { allowed, ids }) {
   const kept = []; let dropped = 0;

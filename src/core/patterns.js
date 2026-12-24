@@ -7,6 +7,7 @@
 // Findings are suggestions: a coach marks each useful / already known / wrong, and may promote a
 // useful one into a coaching-cycle proposal.
 import { STAT_DEFS } from './capture.js';
+import { numbersIn } from './ai_check.js';
 import { LIMITS, FINDING_KINDS } from '../../supabase/functions/_shared/scrim_spec.js';
 
 export const MIN_SAMPLE = 5;                       // fewer games in a split = "low sample"
@@ -81,7 +82,6 @@ export function facts(games, ctx = {}) {
 
 // The numbers a fact carries, as strings, so a finding's numbers can be checked against them.
 const FACT_NUMS = ['n', 'won', 'lost', 'winRate', 'count', 'share', 'kills', 'deaths', 'assists', 'deathsInWins', 'deathsInLosses'];
-const numbersIn = (text) => (String(text).match(/\d+(?:[.,]\d+)?/g) || []).map((x) => x.replace(',', '.'));
 // Numbers that are labels, not claims (game lengths in a bucket name, years, "5v5").
 const factNumbers = (f) => new Set([...FACT_NUMS.map((k) => f[k]).filter((v) => v != null).map((v) => String(v)), ...numbersIn(f.label), ...numbersIn(f.id)]);
 
@@ -103,8 +103,9 @@ export function checkFindings(raw, factList, { reportIds = [], earlier = [] } = 
     const text = `${x.claim} ${typeof x.why_it_matters === 'string' ? x.why_it_matters : ''}`;
     if (!cited.length) { dropped.push({ claim: x.claim, why: 'cites no fact the hub computed' }); continue; }
     const allowed = new Set(cited.flatMap((id) => [...factNumbers(byId.get(id))]));
-    for (const id of reportIds) for (const n of numbersIn(id)) allowed.add(n);
-    const stray = numbersIn(text).filter((n) => !allowed.has(n) && !allowed.has(String(Number(n))));
+    // A report may be named by its whole code; the digits inside a code (they end in random characters) back up no claim.
+    const said = reportIds.reduce((t, id) => (id ? t.split(id).join(' ') : t), text);
+    const stray = numbersIn(said).filter((n) => !allowed.has(n) && !allowed.has(String(Number(n))));
     if (stray.length) { dropped.push({ claim: x.claim, why: `uses numbers not in the cited facts (${stray.join(', ')})` }); continue; }
     const fs = cited.map((id) => byId.get(id));
     if (x.kind === 'problem' && fs.every((f) => f.lowSample)) { dropped.push({ claim: x.claim, why: 'a problem resting only on low-sample facts' }); continue; }

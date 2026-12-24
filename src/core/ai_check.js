@@ -2,7 +2,10 @@
 // checked here before a coach sees it; a line with a number that is not in the material is marked
 // (and left out of anything published) instead of trusted.
 const NUM = /\d+(?:[.,]\d+)?/g;
-export const numbersIn = (text) => (String(text ?? '').match(NUM) || []).map((x) => x.replace(',', '.'));
+// A record's code (RP-20261224-90ab) ends in random characters: its digits back up no claim, so they are not numbers.
+const CODE = /\b[A-Z]{1,4}-(?:\d{8,14}|[0-9a-z]{8})-[0-9a-z]{2,}(?:-[0-9a-z]+)*\b/g;
+export const noCodes = (text) => String(text ?? '').replace(CODE, ' ');
+export const numbersIn = (text) => (noCodes(text).match(NUM) || []).map((x) => x.replace(',', '.'));
 
 // Every number that appears anywhere in the material (values and inside text), as strings.
 export function allowedNumbers(material) {

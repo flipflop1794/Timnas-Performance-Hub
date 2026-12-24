@@ -8,6 +8,7 @@ import { partnerPlan } from './analyst.js';
 import { numbersIn, numbersOk } from './ai_feedback.js';
 import { materialIds } from './scouting.js';
 import { localDay } from './dates.js';
+import { noCodes } from './ai_check.js';
 
 export const BRAIN_MAX = 30;            // messages per session (cost cap)
 export const BRAIN_PURPOSES = ['plan', 'opponent'];
@@ -34,7 +35,7 @@ export function checkReply(raw, material, history = []) {
   const ids = materialIds(material);
   const allowed = new Set([...numbersIn(material), ...numbersIn(history.map((h) => h.text))]);
   const reply = String(raw?.reply || '').trim();
-  const unverified = [...new Set((reply.match(/\d+(?:[.,]\d+)?/g) || []).filter((n) => !allowed.has(n)))];
+  const unverified = [...new Set((noCodes(reply).match(/\d+(?:[.,]\d+)?/g) || []).filter((n) => !allowed.has(n)))];
   const suggestions = (raw?.suggestions || []).filter((s) => ['session', 'proposal', 'note'].includes(s.kind) && (s.sources || []).some((x) => ids.has(x)) && numbersOk(`${s.title} ${s.detail}`, allowed)).slice(0, 3);
   return { reply, sources: (raw?.sources || []).filter((x) => ids.has(x)), follow_ups: (raw?.follow_ups || []).slice(0, 3).map(String), suggestions,
     unverified, droppedSuggestions: (raw?.suggestions || []).length - suggestions.length };
