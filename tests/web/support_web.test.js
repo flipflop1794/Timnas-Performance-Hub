@@ -51,6 +51,8 @@ test('support staff: paste from WhatsApp → AI fills the form → save; Donny r
   const dewi = await open(B, 'dewi', '');
   assert.equal(dewi.w.location.hash, '#support', 'a support-only account lands on its page');
   assert.doesNotMatch(dewi.nav(), /MLBB|Dota 2|Competitors|Staff/); assert.match(dewi.text(), /Daily report — Physio \(women\)/);
+  // V1.65: rarely needed parts are folded; the WhatsApp box is open while the AI can read it.
+  assert.equal(dewi.d.getElementById('sR-0-seen').closest('details').open, false); assert.equal(dewi.d.getElementById('supGDid').closest('details').open, false); assert.equal(dewi.d.getElementById('supPaste').closest('details').open, true);
   dewi.set('supPaste', 'Selamat malam, izin melaporkan kegiatan Fisioterapi ...');
   dewi.d.querySelector('[data-sup-parse]').click();
   await dewi.wait(() => dewi.d.getElementById('sR-1-athlete'));

@@ -83,11 +83,11 @@ export function supportUi(ctx) {
   function form() {
     const d = draft(); const disc = d.discipline; const A = ASK[disc] || ASK.physical; const R = roster(); const phys = disc === 'physio' && (isPhysio() || !!d.editing); const psy = disc === 'psych';
     const opts = (r) => `<option value=""></option>${Object.entries(R).filter(([, xs]) => xs.length).map(([t, xs]) => `<optgroup label="${esc(t)}">${xs.map((x) => `<option value="${esc(`${t}|${x}`)}" ${r.athlete === x && r.title === t ? 'selected' : ''} data-no-tr>${esc(x)}</option>`).join('')}</optgroup>`).join('')}`;
-    const ta = (id, label, v, rows = 3) => `<label class="field" for="${id}">${label}<textarea rows="${rows}" id="${id}">${esc(v)}</textarea></label>`;
+    const ta = (id, label, v, rows = 2) => `<label class="field" for="${id}">${label}<textarea rows="${rows}" id="${id}">${esc(v)}</textarea></label>`;
     const row = (r, i) => `<div class="srow-card"><div class="srow-head"><b>Athlete ${i + 1}</b><button type="button" class="linkbtn" data-sup-del="${i}">Remove</button></div>
       <div class="srow${psy ? ' srow5' : ''}">
         <div><label class="field" for="sR-${i}-athlete">Athlete<select id="sR-${i}-athlete">${opts(r)}</select></label>
-          <label class="field" for="sR-${i}-seen">Not in the list? Name and team<input type="text" id="sR-${i}-seen" value="${esc(r.athlete ? '' : r.athleteSeen)}" placeholder="Budi (CS2)"></label>
+          <details class="more sup-seen" ${!r.athlete && r.athleteSeen ? 'open' : ''}><summary>Not in the list?</summary><label class="field" for="sR-${i}-seen">Name and team<input type="text" id="sR-${i}-seen" value="${esc(r.athlete ? '' : r.athleteSeen)}" placeholder="Budi (CS2)"></label></details>
           ${psy ? `<label class="field" for="sR-${i}-session">Session<select id="sR-${i}-session"><option value=""></option>${SESSIONS.map((x) => `<option value="${x}" ${r.session === x ? 'selected' : ''}>${esc(SESSION_LABEL[x])}</option>`).join('')}</select></label>` : ''}</div>
         <div>${ta(`sR-${i}-did`, esc(A.did), r.did)}</div><div>${ta(`sR-${i}-found`, esc(A.found), r.found)}</div>${psy ? `<div>${ta(`sR-${i}-prog`, 'Prognosis', r.prognosis || '')}</div>` : ''}<div>${ta(`sR-${i}-fu`, esc(A.follow), followText(r.followUp))}</div>
       </div>
@@ -96,8 +96,8 @@ export function supportUi(ctx) {
           <label class="field" for="sR-${i}-vb">VAS before (0–10)<input type="number" min="0" max="10" inputmode="numeric" id="sR-${i}-vb" value="${esc(r.vasBefore ?? '')}"></label>
           <label class="field" for="sR-${i}-va">VAS after (0–10)<input type="number" min="0" max="10" inputmode="numeric" id="sR-${i}-va" value="${esc(r.vasAfter ?? '')}"></label>${painPick(r, i)}` : ''}
         ${phys || disc === 'medic' ? `<label class="field" for="sR-${i}-response">Athlete response<select id="sR-${i}-response"><option value=""></option>${RESPONSES.map((x) => `<option value="${x}" ${r.response === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>` : ''}
-        <label class="field"><span><input type="checkbox" id="sR-${i}-nt" ${r.notify ? 'checked' : ''}> Tell the coach (no diagnosis)</span></label>
-        <label class="field wide" for="sR-${i}-ntx">Line for the coach, if ticked<input type="text" id="sR-${i}-ntx" maxlength="200" value="${esc(r.notifyText)}" placeholder="e.g. Check with the physio first"></label>
+        <label class="field sup-nt"><span><input type="checkbox" id="sR-${i}-nt" ${r.notify ? 'checked' : ''}> Tell the coach (no diagnosis)</span></label>
+        <label class="field wide sup-ntx" for="sR-${i}-ntx">Line for the coach<input type="text" id="sR-${i}-ntx" maxlength="200" value="${esc(r.notifyText)}" placeholder="e.g. Check with the physio first"></label>
       </div></div>`;
     const G = d.group || blankGroup(); const RA = athletes();
     const painPick = (r, i) => { const on = new Set((r.pain || []).map((x) => x.p)); return `<div class="pm-field"><b>Pain map</b> <span class="note">Tap the painful spots on the front or back, then give each a pain score (0–10).</span>
@@ -112,22 +112,23 @@ export function supportUi(ctx) {
       <div class="srow srow3">${ta('supGpDid', esc(A.did), G.did, 2)}${ta('supGpFound', esc(A.found), G.found, 2)}${ta('supGpFu', 'Follow-up for all of them', followText(G.followUp), 2)}</div>
       ${phys ? `<label class="field" for="supGpRegion">Body region<input type="text" id="supGpRegion" value="${esc(G.region)}"></label>` : ''}
       <div class="toolbar"><span class="note">Selected:</span> <b id="supGpN">${groupCount(G)}</b><button class="btn primary" type="button" data-sup-gadd="1">Add to the report</button><span class="msg" id="supGpMsg" role="status"></span></div></details>`;
+    const aiReads = !!(FEAT.ai && FEAT.supportAi && PLATFORM?.ai); const gen = d.general.did || d.general.found || d.general.teams.length;
     const users = (() => { try { return usersOfDay(supportReport({ ...d, by: me() || 'x', asOf: today() })).text; } catch { return ''; } })();
     return `<div class="panel" id="supForm"><h2>${d.editing ? 'Edit report' : 'Daily report'}${job() ? ` — ${esc(JOBS[job()].label)}` : ''}</h2>
       ${d.editing ? `<p class="note draftnote">Editing the report of ${esc(d.editing.date || d.date)}. Saving keeps the old version in the edit history (who, what, date and time). <button type="button" class="linkbtn" data-sup-clear="1">Cancel editing</button></p>` : ''}
       <p class="note">Each athlete in one row: what was done, findings, follow-up. Only you, Coach Donny, the Head Coach and admins read the details${disc === 'psych' ? '' : '; the coach only gets the line you tick'}.</p>
       <div class="form"><label class="field" for="supDate">Date<input type="date" id="supDate" value="${esc(d.date)}" max="${today()}"></label>
         ${job() ? '' : `<label class="field" for="supDisc">Your role<select id="supDisc"><option value=""></option>${DISCS.filter((x) => x !== 'physio' || isPhysio()).map((x) => `<option value="${x}" ${disc === x ? 'selected' : ''}>${esc(DISC_LABEL[x])}</option>`).join('')}</select></label>`}</div>
-      ${d.editing ? '' : `<details class="capdump" ${d.rows.some((r) => r.found || r.did) ? '' : 'open'}><summary>Paste from WhatsApp: the AI fills the form</summary>
+      ${d.editing ? '' : `<details class="capdump" ${!aiReads || d.rows.some((r) => r.found || r.did) ? '' : 'open'}><summary>Paste from WhatsApp: the AI fills the form</summary>
         <p class="note">Paste the message you send to the group. The AI only moves your own words into the fields; check them, then save. The text is sent to the AI service to be read.</p>
-        <label class="field" for="supPaste">Your WhatsApp report<textarea id="supPaste" rows="6">${esc(d.paste || '')}</textarea></label>
-        <div class="toolbar">${FEAT.ai && FEAT.supportAi && PLATFORM?.ai ? '<button class="btn" type="button" data-sup-parse="1">Fill the form (AI)</button>' : '<span class="note">AI reading switches on with the next AI update; type the form below meanwhile.</span>'}<span class="msg" id="supPMsg" role="status"></span></div></details>`}
+        <label class="field" for="supPaste">Your WhatsApp report<textarea id="supPaste" rows="4">${esc(d.paste || '')}</textarea></label>
+        <div class="toolbar">${aiReads ? '<button class="btn" type="button" data-sup-parse="1">Fill the form (AI)</button>' : '<span class="note">AI reading switches on with the next AI update; type the form below meanwhile.</span>'}<span class="msg" id="supPMsg" role="status"></span></div></details>`}
       ${d.editing ? '' : carryOver()}
       ${disc ? `${d.editing ? '' : group}${d.rows.map(row).join('')}<div class="toolbar"><button class="btn" type="button" data-sup-add="1">+ Add athlete</button></div>
-      <div class="h3">For a whole team or the session (optional)</div>
+      <details class="more" ${gen ? 'open' : ''}><summary>For a whole team or the session (optional)</summary>
       <div class="form"><label class="field wide" for="supGDid">What was done<textarea rows="2" id="supGDid">${esc(d.general.did)}</textarea></label>
         <label class="field wide" for="supGFound">Findings<textarea rows="2" id="supGFound">${esc(d.general.found)}</textarea></label></div>
-      <fieldset class="objpick"><legend class="note">Teams</legend>${titles().map((t) => `<label><input type="checkbox" id="supGT-${t.replace(/\W/g, '_')}" ${d.general.teams.includes(t) ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</fieldset>
+      <fieldset class="objpick"><legend class="note">Teams</legend>${titles().map((t) => `<label><input type="checkbox" id="supGT-${t.replace(/\W/g, '_')}" ${d.general.teams.includes(t) ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</fieldset></details>
       <p class="note"><b>Seen today:</b> <span id="supUsers">${esc(users)}</span></p>
       <div class="toolbar"><button class="btn primary" type="button" data-sup-save="1">${d.editing ? 'Save changes' : 'Save report'}</button>${U.lastSaved && !d.editing ? '<button class="btn" type="button" data-sup-wa="1">Copy for WhatsApp</button>' : ''}${d.editing ? '' : '<button class="btn" type="button" data-sup-clear="1">Clear form</button>'}<span class="msg" id="supMsg" role="status"></span>${U.streakMsg && Date.now() - U.streakMsg.at < 30000 ? `<span class="msg ok ach-msg" data-no-tr>${esc(U.streakMsg.text)}</span>` : ''}</div>`
     : '<p class="empty">Pick your role first (an admin can set it for you in Users & access).</p>'}</div>`;

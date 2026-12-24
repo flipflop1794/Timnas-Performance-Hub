@@ -641,6 +641,8 @@ h2.rv-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}h2.rv-h .tag
 .srow-card{margin:12px 0;padding:14px 16px;border:1px solid var(--line-2);border-radius:10px}
 .srow-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .srow{display:grid;grid-template-columns:minmax(0,1.1fr) repeat(3,minmax(0,1.4fr));gap:12px}.srow.srow3{grid-template-columns:repeat(3,minmax(0,1fr))}.srow.srow5{grid-template-columns:minmax(0,1.1fr) repeat(4,minmax(0,1.3fr))}
+/* The line for the coach shows once "tell the coach" is ticked. */
+@supports selector(:has(a)) { .srow-x:not(:has(.sup-nt input:checked)) .sup-ntx { display: none; } }
 .srow-x{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-end;margin-top:8px}.srow-x .wide{flex:1 1 260px}
 .srow-h{margin-top:6px;padding:6px 0;border-bottom:1px solid var(--line-2);font-size:12.5px;font-weight:600;color:var(--muted)}
 .srow-v{padding:9px 0;border-bottom:1px solid var(--line);line-height:1.5}.srow-xv{margin:2px 0 6px}
