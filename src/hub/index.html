@@ -268,7 +268,7 @@ ul.rows.teams.short>li{align-items:center}ul.rows.teams.short>li>.r-n{padding-to
 .obj header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .obj h3{font-size:16px;font-weight:700;line-height:1.3;color:var(--ink)}
 .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}.acts>details[open]{flex:1 0 100%}
-.rowacts{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:5px}.comp-t td>div>div+div:not(.rowacts){margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.comp-t .tag{white-space:normal}.comp-t td .note{overflow-wrap:anywhere}.rowacts{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:5px}.comp-t td>div>div+div:not(.rowacts){margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .obj details>:not(summary){margin-top:10px}.obj details>.toolbar+details{margin-top:14px}
 .obj .score{margin-left:4px;padding:1px 8px;border-radius:5px;background:var(--raised);font-family:var(--f-display);font-size:16px;white-space:nowrap}
 .obj details>summary{list-style:none;width:max-content;max-width:100%}
@@ -701,7 +701,7 @@ h2.rv-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}h2.rv-h .tag
 .daily-card,.daily-context dd{overflow-wrap:anywhere}
 #daily-new .btn,#daily-edit .btn{min-height:44px}
 #daily-new:not(:has(#daily-kind option[value="scrim"]:checked)) label[for="daily-partner"]{display:none}
-.pl-marks{display:flex;flex-wrap:wrap;gap:6px}.att td{vertical-align:middle}.att .chip{padding-inline:11px}@media (min-width:761px){.att :is(th,td):last-child{width:1%}.att .pl-marks{flex-wrap:nowrap}}.toolbar .pl-note{flex:1 1 200px;min-width:0}.pl-nav .btn{display:inline-flex;gap:6px}
+.pl-marks{display:flex;flex-wrap:wrap;gap:6px}.att td{vertical-align:middle}.att .chip{padding-inline:11px}@media (min-width:761px){.att :is(th,td):last-child{width:1%}.att .pl-marks{flex-wrap:nowrap;gap:5px}.att .pl-marks .chip{padding-inline:9px}}.att-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr))}details :is(.form,.grid3)+.toolbar{margin-top:12px}details>.toolbar+.note{margin-top:8px}.toolbar .pl-note{flex:1 1 200px;min-width:0}.pl-nav .btn{display:inline-flex;gap:6px}
 .chip.on.pl-present,.chip.on.cp-s-as-planned{border-color:var(--good);background:var(--good-soft)}.chip.on.pl-late,.chip.on.pl-excused,.chip.on.cp-s-partly{border-color:var(--warn);background:var(--warn-soft)}.chip.on.pl-absent,.chip.on.cp-s-not-run{border-color:var(--bad);background:var(--bad-soft)}
 
 /* ---------- support staff, streaks, Whoop ---------- */

@@ -66,7 +66,7 @@ export function pelatnasUi(ctx) {
           <div class="stat"><span class="k">Attendance, 7 days</span><span class="v">${pct(rWeek.rate)}</span><span class="note">${rWeek.sessions} session${rWeek.sessions === 1 ? '' : 's'} recorded, ${rWeek.late} late</span></div></div>
         <p class="note">Sessions come from each title's <b>Scrims &amp; practice</b> planner: plan scrims, reviews, individual practice and physical sessions there, then take attendance here. Attendance is about turning up, not performance or health.</p>
       </div>
-      ${cards ? `<div class="cols">${cards}</div>` : `<div class="panel"><p class="empty">Nothing planned for ${esc(day)}. Plan sessions in a title's Scrims &amp; practice tab.</p></div>`}`;
+      ${cards ? `<div class="cols att-cards">${cards}</div>` : `<div class="panel"><p class="empty">Nothing planned for ${esc(day)}. Plan sessions in a title's Scrims &amp; practice tab.</p></div>`}`;
   }
   function sessionCard(s, day, fold) {
     const rec = attOf(s.id);
