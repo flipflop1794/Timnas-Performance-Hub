@@ -2,6 +2,7 @@
 // tournament pages) and the sentences of the Dota 2 analysis, which are built from templates in src/dota. Used by i18n.js
 // after its own entries, like i18n_messages.js.
 export const PAGES = {
+  'Where the data comes from': 'Asal datanya',
   'Other ways to import': 'Cara lain mengimpor', 'All findings:': 'Semua temuan:',
   // patterns, trends
     'How to get the file': 'Cara mendapatkan filenya', 'No drop spot written down yet.': 'Belum ada tempat drop yang dicatat.',
@@ -124,6 +125,7 @@ export const pageRules = (tr) => {
   const f = (s) => tr(s) ?? s; const low = (s) => { const x = f(s); return x.charAt(0).toLowerCase() + x.slice(1); };
   const dota = (s) => { const x = String(s).replace(/\.$/, ''); return f(x); };
   return [
+    [/^Coach: (.+)\.$/, 'Pelatih: $1.'],
     // patterns, trends, reports
     [/^(\d+) pts in (\d+) (match|race)(?:es|s)?(?:, avg place ([\d.]+))?(?:, (\d+) wins?)?$/, (m, p, n, u, a, w) => `${p} poin dalam ${n} ${u === 'race' ? 'balapan' : 'pertandingan'}${a ? `, rata-rata ${u === 'race' ? 'posisi' : 'peringkat'} ${a.replace('.', ',')}` : ''}${w ? `, ${w} menang` : ''}`],
     [/^Wins \((\d+)\) cannot be more than (matches|races) played \((\d+)\)\.$/, (m, w, u, n) => `Kemenangan (${w}) tidak boleh lebih dari jumlah ${u === 'races' ? 'balapan' : 'match'} (${n}).`],

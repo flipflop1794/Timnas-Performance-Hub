@@ -1222,5 +1222,5 @@ RULES.push(
   [/^(Awaiting review|In practice|In practice \(modified\)|Gathering evidence|Rejected|Closed) \((\d+)\)$/, (m, g, n) => `${{ 'Awaiting review': 'Menunggu tinjauan', 'In practice': 'Sedang dilatih', 'In practice (modified)': 'Sedang dilatih (diubah)', 'Gathering evidence': 'Mengumpulkan bukti', Rejected: 'Ditolak', Closed: 'Selesai' }[g]} (${n})`],
   [/^Matches — (.+)$/, 'Pertandingan — $1'], [/^Staff · (\d+)$/, 'Staf · $1'], [/^Roster — (.+)$/, 'Roster — $1'],
   [/^(\d+) scrim reports?, last (.+)$/, '$1 laporan scrim, terakhir $2'], [/^The plan expected about 2\.4 golds\. Indonesia won (\d+)\.$/, 'Rencana memperkirakan sekitar 2,4 emas. Indonesia meraih $1.'],
-  [/^Older reports \((\d+)\)$/, 'Laporan sebelumnya ($1)'], [/^last (\d{4}-\d\d-\d\d|never)$/, (m, d) => `terakhir ${d === 'never' ? 'belum pernah' : d}`], [/^(.+) · proposed (\d{4}-\d\d-\d\d) by (.+?) ·$/, '$1 · diusulkan $2 oleh $3 ·'],
+  [/^Older reports \((\d+)\)$/, 'Laporan sebelumnya ($1)'], [/^last (\d{4}-\d\d-\d\d|never)$/, (m, d) => (d === 'never' ? 'belum pernah ada laporan' : `terakhir ${d}`)], [/^(.+) · proposed (\d{4}-\d\d-\d\d) by (.+?) ·$/, '$1 · diusulkan $2 oleh $3 ·'],
 );

@@ -1786,7 +1786,7 @@ V['dota-team'] = () => {
     <div class="tw"><table class="text"><thead><tr><th>Player</th><th>Club position</th><th class="n">Club games</th><th>Most-played in club tournaments (6+ games, last 120 days)</th><th>Data</th></tr></thead><tbody>
     ${d.pools.map((p) => `<tr><td><b data-no-tr>${esc(nameLabel('Dota 2', p.player))}</b><br><span class="note">acc ${p.account}</span></td><td>${esc(p.posLabel)}</td><td class="n">${p.games}</td>
       <td><div class="chips">${p.pool.filter((e) => e.tier === 'Established').sort((a, b) => b.games - a.games).slice(0, 7).map((e) => `<span class="chip ${e.stale ? 'stale' : ''}" title="last played ${e.daysSince} days before ${esc(SHIPPED)}">${esc(e.name)} <small>${e.games}</small></span>`).join('')}</div></td>
-      <td class="note">${S.freshPools[p.player] ? `refreshed ${esc(S.freshPools[p.player].slice(0, 10))}` : `retrieved ${SHIPPED}`}</td></tr>`).join('')}</tbody></table></div>
+      <td class="note${S.freshPools[p.player] ? '' : ' nil'}">${S.freshPools[p.player] ? `refreshed ${esc(S.freshPools[p.player].slice(0, 10))}` : `retrieved ${SHIPPED}`}</td></tr>`).join('')}</tbody></table></div>
     <details class="howto"><summary>How to read this</summary><p class="note">These counts describe club experience on a hero, not readiness for the national team. Faded chips: last played over 45 days ago. Win rates are left out: at these sample sizes they say little.</p>${evidenceBox(d.evidence)}</details>
     <div class="toolbar"><button class="btn" type="button" id="refreshPools">Refresh from OpenDota (desktop app)</button><span class="msg" id="poolMsg"></span></div>
     </div>
@@ -1891,7 +1891,7 @@ function dotaScout() {
     const r = scoutingReport(agg, S.heroes, P);
     const o = runCoaches(r.findings, [], dotaAdapter, { clubData: true, matchupsLoaded: false });
     body = `<div class="panel"><h2>Scouting report — ${esc(r.nation)}</h2>${banner('real', '<div><b>Club evidence of their players.</b> No national-team draft data exists for this five.</div>')}${rulesFlag('dota-scout')}
-      <p class="note">Coach: ${esc(r.coach)}. ${esc(agg._source)}</p>
+      <p class="note">Coach: ${esc(r.coach)}.</p><details class="howto"><summary>Where the data comes from</summary><p class="note">${esc(agg._source)}</p></details>
       <div class="tw"><table class="text"><thead><tr><th>Player</th><th>Likely role</th><th class="n">Club games</th><th>Most played</th><th class="n">Heroes with 5+ games</th></tr></thead><tbody>
       ${r.players.map((p) => `<tr><td><b>${esc(p.player)}</b></td><td>${esc(p.posLabel)}</td><td class="n">${p.games}</td><td><div class="chips">${[...p.pool].sort((a, b) => b.games - a.games).slice(0, 5).map((e) => `<span class="chip">${esc(e.name)} <small>${e.games}</small></span>`).join('')}</div></td><td class="n">${p.depth}</td></tr>`).join('')}
       ${agg.roster.filter((x) => !x.account).map((x) => `<tr><td><b>${esc(x.ign)}</b></td><td colspan="4">${tag('v-none', 'No data')} <span class="note">${esc(x.match_status)}</span></td></tr>`).join('')}</tbody></table></div></div>
