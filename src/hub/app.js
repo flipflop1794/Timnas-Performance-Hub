@@ -59,16 +59,15 @@ if (HUB_USER) assignedTitles(HUB_USER.titles);
 import { staffObservation, recommendationRecord } from '../core/records.js';
 import { TIERS, board as rivalBoard, rivalNote, crossTitle, nationProfile, coverage, formOf, fieldForm, FORM_READ, formKey, rivalResult, retireResult, isNote, fieldsOf, nextField, rosterWatch, rivalEvents, mainEvent, medalWeight, WATCH_DAYS } from '../core/competitors.js';
 import { planScrim, completeScrim, summary as scrimSummary, formatsOf, KINDS as SCRIM_KINDS } from '../core/scrims.js';
-import { defaultRunbook, tLabel, wecMatch, tick, setResult, gameNote, markApplied, REPORTED_SCHEDULE, onTracker, nextGame } from '../core/matchday.js';
+import { defaultRunbook, tLabel, wecMatch, tick, gameNote, markApplied, REPORTED_SCHEDULE, onTracker, nextGame } from '../core/matchday.js';
 import { VOD_TAGS, vod, reviewVod, LEVELS, partner as partnerRec, partnerStats, AREAS, GOAL_STATUS, goal as goalRec, updateGoal, plan as newPlan } from '../core/library.js';
 import { weeklyBrief } from '../core/brief.js';
 import { localDay, shiftDay, niceDay, niceRange, niceDates, dayAt, clockAt } from '../core/dates.js';
 import { streak, coachBadges, newlyEarned } from '../core/streaks.js';
-import { countdown, eventById, nextEvent, matchEvents, FINISH, applySeason, assignedTitles, follow } from '../core/season.js';
+import { countdown, eventById, eventOn, nextEvent, matchEvents, FINISH, applySeason, assignedTitles, follow } from '../core/season.js';
 import { EXTRA, EVERY_TITLE, extraBy, isExtra } from '../core/titles.js';
 import { scrimReport, addNote as reportNote, byDay as reportDays, reportSummary, reportsCsv, reportsSheets, tableCsv, scrimLogCsv, resultText, reportWhatsApp, GAME_SPEC, PROGRESS, ROSTER_PLAYED, FIX_CHECK } from '../core/reports.js';
 import { isScrimLog, TIME_SLOTS } from '../core/scrim_log.js';
-import { makeXlsx } from '../core/xlsx.js';
 import { seedRosters, effective, editPlayers, recordCheck, newRoster, checkStatus, fromWec, dotaPool, ACCOUNT_KIND, ROLE_HINT, rosterKey, CHECK_EVERY_DAYS } from '../core/rosters.js';
 import { loadReadiness, READINESS_SLOT } from '../readiness/contract.js';
 import { mockProvider, MOCK_TITLES } from '../readiness/mockProvider.js';
@@ -90,7 +89,8 @@ import { checkin, session as loadSession, teamDay, ITEMS, ITEM_LABEL, THRESHOLDS
 import { captureUi, heroesFor, mmssInput, capDupInput, capEnter } from './capture_ui.js';
 import { META_CATEGORIES, OD_MIN, OURS_MIN, metaEntry, confirmMeta, retireMeta, metaOf, currentPatch, extractedEntries, openDotaRows, ourFacts, metaFit, metaFitMaterial } from '../core/meta.js';
 import { sessionBlocks, drillResults, planMaterial, cameBack, weeklyTrend, weeklyText, weeklyMaterial, MAX_BLOCKS, DRILL_MET, blocksMinutes } from '../core/practice.js';
-import { liveEntry, liveOf, liveSummary, opponentBrief, preMatchBrief, approveBrief, approvedBrief, briefShareText, LIVE_TYPES, LIVE_PHASES, POINT_MAX, prematchMaterial, materialIds, scoutDayMaterial, daySummaryRecord } from '../core/scouting.js';
+import { matchdayUi } from './matchday_ui.js';
+import { liveEntry, liveOf, liveSummary, opponentBrief, preMatchBrief, approveBrief, approvedBrief, briefShareText, liveSpec, POINT_MAX, prematchMaterial, materialIds, scoutDayMaterial, daySummaryRecord } from '../core/scouting.js';
 import { BRAIN_MAX, planBrainMaterial, checkReply, sessionText } from '../core/brainstorm.js';
 import { numbersIn, numbersOk, grounded, aiFeedback, aiEdit, feedbackFor, feedbackStats, FEEDBACK_RATINGS } from '../core/ai_feedback.js';
 import { draftRecords } from './draft_records.js';
@@ -185,6 +185,9 @@ const ldUi = () => (LD ||= loadUi({ S, esc, today: () => localDay(), trendSvg: (
 // V1.65 the taps for the key moments of a game (src/hub/moments_ui.js).
 let KM = null;
 const kmUi = () => (KM ||= momentsUi({ S, esc }));
+// V1.65 today's match, and correcting a match, a result or a note between games (src/hub/matchday_ui.js).
+let MT = null;
+const mtUi = () => (MT ||= matchdayUi({ S, esc, tag, setMsg, render, meName, today: () => localDay(), save: (m) => saveMatch(m), runbook: (t) => runbookFor(t), nations: (t) => fieldOf(t, S.rivals).all, formats: formatsOf, nationName: (n) => nationLabel(n), canWrite: (t) => S.mode !== 'demo' && (!HUB_USER || canWriteSession(HUB_USER, t)) }));
 // V1.64 this week per team, with a message ready for the team's group (src/hub/week_ui.js).
 let WK = null;
 const wkUi = () => (WK ||= weekUi({ S, esc, setMsg, focus: (t, lang) => mdSoon(t)?.focusLine(t, lang) || '', today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), reportTab: (t) => REPORT_TAB[t], teamTab: (t) => TEAM_TAB[t], base: PLATFORM ? `${location.origin}/` : '',
@@ -221,6 +224,7 @@ let WR = null;
 const DN = lazyPart(() => import('../readiness/donny/part.ts'), () => render());
 // V1.65 the Draft Room and the season calendar too: a few people, now and then.
 const DRP = lazyPart(() => import('./draftroom_ui.js'), () => render());
+const XL = lazyPart(() => import('../core/xlsx.js'));
 const SNP = lazyPart(() => import('./season_ui.js'), () => render());
 // V1.65 the guide too: long texts, opened now and then.
 const GD = lazyPart(() => import('./guide.js'), () => render());
@@ -243,7 +247,7 @@ const atUi = () => { const p = AT.now(); return p ? (AU ||= p.athleteUi({ S, esc
   publicPool: (t, x) => { const pl = t === 'Dota 2' && Object.values(S.players).find((y) => y.name === x || y.account === x); return pl?.games?.length ? { games: pl.games.length, won: pl.games.filter((g) => g.win).length, heroes: heroPool(pl, S.heroes).pool.slice().sort((a, b) => b.games - a.games) } : null; } })) : null; };
 // V1.65 a match day without internet (src/hub/offline_ui.js): the line above every page, and a part of the match-day page.
 let NU = null;
-const nUi = () => (NU ||= offlineUi({ S, esc, render, PLATFORM, today: () => localDay(), say: (x) => msgText('net', x), warm: () => [MD, AT, GD, DRP, SNP].forEach((p) => p.warm()) }));
+const nUi = () => (NU ||= offlineUi({ S, esc, render, PLATFORM, today: () => localDay(), say: (x) => msgText('net', x), warm: () => [MD, AT, GD, DRP, SNP, XL].forEach((p) => p.warm()) }));
 // What the models say on other pages. The first view of a page does not wait for their part: it is fetched a moment later
 // and the page is drawn again. Records only, so the demo sandbox shows nothing.
 let MD_SOON = null;
@@ -408,7 +412,7 @@ async function initCaps() {
     if (FEAT.reviews) try { rvUi().subscribe(db); rcUi().subscribe(db); } catch { /* older store without the V1.64 reviews */ }
     if (FEAT.daily && !LEADERSHIP_ONLY) try { dsUi().subscribe(db); } catch { /* older store without the V1.65 morning check */ }
     loadBackups();
-    on(db.collection('wec_matches'), 'WEC matches', (snap) => { S.wecMatches = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational'); render(); });
+    on(db.collection('wec_matches'), 'WEC matches', (snap) => { S.wecMatches = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational' && !x.off); render(); });
     on(db.doc('config/season'), 'Season calendar', (d) => { S.season = d.data() || null; applySeason(S.season); render(); });
     on(db.doc('config/runbooks'), 'Runbooks', (d) => { const x = d.data(); if (x?.runbooks) S.runbooks = x.runbooks; render(); });
     on(db.collection('vods'), 'VOD library', (snap) => { S.vods = snap.docs.map((d) => ({ ...d.data(), id: d.id })).filter((x) => x?.origin === 'operational'); render(); });
@@ -589,7 +593,7 @@ function attentionItems(me) {
   add('now', 'Decisions due after a logged session', q.toDecide.length, '', '#staff-cycle', 'Decide');
   add('today', 'Proposals waiting for your review', q.reviews.length, '', '#staff-cycle', 'Review');
   // Reports: titles with sessions this week but no report for 2+ days (or none yet).
-  const stale = mine.filter((t) => GAME_SPEC[t]).map((t) => ({ t, s: reportSummary(S.reports, t, t0) })).filter((r) => !r.s.last || r.s.daysSince >= 2);
+  const stale = mine.filter((t) => GAME_SPEC[t] && !eventOn(t0, t)?.titles.includes(t)).map((t) => ({ t, s: reportSummary(S.reports, t, t0) })).filter((r) => !r.s.last || r.s.daysSince >= 2);
   add('today', 'Titles without a scrim report for 2+ days', stale.length, stale.map((r) => r.t).join(', '), `#${REPORT_TAB[stale[0]?.t] || 'today'}`, 'File a report');
   if (FEAT.pelatnas) { const x = plUi().todayLine(); add('today', 'Sessions today without attendance', x.sessions - x.taken, '', '#pel-day', 'Take attendance'); add('week', 'Players who have not answered about availability', x.open, '', '#pel-avail', 'Availability'); add('today', 'Camp plan days not marked yet', cpUi().todayLine(), '', '#pel-plan', 'Mark the days'); }
   if ((me.id === 'donny' || me.id === 'fayad') && S.wellAccess !== 'denied') {
@@ -668,7 +672,7 @@ V.today = () => {
   const camp = () => { const x = plUi().todayLine(); return `<div class="panel"><h2>Pelatnas</h2><ul class="plain"><li>${esc(x.campText)}</li><li>${x.open ? `<b>${x.open}</b> player${x.open === 1 ? '' : 's'} have not answered about availability. <a href="#pel-avail">Availability</a>` : 'Every player has answered about availability.'}</li><li>${x.sessions ? `Attendance taken for ${x.taken} of ${x.sessions} session${x.sessions === 1 ? '' : 's'} today. <a href="#pel-day">Take attendance</a>` : 'No sessions planned today.'}</li></ul></div>`; };
   return `<div class="panel"><div class="lead">What do we <em>train today</em>?</div>
     <p>Accepted objectives first. Anything not yet reviewed is a proposal, not a training decision.</p></div>
-    ${duo(`${dsUi().panel(PQ_ORDER.filter((t) => titleVisible(t) && (!ownCards || HUB_USER.titles.includes(t))))}${ownBriefs}${ownModels}${ownWeeks}${attentionPanel(me)}
+    ${duo(`${mtUi().day(PQ_ORDER.filter((t) => titleVisible(t) && (!TITLE_COACH || HUB_USER.titles.includes(t))))}${dsUi().panel(PQ_ORDER.filter((t) => titleVisible(t) && (!ownCards || HUB_USER.titles.includes(t))))}${ownBriefs}${ownModels}${ownWeeks}${attentionPanel(me)}
       ${titles.length ? `<div class="panel"><h2>Objectives by team</h2><ul class="plain rows teams">${titles.map(objectives).join('')}</ul></div>` : ''}
       ${TITLE_COACH ? '' : comingUpPanel(me) + dayPanel(me)}`,
     `${supUi().noticesPanel(me.focus || [])}${TITLE_COACH ? comingUpPanel(me) : ''}${TITLE_COACH && HUB_USER.titles.length === 1 ? '' : reportsTodayPanel(me)}${TITLE_COACH ? '' : queueHtml(me.id)}
@@ -2206,7 +2210,7 @@ const runbookFor = (t) => S.runbooks[t] || defaultRunbook(t);
 async function saveRunbooks() { if (S.db) await S.db.doc('config/runbooks').set({ runbooks: S.runbooks }); }
 async function saveMatch(m) {
   assertOperational([m], 'WEC match tracker');
-  const i = S.wecMatches.findIndex((x) => x.id === m.id); if (i >= 0) S.wecMatches[i] = m; else S.wecMatches.push(m);
+  const i = S.wecMatches.findIndex((x) => x.id === m.id); if (m.off) S.wecMatches = S.wecMatches.filter((x) => x.id !== m.id); else if (i >= 0) S.wecMatches[i] = m; else S.wecMatches.push(m);
   if (S.db) await S.db.collection('wec_matches').doc(m.id).set(m);
 }
 const liveRuleBanner = () => { const r = rule('wec-live-coaching'); return r && r.status !== 'confirmed' ? banner('warn', `<div><b>Coaching-contact rules: ${esc(r.status)}.</b> When coaches may talk to players (between games, pauses, draft) differs per event. Use this sheet only within what the event's own rules allow; the Head Coach confirms them first (Staff → Rules & decisions).</div>`) : ''; };
@@ -2239,7 +2243,7 @@ function scState() {
   if (!fieldsOf(S.sc.title).length) S.sc.title = mine[0] || 'MLBB';
   const field = fieldOf(S.sc.title, S.rivals).all;
   if (!field.includes(S.sc.nation)) S.sc.nation = field[0];
-  if (!LIVE_TYPES.includes(S.sc.type)) S.sc.type = 'strategy';
+  if (!liveSpec(S.sc.title).types.includes(S.sc.type)) S.sc.type = 'strategy';
   return { mine, field };
 }
 function opponentBriefFor(title, nation) {
@@ -2251,7 +2255,7 @@ function opponentBriefFor(title, nation) {
 const briefList = (xs, empty) => (xs.length ? `<ul class="plain">${xs.map((x) => `<li>${esc(x.text)} <span class="note">— ${esc(x.src)}</span></li>`).join('')}</ul>` : `<p class="note">${esc(empty)}</p>`);
 V['tour-scout'] = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">Live scouting uses operational records only.</p></div>`;
-  const { mine } = scState(); const { title, nation, type } = S.sc; const t0 = today();
+  const { mine } = scState(); const { title, nation, type } = S.sc; const t0 = today(); const kit = liveSpec(title); const picks = kit.types.includes('pick');
   const matches = (S.wecMatches || []).filter((m) => m.title === title).sort((a, b) => a.date.localeCompare(b.date));
   const match = matches.find((m) => m.id === S.sc.matchId) || null;
   const heroes = heroesFor(title)?.names || [];
@@ -2285,15 +2289,15 @@ V['tour-scout'] = () => {
       <label class="field" for="scN">Opponent<select id="scN">${nationOpts(title, nation)}</select></label>
       <label class="field" for="scM">Match (optional)<select id="scM"><option value="">—</option>${matches.map((m) => `<option value="${esc(m.id)}" ${m.id === S.sc.matchId ? 'selected' : ''}>${esc(`${m.date} vs ${m.opponent}${m.stage ? ` · ${m.stage}` : ''}`)}</option>`).join('')}</select></label>
       <label class="field wide" for="scW">Which match you are watching<input type="text" id="scW" value="${esc(S.sc.watch || '')}" placeholder="e.g. Malaysia vs Myanmar, game 2"></label></div>
-    <div class="drseg" role="group" aria-label="What you saw">${LIVE_TYPES.map((x) => `<button type="button" data-sc-type="${x}" aria-pressed="${x === type}">${esc(x)}</button>`).join('')}</div>
+    <div class="drseg" role="group" aria-label="What you saw">${kit.types.map((x) => `<button type="button" data-sc-type="${x}" aria-pressed="${x === type}">${esc(x)}</button>`).join('')}</div>
     <input type="hidden" id="scY" value="${esc(type)}">
     <div class="form">
-      <label class="field" for="scH">Hero / map / item<input type="text" id="scH" list="scHeroes" autocomplete="off"></label>
+      <label class="field" for="scH">${kit.what}<input type="text" id="scH" list="scHeroes" autocomplete="off"></label>
       <label class="field" for="scP">Player<input type="text" id="scP" list="scPlayers" autocomplete="off"></label>
-      <label class="field" for="scQ">Phase<select id="scQ"><option value="">—</option>${LIVE_PHASES.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>
+      <label class="field" for="scQ">Phase<select id="scQ"><option value="">—</option>${kit.phases.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>
       <label class="field" for="scTm">Time<input type="text" id="scTm" placeholder="12:30" inputmode="numeric"></label></div>
     <datalist id="scHeroes">${heroes.map((n) => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="scPlayers">${oppNames.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
-    <label class="field" for="scX">What you saw (one line)<textarea rows="2" id="scX" maxlength="200" placeholder="e.g. rotates mid at 4:00, invades our jungle"></textarea></label>
+    <label class="field" for="scX">What you saw (one line)<textarea rows="2" id="scX" maxlength="200" placeholder="${kit.example}"></textarea></label>
     <div class="toolbar"><button class="btn primary" type="button" id="scSave">Save</button>${waiting ? `<span class="tag c-Low">${waiting} waiting to sync</span> <button class="btn small" type="button" id="scSync">Sync now</button>` : '<span class="note">All synced.</span>'}<span class="msg" id="scMsg" role="status"></span></div>
     ${S.liveErr && waiting ? `<p class="note">Last sync error: ${esc(S.liveErr)}</p>` : ''}</div>
   <div class="panel"><h2>Log — ${esc(nation)} <span class="note">(${today0.length} today, ${live.length} in total)</span></h2>
@@ -2306,7 +2310,7 @@ V['tour-scout'] = () => {
     <div class="toolbar"><button class="btn small" type="button" data-nation="${esc(nation)}">Nation profile</button></div></div>
   <div class="panel"><h2>Pre-match brief — Indonesia vs ${esc(nation)}${match ? ` · ${esc(match.date)}` : ''}</h2>
     <p class="note">One page for the players. Counts come from the live log (${P.totalN} entr${P.totalN === 1 ? 'y' : 'ies'}, ${P.todayN} today). The key points start as suggestions: edit them, then approve. Nothing is shared before a coach approves.</p>
-    <div class="cols"><div><div class="h3">Likely picks / bans</div>${P.likely.length ? `<ul class="plain">${P.likely.map((x) => `<li>${esc(x.text)} <span class="note">(${x.n}×)</span></li>`).join('')}</ul>` : '<p class="note">None logged yet.</p>'}</div>
+    <div class="cols">${picks || P.likely.length ? `<div><div class="h3">Likely picks / bans</div>${P.likely.length ? `<ul class="plain">${P.likely.map((x) => `<li>${esc(x.text)} <span class="note">(${x.n}×)</span></li>`).join('')}</ul>` : '<p class="note">None logged yet.</p>'}</div>` : ''}
       <div><div class="h3">Tendencies</div>${P.tendencies.length ? `<ul class="plain">${P.tendencies.map((x) => `<li>${esc(x.text)} <span class="note">(${x.n}×${x.today ? ', seen today' : ''})</span></li>`).join('')}</ul>` : '<p class="note">None logged yet.</p>'}</div>
       <div><div class="h3">Threats</div>${P.threats.length ? `<ul class="plain">${P.threats.map((x) => `<li>${esc(x.text)} <span class="note">(${x.n}×)</span></li>`).join('')}</ul>` : '<p class="note">None logged yet.</p>'}</div></div>
     ${brainAiOn() && !ok ? `<div class="toolbar"><button class="btn" type="button" id="scAI">${aiPm ? 'Draft again (AI)' : 'Draft with AI'}</button><span class="msg" id="scAIMsg" role="status"></span></div>` : ''}${aiBlock}
@@ -2447,11 +2451,11 @@ V['tour-runbook'] = () => {
   const t = S.tourTitle, rb = runbookFor(t);
   const ms = S.wecMatches.filter((m) => m.title === t).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
   const card = (m) => {
-    const n = rb.filter((x) => m.done[x.id]).length;
-    return `<div class="obj"><header><div><span class="note">${esc(m.date)}${m.time ? ` ${esc(m.time)}` : ''}${m.stage ? ` · ${esc(m.stage)}` : ''}${m.format ? ` · ${esc(m.format)}` : ''}</span><h3>vs ${esc(m.opponent)}</h3></div>${m.result ? tag(m.result.result === 'won' ? 'c-High' : m.result.result === 'lost' ? 'c-Blocked' : 'c-Medium', `${m.result.result}${m.result.score ? ` ${m.result.score}` : ''}`) : tag('c-Low', `${n}/${rb.length} ready`)}</header>
-      <ul class="plain check">${rb.map((x) => `<li><button type="button" class="tick ${m.done[x.id] ? 'on' : ''}" data-tick="${esc(m.id)}|${esc(x.id)}" aria-pressed="${!!m.done[x.id]}" aria-labelledby="tk-${esc(m.id)}-${esc(x.id)}">${m.done[x.id] ? '✓' : ''}</button><b class="ck-t">${esc(tLabel(x.t))}</b><span id="tk-${esc(m.id)}-${esc(x.id)}">${esc(x.item)}${x.owner && x.owner !== '—' ? ` <span class="note">${esc(x.owner)}${m.done[x.id] ? ` · ticked by ${esc(m.done[x.id].by)}` : ''}</span>` : ''}</span></li>`).join('')}</ul>
-      ${m.result ? `<p class="note">Result recorded by ${esc(m.result.by)}.</p>` : `<div class="form"><label class="field" for="wrR-${m.id}">Result<select id="wrR-${m.id}"><option value="">—</option><option>won</option><option>lost</option><option>draw</option><option>placed</option></select></label><label class="field" for="wrS-${m.id}">Score / placement<input type="text" id="wrS-${m.id}" placeholder="2-1 or 3rd, 45 pts"></label></div>`}
-      <div class="toolbar">${m.result ? '' : `<button class="btn" type="button" data-wm-result="${esc(m.id)}">Save result</button>`}${m.opponent !== 'TBD' ? `<button class="btn" type="button" data-card="${esc(m.title)}|${esc(m.opponent)}">Opponent card</button>` : ''}<button class="btn" type="button" data-series="${esc(m.id)}">Between-games sheet (${m.games.length})</button><span class="msg" id="wmMsg-${m.id}"></span></div></div>`;
+    const todo = rb.filter((x) => x.t !== 0); const n = todo.filter((x) => m.done[x.id]).length;
+    return `<div class="obj"><header><div><span class="note">${esc(m.date)}${m.time ? ` ${esc(m.time)}` : ''}${m.stage ? ` · ${esc(m.stage)}` : ''}${m.format ? ` · ${esc(m.format)}` : ''}</span><h3>vs ${esc(m.opponent)}</h3></div>${m.result ? tag(m.result.result === 'won' ? 'c-High' : m.result.result === 'lost' ? 'c-Blocked' : 'c-Medium', `${m.result.result}${m.result.score ? ` ${m.result.score}` : ''}`) : tag('c-Low', `${n}/${todo.length} ready`)}</header>
+      <ul class="plain check">${rb.map((x) => `<li><button type="button" class="tick ${m.done[x.id] ? 'on' : ''}" data-tick="${esc(m.id)}|${esc(x.id)}" aria-pressed="${!!m.done[x.id]}" aria-labelledby="tk-${esc(m.id)}-${esc(x.id)}">${m.done[x.id] ? '✓' : ''}</button>${mtUi().when(m, x)}<span id="tk-${esc(m.id)}-${esc(x.id)}">${esc(x.item)}${x.owner && x.owner !== '—' ? ` <span class="note">${esc(x.owner)}${m.done[x.id] ? ` · ticked by ${esc(m.done[x.id].by)}` : ''}</span>` : ''}</span></li>`).join('')}</ul>
+      ${mtUi().foot(m)}
+      <div class="toolbar">${mtUi().change(m)}${m.opponent !== 'TBD' ? `<button class="btn" type="button" data-card="${esc(m.title)}|${esc(m.opponent)}">Opponent card</button>` : ''}<button class="btn" type="button" data-series="${esc(m.id)}">Between-games sheet (${m.games.length})</button><span class="msg" id="wmMsg-${m.id}"></span></div></div>`;
   };
   // V1.63: the title's own events from the season calendar, the next one first; the last one stays, for late results.
   const evs = matchEvents(today(), t); const ev = evs.find((x) => x.id === S.tourEvent) || evs[0]; const over = ev && ev.end < today();
@@ -2461,7 +2465,7 @@ V['tour-runbook'] = () => {
     <div class="form"><label class="field" for="tourT">Title${titleSelect('tourT', t)}</label>${evs.length ? `<label class="field wide" for="wmE">Event<select id="wmE" data-no-tr>${evs.map((x) => `<option value="${esc(x.id)}" ${x === ev ? 'selected' : ''}>${esc(x.name)}, ${esc(sqUi().when(x))}</option>`).join('')}</select></label>` : ''}</div>${nUi().prep()}</div>
   ${duo(`<div class="panel"><h2>Matches — ${esc(t)}</h2>${ms.map(card).join('') || '<p class="empty">No match entered for this title yet.</p>'}</div>
   ${ev ? `<div class="panel"><h2>Add a match</h2><div class="form">
-    <label class="field" for="wmD">Date<input type="date" id="wmD" min="${ev.start}" max="${ev.end}" value="${ev.start}"></label><label class="field" for="wmTm">Time<input type="text" id="wmTm" placeholder="13:00 WIB"></label>
+    <label class="field" for="wmD">Date<input type="date" id="wmD" min="${ev.start}" max="${ev.end}" value="${today() > ev.start && !over ? today() : ev.start}"></label><label class="field" for="wmTm">Time<input type="text" id="wmTm" placeholder="13:00 WIB"></label>
     <label class="field" for="wmSt">Stage<input type="text" id="wmSt" placeholder="Group B, round 1"></label>
     <label class="field" for="wmO">Opponent<select id="wmO"><option>TBD</option>${nationOpts(t)}</select></label>
     <label class="field" for="wmF">Format<select id="wmF"><option value=""></option>${formatsOf(t).map((k) => `<option>${k}</option>`).join('')}</select></label></div>
@@ -2491,16 +2495,16 @@ V['tour-series'] = () => {
   const sides = SIDES[m.title] || [];
   return `${head}<div class="form"><label class="field wide" for="tsM">Match<select id="tsM">${all.map((x) => `<option value="${esc(x.id)}" ${x.id === m.id ? 'selected' : ''}>${esc(x.date)} · ${esc(x.title)} vs ${esc(x.opponent)}${x.stage ? ` (${esc(x.stage)})` : ''}</option>`).join('')}</select></label></div>
     ${applied.length ? `<p class="note">Adjustments used in the next game: ${applied.filter((g) => g.applied).length} of ${applied.length} marked.</p>` : ''}</div>
-  <div class="cols"><div class="panel"><h2>${esc(m.title)} vs ${esc(m.opponent)}</h2>${m.games.map((g) => `<div class="obj"><header><div><span class="note">Game ${g.game}${g.side ? ` · ${esc(g.side)}` : ''} · ${esc(g.by)}</span><h3>${esc(g.outcome || 'outcome not set')}</h3></div>${g.applied === null ? '' : tag(g.applied ? 'c-High' : 'c-Low', g.applied ? 'adjustment used' : 'not used')}</header>
-      ${g.worked ? `<p><b>Worked:</b> ${esc(g.worked)}</p>` : ''}${g.failed ? `<p><b>Failed:</b> ${esc(g.failed)}</p>` : ''}<p><b>Next game:</b> ${esc(g.adjust)}</p>
-      ${Object.keys(g.calls).length ? `<ul class="plain">${Object.entries(g.calls).map(([k, v]) => `<li><b>${esc(k)}</b>: ${esc(v)}</li>`).join('')}</ul>` : ''}
+  <div class="cols"><div class="panel"><h2>${esc(m.title)} vs ${esc(m.opponent)}</h2>${m.games.map((g) => `<div class="obj"><header><div><span class="note">Game ${g.game}${g.side ? ` · ${esc(g.side)}` : ''} · ${esc(g.by)}</span><h3>${esc(g.outcome || 'outcome not set')}</h3></div>${mtUi().fixing(m, g) ? '' : mtUi().fixButton(m, g)}${g.applied === null ? '' : tag(g.applied ? 'c-High' : 'c-Low', g.applied ? 'adjustment used' : 'not used')}</header>
+      ${mtUi().fixing(m, g) ? mtUi().fixForm(m, g, sides) : `${g.worked ? `<p><b>Worked:</b> ${esc(g.worked)}</p>` : ''}${g.failed ? `<p><b>Failed:</b> ${esc(g.failed)}</p>` : ''}<p><b>Next game:</b> ${esc(g.adjust)}</p>
+      ${Object.keys(g.calls).length ? `<ul class="plain">${Object.entries(g.calls).map(([k, v]) => `<li><b>${esc(k)}</b>: ${esc(v)}</li>`).join('')}</ul>` : ''}`}
       ${g.applied === null && m.games.some((x) => x.game === g.game + 1) ? `<div class="toolbar"><span class="note">Was it used in game ${g.game + 1}?</span><button class="btn small" type="button" data-applied="${esc(m.id)}|${g.game}|1">Yes</button><button class="btn small" type="button" data-applied="${esc(m.id)}|${g.game}|0">No</button></div>` : ''}</div>`).join('') || '<p class="empty">No game noted yet.</p>'}</div>
   <div class="panel"><h2>Game ${nextGame(m)} — note</h2><div class="form">
     <label class="field" for="gnSide">${m.title === 'PUBG Mobile' ? 'Map' : 'Side'}<select id="gnSide"><option value=""></option>${sides.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>
     <label class="field" for="gnOut">Outcome<select id="gnOut"><option value=""></option><option>won</option><option>lost</option><option>draw</option>${m.title === 'PUBG Mobile' ? '<option>top 4</option><option>outside top 4</option>' : ''}</select></label>
     <label class="field" for="gnBy">By<input type="text" id="gnBy" value="${esc(meName())}"></label></div>
     <label class="field" for="gnW">What worked<input type="text" id="gnW"></label><label class="field" for="gnF">What failed<input type="text" id="gnF"></label>
-    <label class="field" for="gnA">The one adjustment for the next game (required)<input type="text" id="gnA" placeholder="${m.title === 'Dota 2' || m.title.startsWith('MLBB') ? 'e.g. ban X first phase; we pick Y last' : m.title.startsWith('CS2') ? 'e.g. stack B on their eco' : 'e.g. rotate early on edge'}"></label>
+    <label class="field" for="gnA">The one adjustment for the next game (required)<input type="text" id="gnA" placeholder="${m.title === 'Dota 2' || m.title.startsWith('MLBB') ? 'e.g. ban X first phase; we pick Y last' : m.title.startsWith('CS2') ? 'e.g. stack B on their eco' : m.title === 'PUBG Mobile' ? 'e.g. rotate early on edge' : ''}"></label>
     ${roster.length ? `<fieldset class="objpick"><legend class="note">One call per player (optional)</legend>${roster.map((p, i) => `<label class="field" for="gnC-${i}">${esc(p)}<input type="text" id="gnC-${i}" data-player="${esc(p)}"></label>`).join('')}</fieldset>` : `<p class="note">No roster entered for ${esc(m.title)}; add it under Players → Wellbeing check to get one line per player.</p>`}
     <div class="toolbar"><button class="btn primary" type="button" id="gnSave">Save game ${nextGame(m)}</button><span class="msg" id="gnMsg"></span></div></div></div>`;
 };
@@ -3176,11 +3180,7 @@ async function onClick(e) {
     try { await saveMatch(tick(m, iid, meName() || S.me)); render(); } catch (err) { setMsg(`wmMsg-${mid}`, err.message, 'err'); }
     return;
   }
-  if (t.dataset.wmResult) {
-    const m = S.wecMatches.find((x) => x.id === t.dataset.wmResult); if (!m) return;
-    try { await saveMatch(setResult(m, { result: val(`wrR-${m.id}`), score: val(`wrS-${m.id}`), by: meName() || S.me })); render(); } catch (err) { setMsg(`wmMsg-${m.id}`, err.message, 'err'); }
-    return;
-  }
+  if ((t.dataset.wmResult || Object.keys(t.dataset).some((k) => k.startsWith('mday'))) && await mtUi().onClick(t)) return;
   if (t.dataset.series) { S.tourMatch = t.dataset.series; location.hash = 'tour-series'; return; }
   if (id === 'gnSave') {
     const all = [...S.wecMatches].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
@@ -3807,7 +3807,7 @@ async function onClick(e) {
       const rows = S.reports.filter((r) => (ti === '*' ? titleVisible(r.title) : r.title === ti));
       if (!rows.length) throw new Error('No reports yet.');
       const dl = await window.claude?.use?.('downloads'); if (!dl) throw new Error('Downloads are not available in this view; copy the day cards instead.');
-      const data = makeXlsx(reportsSheets(rows, { titles: ti === '*' ? PQ_ORDER : [ti], asOf: localToday() }));
+      const data = (await XL.wait()).makeXlsx(reportsSheets(rows, { titles: ti === '*' ? PQ_ORDER : [ti], asOf: localToday() }));
       await dl.save({ filename: `scrim-reports-${ti === '*' ? 'all-titles' : sid(ti).toLowerCase()}-${localToday()}.xlsx`, data }); setMsg(msgId, `Saved (${rows.length} report${rows.length === 1 ? '' : 's'}).`, 'ok');
     } catch (err) { setMsg(msgId, err.code === 'declined' ? 'Download cancelled.' : err.message, err.code === 'declined' ? '' : 'err'); }
     return;

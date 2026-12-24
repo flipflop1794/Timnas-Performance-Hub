@@ -823,7 +823,9 @@ const RULES = [
   [/^Last 14 days against the 14 before, from scrim reports, weakness labels and drill results\. (.+)$/, (m, x) => `14 hari terakhir dibanding 14 hari sebelumnya, dari laporan scrim, label kelemahan dan hasil drill. ${x.replace(/^Small sample \((\d+) report\(s\)\): early signs only\.$/, 'Sampel kecil ($1 laporan): hanya tanda awal.').replace(/^(\d+) report\(s\)\.$/, '$1 laporan.')}`],
   [/^Still "No change" on (\S+): (.+)$/, 'Masih "Tidak ada perubahan" pada $1: $2'], [/^Keeps coming back: (.+) \((\d+) in 14 days\)$/, 'Terus muncul: $1 ($2 dalam 14 hari)'], [/^Drill not met twice: (.+)$/, 'Drill dua kali tidak tercapai: $1'],
   // V1.25
-  [/^Log — (.+)$/, 'Log — $1'], [/^Opponent brief — (.+)$/, 'Brief lawan — $1'], [/^Pre-match brief — (.+)$/, 'Brief sebelum pertandingan — $1'],
+  [/^(Log|Opponent brief) — (.+)$/, (m, k, n) => `${k === 'Log' ? 'Log' : 'Brief lawan'} — ${own(NATIONS_ID, n) ? NATIONS_ID[n] : n}`],
+  [/^((?:MLBB|CS2)(?: Women)?|Dota 2|PUBG Mobile|eFootball) vs ([^·(]+?)( \(.+\))?$/, (m, t, n, x) => (own(NATIONS_ID, n) ? `${t} vs ${NATIONS_ID[n]}${x || ''}` : m)],
+  [/^Pre-match brief — Indonesia vs ([^·]+?)( · .+)?$/, (m, n, x) => `Brief sebelum pertandingan — Indonesia vs ${own(NATIONS_ID, n) ? NATIONS_ID[n] : n}${x || ''}`],
   [/^\((\d+) today, (\d+) in total\)$/, '($1 hari ini, total $2)'], [/^(\d+) waiting to sync$/, '$1 menunggu sinkron'], [/^Point (\d)$/, 'Poin $1'], [/^approved by (.+)$/, 'disetujui oleh $1'],
   [/^Last sync error: (.+)$/, 'Kesalahan sinkron terakhir: $1'],
   [/^One page for the players\. Counts come from the live log \((\d+) entr(?:y|ies), (\d+) today\)\. .+$/, 'Satu halaman untuk pemain. Hitungan dari log langsung ($1 catatan, $2 hari ini). Poin utama awalnya berupa saran: edit, lalu setujui. Tidak ada yang dibagikan sebelum pelatih menyetujui.'],

@@ -6,10 +6,19 @@
 import { needRival } from './competitors.js';
 import { hasContactNumber } from './pii.js';
 import { localDay } from './dates.js';
+import { MOBA_SIDES } from './comp_rows.js';
 
 const need = (c, m) => { if (!c) throw new Error(m); };
 export const LIVE_TYPES = ['pick', 'ban', 'strategy', 'player', 'tendency', 'note'];
-export const LIVE_PHASES = ['draft', 'early', 'mid', 'late', 'whole match'];
+export const LIVE_PHASES = ['draft', 'early', 'mid', 'late', 'first half', 'second half', 'overtime', 'whole match'];
+// V1.65 the page asks what the game has: heroes are picked and banned, CS2 maps too, eFootball has formations and halves.
+const HALVES = ['first half', 'second half', 'overtime', 'whole match']; const NO_DRAFT = LIVE_TYPES.slice(2);
+export function liveSpec(title) {
+  if (MOBA_SIDES[title]) return { types: LIVE_TYPES, phases: LIVE_PHASES.filter((p) => !HALVES.slice(0, 3).includes(p)), what: 'Hero or item', example: 'e.g. rotates mid at 4:00, invades our jungle' };
+  if (/^CS2/.test(title)) return { types: LIVE_TYPES, phases: HALVES, what: 'Map', example: 'e.g. saves after losing the second round, stacks B on eco' };
+  if (title === 'eFootball') return { types: NO_DRAFT, phases: HALVES, what: 'Formation', example: 'e.g. presses high after kick-off, crosses from the right' };
+  return { types: NO_DRAFT, phases: ['early', 'mid', 'late', 'whole match'], what: 'Map', example: 'e.g. lands at the same place, enters the zone late' };
+}
 export const LIVE_TEXT_MAX = 200;
 export const POINT_MAX = 160;
 const TIME = /^(\d{1,2}:)?\d{1,2}:\d{2}$/;

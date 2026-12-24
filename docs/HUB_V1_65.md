@@ -14,6 +14,9 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 | 14 | **A game by tapping:** result, first or second pick, one portrait per player. An MLBB game of a known team is nine taps and no typing (four more for the key moments). Optional parts are folded on phones, and a half-typed game survives a closed browser | Scrim reports, MLBB and Dota 2 |
 | 14 | A Dota 2 game no longer needs K/D/A. Choosing Dire turns all ten rows round | Scrim reports |
 | 14 | **PUBG Mobile, eFootball and CS2 reports:** the matches give the totals, penalty boxes appear only after a shoot-out, date and writer share a row on phones | Scrim reports |
+| 17 | **Match day, played through with the FIFAe Finals:** My day opens with today's match, the checklist shows clock times, a match can be changed (opponent drawn later, new time) or taken off, results and notes between games can be corrected. All of it also without a connection | My day, Tournament |
+| 17 | Live scouting asks what the game has: formations and halves for eFootball, maps for CS2, no bans where there are none | Live scouting |
+| 17 | In the week of a team's own event no number of scrim reports is asked | My day, reports |
 | 14 | On phones the number boxes of a report stand side by side; every page measured at 360 px in both languages | Everywhere |
 | 8 | **The first advice counts how unsure each level is.** A point counted at a champion's level over few games stays on the list and says so; the page tells where the same advice for every team is just as good | AI model |
 | 9 | axe-core on the new pages, light and dark, phone and laptop: the boxes of a Dota 2 game had no names for a screen reader, now they do | Everywhere |

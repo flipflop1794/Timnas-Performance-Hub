@@ -2,6 +2,7 @@
 // after its own entries. tests/messages_id.test.js reads every message from the source and names the ones missing here.
 export const MESSAGES = {
   // who and what is required
+  'This match has a result or notes, so it stays. Change it instead.': 'Pertandingan ini sudah punya hasil atau catatan, jadi tidak bisa dihapus. Ubah saja.', 'That note is not there any more.': 'Catatan itu sudah tidak ada.',
   'Title is required.': 'Title wajib dipilih.', 'Title (game) is required.': 'Title (game) wajib dipilih.', 'Date is required.': 'Tanggal wajib diisi.', 'Event is required.': 'Event wajib diisi.',
   'Result is required.': 'Hasil wajib diisi.', 'Source is required.': 'Sumber wajib diisi.', 'Nation is required.': 'Negara wajib diisi.', 'Kind is required.': 'Jenis wajib diisi.', 'Text is required.': 'Teks wajib diisi.', 'Player is required.': 'Pemain wajib diisi.',
   'Owner is required.': 'Penanggung jawab wajib diisi.', 'Team name is required.': 'Nama tim wajib diisi.', 'A reason is required.': 'Alasan wajib diisi.', 'Session owner is required.': 'Penanggung jawab sesi wajib diisi.', 'Session date is required.': 'Tanggal sesi wajib diisi.',

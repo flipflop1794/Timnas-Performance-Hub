@@ -220,7 +220,8 @@ export const GUIDE = [
   S('tournament', null, { en: 'Head Coach, focus owners, Coach Donny', id: 'Head Coach, penanggung jawab fokus, Coach Donny' }, 'tour-runbook',
     { title: 'Tournament week', steps: [
       'Tournament → Match-day runbook: the D-1 to match-start checklist per title. It says "not yet agreed" until the staff edit it.',
-      'Pick the event, add a card per match and tick items by name.',
+      'Pick the event, add a card per match and tick items by name. With a start time, every line shows its clock time. Opponent not drawn yet, or a new time? Tap Change under the match.',
+      'On the day, My day opens with the match: what is next on the checklist, the notes between games, and the result. A wrong result or note: tap Correct.',
       'No internet at the venue? Open the runbook once with a connection, on the phone you will use, and wait for "This device is ready". The pages of the match then open without a signal, and what you type is sent later. If two people changed the same thing, the hub asks which one to keep. Signing out clears the device.',
       'Between games: per game, side, outcome, worked, failed, one required adjustment. Coaching-contact rules are still unconfirmed with IESF.',
       'Tournament → Event review: within two weeks after an event each team writes what worked and what changes, each change with a name and a day.',
@@ -229,7 +230,8 @@ export const GUIDE = [
     ] },
     { title: 'Pekan turnamen', steps: [
       'Turnamen → Runbook hari pertandingan: checklist H-1 sampai mulai pertandingan per title. Tertulis "belum disepakati" sampai staf mengubahnya.',
-      'Pilih event, tambahkan satu kartu per pertandingan dan centang item dengan nama.',
+      'Pilih event, tambahkan satu kartu per pertandingan dan centang item dengan nama. Jika jam mulai diisi, tiap baris menampilkan jamnya. Lawan belum diundi, atau jam berubah? Ketuk Ubah di bawah pertandingan.',
+      'Di hari pertandingan, Hari saya dimulai dengan pertandingan itu: langkah berikutnya di checklist, catatan antar game, dan hasilnya. Hasil atau catatan salah: ketuk Koreksi.',
       'Tidak ada internet di venue? Buka runbook sekali dengan internet, di HP yang akan dipakai, dan tunggu tulisan "Perangkat ini siap". Halaman pertandingan lalu terbuka tanpa sinyal, dan yang Anda ketik dikirim setelahnya. Kalau dua orang mengubah hal yang sama, hub bertanya mana yang dipakai. Keluar dari akun menghapus isi perangkat.',
       'Antar game: per game, side, hasil, yang berhasil, yang gagal, satu penyesuaian wajib. Aturan kontak pelatih masih belum dikonfirmasi IESF.',
       'Turnamen → Evaluasi event: dalam dua minggu setelah event, tiap tim menulis yang berhasil dan yang diubah, tiap perubahan dengan nama dan tanggal.',

@@ -8,13 +8,13 @@ export const mate = { ...coach, id: 'u-d', email: 'd@example.test', name: 'Coach
 const FAILED = { data: null, error: { name: 'AuthRetryableFetchError', message: 'TypeError: Failed to fetch' } };
 export function device(B, user, { slow = {} } = {}) {
   const store = memoryStore(); const net = { on: true, slow };
-  return { store, net, async open(hash = '', local = {}) {
+  return { store, net, async open(hash = '', local = {}, now = 0) {
     const c = B.client(user.id); const from = c.from.bind(c);
     const dead = () => { const q = new Proxy(function f() {}, { get: (_, k) => (k === 'then' ? (ok) => ok(FAILED) : () => q) }); return q; };
     c.from = (t) => { if (!net.on) return dead(); const q = from(t); if (net.slow[t]) { const s = q.select, th = q.then; let write = false; for (const k of ['insert', 'upsert', 'update']) { const o = q[k]; q[k] = (...a) => { write = true; return o(...a); }; } q.then = (a, b) => (write ? th(a, b) : sleep(net.slow[t]).then(() => new Promise((x, y) => th(x, y))).then(a, b)); } return q; };
     const rpc = c.rpc; c.rpc = async (...a) => (net.on ? rpc(...a) : FAILED);
     const errs = [];
-    const dom = new JSDOM(page(), { runScripts: 'dangerously', pretendToBeVisual: true, url: `https://hub.example.test/${hash}`, beforeParse(w) { for (const [k, v] of Object.entries({ 'hub-lang': 'en', ...local })) w.localStorage.setItem(k, v); w.__HUB_TEST_CLIENT__ = c; w.__HUB_OFFLINE_STORE__ = store; Object.defineProperty(w.navigator, 'onLine', { get: () => net.on }); w.scrollTo = () => {}; w.matchMedia ||= () => ({ matches: false, addEventListener() {} }); } });
+    const dom = new JSDOM(page(), { runScripts: 'dangerously', pretendToBeVisual: true, url: `https://hub.example.test/${hash}`, beforeParse(w) { if (now) { const D = w.Date; const off = Date.parse(now) - Date.now(); w.Date = class extends D { constructor(...x) { super(...(x.length ? x : [D.now() + off])); } static now() { return D.now() + off; } }; } for (const [k, v] of Object.entries({ 'hub-lang': 'en', ...local })) w.localStorage.setItem(k, v); w.__HUB_TEST_CLIENT__ = c; w.__HUB_OFFLINE_STORE__ = store; Object.defineProperty(w.navigator, 'onLine', { get: () => net.on }); w.scrollTo = () => {}; w.matchMedia ||= () => ({ matches: false, addEventListener() {} }); } });
     const w = dom.window, d = w.document; const until = async (f, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (f()) return true; await sleep(25); } return false; };
     await until(() => d.getElementById('main') && !/Loading/.test(d.getElementById('main').textContent)); await sleep(60);
     return { dom, d, w, until, net: () => d.getElementById('net').textContent, text: () => d.getElementById('main').textContent,

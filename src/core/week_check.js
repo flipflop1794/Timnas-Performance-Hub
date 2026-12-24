@@ -5,7 +5,8 @@ import { shiftDay, niceDay, niceRange, localDay } from './dates.js';
 import { sessionLoad } from './load.js';
 import { rosterState } from './roster_check.js';
 import { reviewToDo, openChanges } from './event_review.js';
-import { daysUntil, seaTitles } from './season.js';
+import { daysUntil, seaTitles, eventOn } from './season.js';
+import { NATIONS_ID } from './nations.js';
 import { REPORTS_A_WEEK, CARD_DAYS } from './targets.js';
 
 export function weekDays(asOf) {
@@ -18,7 +19,8 @@ export function weekStatus(title, state = {}, asOf = localDay()) {
   const s = { reports: [], scrims: [], reviews: [], rosterChecks: [], rosters: {}, matches: [], cards: {}, on: {}, ...state };
   const W = weekDays(asOf); const mine = s.reports.filter((r) => r.title === title && r.date >= W.from && r.date <= W.to);
   // Four reports a week are asked of the SEA Games titles only (check 7 of the roadmap); the others are counted, not chased.
-  const want = seaTitles().includes(title) ? REPORTS_A_WEEK : null; const open = [];
+  // Nor in the week of its own event: the team plays matches then, not scrims (V1.65).
+  const event = eventOn(asOf, title); const away = event?.titles.includes(title) ? event : null; const want = !away && seaTitles().includes(title) ? REPORTS_A_WEEK : null; const open = [];
   if (want && mine.length < want) open.push({ k: 'reports', n: want - mine.length });
   const late = s.scrims.filter((x) => x.title === title && x.status === 'planned' && x.date < asOf && x.date >= shiftDay(asOf, -14)).length; if (late) open.push({ k: 'results', n: late });
   const bare = mine.filter((r) => sessionLoad(r) == null).length; if (bare) open.push({ k: 'load', n: bare });
@@ -29,7 +31,7 @@ export function weekStatus(title, state = {}, asOf = localDay()) {
     const ch = openChanges(s.reviews, [title], asOf).filter((c) => c.by <= W.to).length; if (ch) open.push({ k: 'changes', n: ch });
     if (['none', 'changed', 'old'].includes(rosterState(s.rosterChecks.find((c) => c.title === title), s.rosters[title], asOf).state)) open.push({ k: 'roster', n: 1 });
   }
-  return { title, ...W, reports: mine.length, want, open };
+  return { title, ...W, reports: mine.length, want, away: away?.short || '', open };
 }
 
 const L = (en, id) => ({ en, id }); const pl = (n, one, many) => (n === 1 ? one : many);
@@ -37,7 +39,7 @@ const L = (en, id) => ({ en, id }); const pl = (n, one, many) => (n === 1 ? one 
 export function openText(o, asOf) {
   const d = (iso) => L(niceDay(iso, 'en', asOf), niceDay(iso, 'id', asOf));
   return { reports: () => L(`${o.n} more scrim ${pl(o.n, 'report', 'reports')}`, `${o.n} laporan scrim lagi`), results: () => L(`${o.n} ${pl(o.n, 'session', 'sessions')} without a result`, `${o.n} sesi belum ada hasilnya`),
-    load: () => L(`${o.n} ${pl(o.n, 'report', 'reports')} without minutes and effort`, `${o.n} laporan belum ada menit dan usahanya`), card: () => L(`Opponent card for ${o.opponent}, match on ${d(o.date).en}`, `Kartu lawan ${o.opponent}, laga ${d(o.date).id}`),
+    load: () => L(`${o.n} ${pl(o.n, 'report', 'reports')} without minutes and effort`, `${o.n} laporan belum ada menit dan usahanya`), card: () => L(`Opponent card for ${o.opponent}, match on ${d(o.date).en}`, `Kartu lawan ${NATIONS_ID[o.opponent] || o.opponent}, laga ${d(o.date).id}`),
     review: () => L(`Review of ${o.event}, ${o.late ? 'was due' : 'due'} ${d(o.due).en}`, `Evaluasi ${o.event}, batas${o.late ? 'nya' : ''} ${d(o.due).id}`), changes: () => L(`${o.n} agreed ${pl(o.n, 'change', 'changes')} from the review`, `${o.n} perubahan dari evaluasi event`),
     roster: () => L('Confirm the roster', 'Konfirmasi roster') }[o.k]();
 }
