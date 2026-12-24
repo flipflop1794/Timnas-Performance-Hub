@@ -523,6 +523,7 @@ export function supportUi(ctx) {
     if (ds.supSave) {
       const d = collect(); const ed = d.editing;
       try {
+        if (!ed && [d.group?.did, d.group?.found, d.group?.followUp].some((x) => (typeof x === 'string' ? x : followText(x)).trim())) throw new Error('The group session is not in the report yet: tap “Add to the report”, or empty its fields.');
         const made = supportReport({ ...d, job: ed?.job ?? job(), by: ed?.by || me(), asOf: today() });
         const r = ed ? { ...made, id: ed.id, createdAt: ed.createdAt, editedAt: new Date().toISOString() } : made;
         const before = ed ? U.reports.find((x) => x.id === ed.id) : null;

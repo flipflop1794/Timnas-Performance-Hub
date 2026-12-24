@@ -2,8 +2,8 @@
 // untouched field takes its new value, otherwise it would put back what a colleague has just changed.
 export const drawnAs = (el) => (el.type === 'checkbox' || el.type === 'radio' ? el.defaultChecked : el.tagName === 'SELECT' ? (([...el.options].find((o) => o.defaultSelected) || el.options[0])?.value ?? '') : el.defaultValue);
 const now = (el) => (el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value); const FIELDS = 'input:not([type=hidden]):not([type=file]),select[id],textarea[id]';
-// The heading of the panel a field stands in, without counts in brackets: two days or two teams are two records.
-export const place = (el) => (el.closest('.panel')?.querySelector('h2')?.textContent || '').replace(/\(\d+\)/g, '').replace(/\s+/g, ' ').trim();
+// The record card a field stands in, or the heading of its panel without counts in brackets: two days or two teams are two records.
+export const place = (el) => el.closest('.obj[id]')?.id || (el.closest('.panel')?.querySelector('h2')?.textContent || '').replace(/\(\d+\)/g, '').replace(/\s+/g, ' ').trim();
 // What a field is known by from one drawing of the page to the next. Tick boxes without an id go by their group and value.
 export const keyOf = (el) => el.id || (el.type !== 'checkbox' ? '' : el.name ? `${el.name}=${el.value}` : Object.entries(el.dataset).filter(([k]) => k !== 'noTr').map((x) => x.join('=')).join('&'));
 // A pressed button may clear its own form (the smallest box around it that has fields), nothing else on the page. Returns
