@@ -1,6 +1,6 @@
 # Hub V1.65 (in progress): seven models, and polish for the match day (24 Dec 2026)
 
-Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md). The version number moves to 1.65.0 when the open steps are done.
+Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 
 ## New
 | Step | What it is | Where |
@@ -11,14 +11,17 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md). The version number moves to 1.
 | 11 | **Who can train today:** three answers per player, no reason | My day |
 | 12 | **Match day without internet:** the match pages open and send later what was typed | Match-day runbook |
 | 13 | **Video links with their minute:** at key moments, findings, habits of opponents | Scrim reports, AI model |
-| 14 | On phones the number boxes of a report stand side by side | Scrim reports |
+| 14 | **A game by tapping:** result, first or second pick, one portrait per player. An MLBB game of a known team is nine taps and no typing (four more for the key moments). Optional parts are folded on phones, and a half-typed game survives a closed browser | Scrim reports, MLBB and Dota 2 |
+| 14 | A Dota 2 game no longer needs K/D/A. Choosing Dire turns all ten rows round | Scrim reports |
+| 14 | On phones the number boxes of a report stand side by side; every page measured at 360 px in both languages | Everywhere |
+| 9 | axe-core on the new pages, light and dark, phone and laptop: the boxes of a Dota 2 game had no names for a screen reader, now they do | Everywhere |
+| 16 | Guide: the AI model, video links, who can train today, a venue without internet | Guide |
 
 ## Put it live (needs the go-ahead)
 Run `20261223120000_event_reviews.sql`, then `20261224010000_day_status.sql`, then merge to `main`.
 The models, the offline part and the video links need no database update.
 
 ## Open
-- Step 14: a faster MLBB game entry, the report timed in taps and seconds, every page once more at 360 px.
-- Step 9: the accessibility and keyboard check of the new pages.
-- Step 15: more Dota 2 training data. Step 16: guide texts.
+- Not timed with a person: taps are counted by a test (`tests/quick_game.test.js`), seconds are not.
+- Step 15: more Dota 2 training data. The public match sites cannot be reached from the build machine.
 - Not checked: the live database, real phones.

@@ -64,4 +64,4 @@ update stays switched off until the update is there, and says so.
 | 16 | Guide texts, release note, version, full test run | | Everything passes and is saved on the branch |
 | Last | The report of 20 pages | | Sent before the twelve hours end |
 
-**Status, 24 December 12:30 WIB:** steps 1 to 8 and 10 to 13 are done. Step 14 has begun; the rest of steps 9 and 14, and steps 15 and 16, are open. See [HUB_V1_65.md](HUB_V1_65.md).
+**Status, 24 December, afternoon (WIB):** all steps are done except step 15 (more Dota 2 data) and the timing with a person in step 14. See [HUB_V1_65.md](HUB_V1_65.md).

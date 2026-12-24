@@ -29,7 +29,7 @@ export const GUIDE = [
       'Player notes are about performance only. No health, family or contact details (the hub refuses phone and ID numbers).',
       'Made a mistake? Press "Edit" on the saved report (the author, the Head Coach, assistant coaches and admins). The database keeps the old version: "Edited 1×" shows who changed what, and when.',
       'At the top of Scrim reports, the title\'s coaches see 🔥 days of reports in a row (every report of the title counts, whoever files it), ✅ their own days signed in, the days to the next event and the milestones. Up to 2 days off a week never break a streak.',
-      'MLBB and MLBB Women: step 1 is the Scrim Log. Pick the time slot, then "+ Add game" for every game: side FP / SP, map, our bans and picks (rows in pick order, P1 at the top, with the player), their bans and picks, result, duration (digits only: 2040 = 20:40), VOD link and a note. The report\'s result is counted from the games; "Download games (Scrim Log format)" gives the same columns as the Scrim Log export.',
+      'MLBB and MLBB Women: step 1 is the Scrim Log. Pick the time slot, then "+ Add game" for every game: tap the result, FP or SP, and one hero per player in pick order. The portraits are the heroes each player used before; "Other" lets you type one. Bans, the opponent\'s picks, stats, duration (digits only: 2040 = 20:40), a note and the VOD link are optional. The report\'s result is counted from the games; "Download games (Scrim Log format)" gives the same columns as the Scrim Log export.',
     ] },
     { title: 'Isi laporan scrim harian', steps: [
       'Paling cepat: di Hari saya atau game Anda → Scrim & latihan, tekan "Catat hasil" pada sesi yang direncanakan. Laporan terbuka dengan lawan, fokus dan drill sudah terisi. Atau buka game Anda → Laporan scrim.',
@@ -38,7 +38,51 @@ export const GUIDE = [
       'Catatan pemain hanya soal performa. Tanpa kesehatan, keluarga atau kontak (hub menolak nomor HP dan nomor ID).',
       'Ada yang salah? Tekan "Ubah" pada laporan tersimpan (penulis, Head Coach, asisten pelatih dan admin). Database menyimpan versi lama: "Diubah 1×" menunjukkan siapa mengubah apa, dan kapan.',
       'Di atas Laporan scrim, pelatih sebuah title melihat 🔥 hari laporan beruntun (semua laporan title itu dihitung, siapa pun yang mengisi), ✅ hari login mereka sendiri, hari menuju event berikutnya dan lencana. Libur sampai 2 hari per minggu tidak memutus streak.',
-      'MLBB dan MLBB Women: langkah 1 adalah Scrim Log. Pilih slot waktu, lalu "+ Tambah game" untuk setiap game: side FP / SP, map, ban dan pick kita (baris sesuai urutan pick, P1 paling atas, dengan pemainnya), ban dan pick lawan, hasil, durasi (angka saja: 2040 = 20:40), link VOD dan catatan. Hasil laporan dihitung dari game; "Unduh game (format Scrim Log)" memberi kolom yang sama dengan ekspor Scrim Log.',
+      'MLBB dan MLBB Women: langkah 1 adalah Scrim Log. Pilih slot waktu, lalu "+ Tambah game" untuk setiap game: ketuk hasil, FP atau SP, dan satu hero per pemain sesuai urutan pick. Gambarnya adalah hero yang pernah dipakai tiap pemain; "Lain" untuk mengetik hero lain. Ban, pick lawan, statistik, durasi (angka saja: 2040 = 20:40), catatan, dan link VOD boleh dikosongkan. Hasil laporan dihitung dari game; "Unduh game (format Scrim Log)" memberi kolom yang sama dengan ekspor Scrim Log.',
+    ] }),
+  // V1.65 the learning models, one per team, and what feeds them.
+  S('models', null, { en: 'Title coaches, Head Coach', id: 'Pelatih title, Head Coach' }, 'models',
+    { title: 'The AI model of your team', steps: [
+      'Your game → AI model says what to practise first, why, with which drill, and when it worked. "Put it in the next session" copies the drill into your next session.',
+      'It learns from key moments. In the scrim report, tap them for each game: about five taps, for example first turtle, first lord, gold at 8:00. A game without them teaches the model almost nothing.',
+      'With few games it stays close to general advice and says so. The page shows how many games it has learned from and how many it needs.',
+      '"Distance to a champion": the blue dot is our level, the light band is where we probably are, the checkered line is a champion. A wide band means: more games are needed.',
+      'Your game → Opponents: "Add a match" from a video, about a minute each. From three matches on, the page compares them with us and names their habits.',
+      'The training plan until the next event stands on the same page. Change what does not fit, then "Start this plan". The hub checks each block with the scrim reports.',
+      'The model shows what goes together with winning. It does not promise a result; the coach decides.',
+    ] },
+    { title: 'Model AI tim Anda', steps: [
+      'Game Anda → Model AI menunjukkan apa yang dilatih dulu, alasannya, drill-nya, dan kapan latihan itu berhasil. "Masukkan ke sesi berikutnya" menyalin drill ke sesi Anda berikutnya.',
+      'Model belajar dari momen kunci. Di laporan scrim, ketuk momen kunci tiap game: sekitar lima ketukan, misalnya turtle pertama, lord pertama, gold menit 8. Game tanpa momen kunci hampir tidak mengajari model apa pun.',
+      'Kalau game masih sedikit, sarannya dekat dengan saran umum, dan halaman itu mengatakannya. Di sana terlihat sudah berapa game yang dipelajari dan berapa yang dibutuhkan.',
+      '"Jarak ke tim juara": titik biru adalah level kita, pita muda adalah kisaran level kita yang sebenarnya, garis kotak-kotak adalah tim juara. Pita yang lebar berarti butuh lebih banyak game.',
+      'Game Anda → Lawan: "Tambah match" dari video, sekitar satu menit per match. Mulai match ketiga, halaman itu membandingkan mereka dengan kita dan menyebut kebiasaannya.',
+      'Rencana latihan sampai event berikutnya ada di halaman yang sama. Ubah yang tidak cocok, lalu "Mulai rencana ini". Hub memeriksa setiap blok lewat laporan scrim.',
+      'Model menunjukkan apa yang berjalan bersama kemenangan. Model tidak menjanjikan hasil; pelatih yang memutuskan.',
+    ] }),
+  S('video', null, { en: 'Title coaches, analysts', id: 'Pelatih title, analis' }, 'reports-all',
+    { title: 'Video links that open at the right minute', steps: [
+      'Open a saved scrim report and paste one video link per game. In YouTube, pause where the game starts and use "Copy video URL at current time".',
+      'Is the next game in the same video? Type only its minute.',
+      'The key moments then get a link that opens ten seconds before. If you did not type the minute of a moment, the link opens at the start of the game and says "from".',
+      'On the AI model page, "Copy the links for the players" gives a message for the WhatsApp group. It names no player.',
+    ] },
+    { title: 'Tautan video yang terbuka di menit yang tepat', steps: [
+      'Buka laporan scrim yang tersimpan dan tempel satu tautan video per game. Di YouTube, jeda di awal game lalu pakai "Salin URL video pada waktu saat ini".',
+      'Game berikutnya ada di video yang sama? Cukup ketik menitnya.',
+      'Momen kunci lalu mendapat tautan yang terbuka sepuluh detik sebelumnya. Kalau menit sebuah momen tidak diketik, tautannya terbuka di awal game dan bertuliskan "mulai".',
+      'Di halaman Model AI, "Salin tautan untuk pemain" memberi pesan untuk grup WhatsApp. Nama pemain tidak disebut.',
+    ] }),
+  S('day', null, { en: 'Title coaches, support staff', id: 'Pelatih title, staf pendukung' }, 'today',
+    { title: 'Who can train today, and the athlete page', steps: [
+      'Every morning on My day: "Can", "Limited" or "Out" for each player. All start as "Can"; change who cannot, then save.',
+      'The hub never asks why. Whoever needs the reason asks the support staff.',
+      'Tap a player\'s name in the squad to open the athlete page: last games, change against their own earlier games, goals, attendance and what the coaches wrote. Nothing about health is on it, and players are not ranked against each other.',
+    ] },
+    { title: 'Siapa bisa latihan hari ini, dan halaman atlet', steps: [
+      'Setiap pagi di Hari saya: "Bisa", "Terbatas", atau "Tidak bisa" untuk tiap pemain. Semua mulai dari "Bisa"; ubah yang tidak bisa, lalu simpan.',
+      'Hub tidak pernah menanyakan alasannya. Yang perlu tahu bertanya ke staf pendukung.',
+      'Ketuk nama pemain di skuad untuk membuka halaman atlet: game terakhir, perubahan dibanding game sebelumnya, target, kehadiran, dan catatan pelatih. Tidak ada data kesehatan di sana, dan pemain tidak diperingkat satu sama lain.',
     ] }),
   S('support', 'support', { en: 'Team doctor, physios, physical coach, psychologist', id: 'Dokter tim, fisio, pelatih fisik, psikolog' }, 'support',
     { title: 'Support staff: the daily report', steps: [
@@ -177,6 +221,7 @@ export const GUIDE = [
     { title: 'Tournament week', steps: [
       'Tournament → Match-day runbook: the D-1 to match-start checklist per title. It says "not yet agreed" until the staff edit it.',
       'Pick the event, add a card per match and tick items by name.',
+      'No internet at the venue? Open the runbook once with a connection, on the phone you will use, and wait for "This device is ready". The pages of the match then open without a signal, and what you type is sent later. If two people changed the same thing, the hub asks which one to keep. Signing out clears the device.',
       'Between games: per game, side, outcome, worked, failed, one required adjustment. Coaching-contact rules are still unconfirmed with IESF.',
       'Tournament → Event review: within two weeks after an event each team writes what worked and what changes, each change with a name and a day.',
       'Tournament → Season calendar: every event we prepare for, and which SEA Games events Indonesia enters. The Head Coach and admins add, move or cancel an event; every countdown follows.',
@@ -185,6 +230,7 @@ export const GUIDE = [
     { title: 'Pekan turnamen', steps: [
       'Turnamen → Runbook hari pertandingan: checklist H-1 sampai mulai pertandingan per title. Tertulis "belum disepakati" sampai staf mengubahnya.',
       'Pilih event, tambahkan satu kartu per pertandingan dan centang item dengan nama.',
+      'Tidak ada internet di venue? Buka runbook sekali dengan internet, di HP yang akan dipakai, dan tunggu tulisan "Perangkat ini siap". Halaman pertandingan lalu terbuka tanpa sinyal, dan yang Anda ketik dikirim setelahnya. Kalau dua orang mengubah hal yang sama, hub bertanya mana yang dipakai. Keluar dari akun menghapus isi perangkat.',
       'Antar game: per game, side, hasil, yang berhasil, yang gagal, satu penyesuaian wajib. Aturan kontak pelatih masih belum dikonfirmasi IESF.',
       'Turnamen → Evaluasi event: dalam dua minggu setelah event, tiap tim menulis yang berhasil dan yang diubah, tiap perubahan dengan nama dan tanggal.',
       'Turnamen → Kalender musim: semua event yang kita persiapkan, dan nomor SEA Games mana yang diikuti Indonesia. Pelatih Kepala dan admin menambah, memindahkan, atau membatalkan event; semua hitung mundur mengikuti.',
