@@ -921,6 +921,7 @@ function scrimsPanel(title) {
   const Sm = scrimSummary(S.scrims, title, localDay());
   const objs = S.cycle.filter((o) => o.title === title && ['accepted', 'modified'].includes(o.status));
   const fid = sid(title);
+  const owner = STAFF.find((x) => x.id === S.me)?.name || '';
   const objName = (id) => S.cycle.find((o) => o.id === id)?.rec.problem || id;
   const card = (sc) => `<div class="obj"><header><div><span class="note">${esc(sc.date)}${sc.time ? ` ${esc(sc.time)}` : ''} · ${esc(sc.kind)}${sc.format ? ` · ${esc(sc.format)}` : ''} · owner ${esc(sc.owner)}</span><h3>${sc.partner ? `vs ${esc(sc.partner)}` : esc(sc.kind)}${sc.result?.score ? ` <span class="score">${esc(sc.result.score)}</span>` : ''}${sc.mirrors ? ` <span class="note">(stand-in for ${esc(sc.mirrors)})</span>` : ''}</h3></div>${tag(sc.status === 'done' ? 'v-same' : sc.status === 'cancelled' ? 'c-Blocked' : sc.date < localDay() ? 'c-Low' : 't-plain', sc.status === 'planned' && sc.date < localDay() ? 'not logged' : sc.status)}</header>
     ${sc.focus ? `<p><b>Focus:</b> ${esc(sc.focus)}${sc.drill ? ` <span class="note">· Drill: ${esc(sc.drill)}</span>` : ''}${sc.measure ? ` <span class="note">· Check: ${esc(sc.measure)}</span>` : ''}</p>` : ''}
@@ -938,17 +939,18 @@ function scrimsPanel(title) {
     <div class="stat"><span class="k">Done with an objective</span><span class="v">${Sm.done.length ? `${Sm.withObjective}/${Sm.done.length}` : '—'}</span></div><div class="stat"><span class="k">Rivals practised against (stand-ins)</span><span class="v">${Sm.mirrored.length}</span></div></div>
     <details class="howto"><summary>How to read this</summary><p class="note">Attach accepted objectives to a scrim; logging its result also logs a session on each of them. Use "stand-in for" when a sparring partner plays like a rival nation.</p></details></div>
   ${S.mode !== 'demo' && FEAT.ai && FEAT.aiPlan && PLATFORM?.ai ? planSuggestPanel(title, fid) : ''}
-  ${S.mode === 'demo' ? '' : `<div class="panel"><h2>Plan a session</h2><div class="form">
+  ${S.mode === 'demo' ? '' : `<div class="panel"><h2>Plan a session</h2><div class="form pairs">
     <label class="field" for="spD-${fid}">Date<input type="date" id="spD-${fid}" value="${today()}"></label><label class="field" for="spTm-${fid}">Time<input type="text" id="spTm-${fid}" placeholder="19:00 WIB"></label>
     <label class="field" for="spK-${fid}">Kind<select id="spK-${fid}">${SCRIM_KINDS.map((k) => `<option value="${esc(k)}">${dailyLabel(k)}</option>`).join('')}</select></label>
     <label class="field" for="spF-${fid}">Format<select id="spF-${fid}"><option value=""></option>${formatsOf(title).map((k) => `<option ${k === 'Lobby (BR)' ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
     <label class="field" for="spP-${fid}">Sparring partner<input type="text" id="spP-${fid}" placeholder="Team name" list="pbList-${fid}"></label><datalist id="pbList-${fid}">${S.partners.filter((p) => p.title === title).map((p) => `<option value="${esc(p.name)}">${esc(p.level)}${p.resembles ? ` · like ${esc(p.resembles)}` : ''}</option>`).join('')}</datalist>
-    <label class="field" for="spL-${fid}">Partner level<select id="spL-${fid}"><option value=""></option><option>Tier 1 international</option><option>Tier 1 domestic</option><option>Tier 2</option><option>Academy / amateur</option></select></label>
-    <label class="field" for="spMi-${fid}">Stand-in for (rival nation)<select id="spMi-${fid}">${nationOpts(title, '', '')}</select></label>
-    <label class="field" for="spO-${fid}">Owner<input type="text" id="spO-${fid}" value="${esc(STAFF.find((x) => x.id === S.me)?.name || '')}"></label>
     <label class="field wide" for="spFo-${fid}">Focus of the session (optional)<input type="text" id="spFo-${fid}" maxlength="200" placeholder="e.g. Vision before lord" value="${esc(pf?.focus || '')}"></label>
     <label class="field wide" for="spDr-${fid}">Drill (optional)<input type="text" id="spDr-${fid}" maxlength="300" value="${esc(pf?.drill || '')}"></label>
     <label class="field wide" for="spMe-${fid}">How we will know it worked (optional)<input type="text" id="spMe-${fid}" maxlength="200"></label></div>
+    <details class="more"${owner ? '' : ' open'}><summary>Partner level, stand-in and owner</summary><div class="form">
+    <label class="field" for="spL-${fid}">Partner level<select id="spL-${fid}"><option value=""></option><option>Tier 1 international</option><option>Tier 1 domestic</option><option>Tier 2</option><option>Academy / amateur</option></select></label>
+    <label class="field" for="spMi-${fid}">Stand-in for (rival nation)<select id="spMi-${fid}">${nationOpts(title, '', '')}</select></label>
+    <label class="field" for="spO-${fid}">Owner<input type="text" id="spO-${fid}" value="${esc(owner)}"></label></div></details>
     ${mdSoon(title)?.suggest(title) || ''}${blockRows(fid)}
     ${objs.length ? `<fieldset class="objpick"><legend class="note">Objectives to practise</legend>${objs.map((o) => `<label><input type="checkbox" name="spObj-${fid}" value="${esc(o.id)}"> ${esc(o.rec.problem)}</label>`).join('')}</fieldset>` : '<p class="note">No accepted objective for this title yet: the scrim will be logged without one.</p>'}
     <div class="toolbar"><button class="btn primary" type="button" data-scrim-plan="${esc(title)}">Add to plan</button><span class="msg" id="spMsg-${fid}"></span></div></div>`}

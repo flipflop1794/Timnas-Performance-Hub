@@ -7,6 +7,7 @@ export const PAGES = {
   'Deaths in wins': 'Death saat menang', 'Deaths in losses': 'Death saat kalah', 'Add draft screenshots to see what partners ban against us.': 'Tambahkan screenshot draft untuk melihat hero yang di-ban partner saat melawan kita.',
   'Averages per game. Scrim numbers depend on the partner: compare a player with their own earlier games (on their page), not with teammates in other roles.': 'Rata-rata per game. Angka scrim bergantung pada partner: bandingkan pemain dengan game-nya sendiri sebelumnya (di halamannya), bukan dengan rekan di role lain.',
   'set pieces': 'bola mati', 'build-up': 'membangun serangan',
+  'Partner level, stand-in and owner': 'Level partner, stand-in dan penanggung jawab',
   'Nothing planned from today on.': 'Belum ada rencana mulai hari ini.', 'Not logged yet:': 'Belum dicatat:', 'Not known yet': 'Belum diketahui', 'Lobby (all teams)': 'Lobi (semua tim)', 'vs Lobby': 'Lobi',
   'Hero or item': 'Hero atau item', Formation: 'Formasi', 'first half': 'babak pertama', 'second half': 'babak kedua', overtime: 'perpanjangan waktu',
   'e.g. saves after losing the second round, stacks B on eco': 'mis. save setelah kalah ronde kedua, stack B saat eco', 'e.g. presses high after kick-off, crosses from the right': 'mis. pressing tinggi setelah kick-off, umpan silang dari kanan', 'e.g. lands at the same place, enters the zone late': 'mis. turun di tempat yang sama, terlambat masuk zona',
