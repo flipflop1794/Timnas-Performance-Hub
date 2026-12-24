@@ -14,7 +14,7 @@ import { heroPic } from './hero_pic.js';
 
 const key = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 export function opponentsUi(ctx, kit) {
-  const { S, esc, tag, setMsg, render, meName, today, moments } = ctx; const { squares, points, drillCard, video } = kit;
+  const { S, another = () => render(), esc, tag, setMsg, render, meName, today, moments } = ctx; const { squares, points, drillCard, video } = kit;
   const T = (en, id) => (S.lang === 'id' ? id : en); const lang = () => (S.lang === 'id' ? 'id' : 'en'); const t2 = (o) => o[lang()]; const sid = (t) => t.replace(/\W+/g, '_');
   const pickOf = (title) => S.mdOpp?.[title] || ''; const nat = (n) => (S.lang === 'id' ? NATIONS_ID[n] : '') || n;   // a nation as the reader knows it
   const val = (id) => document.getElementById(id)?.value ?? '';
@@ -134,10 +134,10 @@ export function opponentsUi(ctx, kit) {
         render(); const x = document.getElementById(`mrForm-${sid(title)}`)?.querySelector('details'); if (x) x.open = true; setMsg(`${f}-msg`, T('Saved. The next game of the same match can follow.', 'Tersimpan. Game berikutnya dari match yang sama bisa langsung dimasukkan.'), 'ok');
       } catch (e) { b.disabled = false; setMsg(`${f}-msg`, e.message, 'err'); } return true;
     }
-    if (d.mrOff) { const r = (S.rivals || []).find((x) => x.id === d.mrOff); if (r) { b.disabled = true; await ctx.saveNote(retireRivalGame(r, meName())); render(); } return true; }
+    if (d.mrOff) { const r = (S.rivals || []).find((x) => x.id === d.mrOff); if (r) { b.disabled = true; try { await ctx.saveNote(retireRivalGame(r, meName())); render(); } catch (e) { b.disabled = false; setMsg(`mr-${sid(r.title)}-msg`, e.message, 'err'); } } return true; }
     return false;
   }
-  function pick(title, name) { S.mdOpp = { ...(S.mdOpp || {}), [title]: name }; render(); }
+  function pick(title, name) { S.mdOpp = { ...(S.mdOpp || {}), [title]: name }; another(/^mr-/); }
   const onChange = (el) => { if (!el.dataset?.mdOpp) return false; pick(el.dataset.mdOpp, el.value); return true; };
   return { page, facts, onClick, onChange, observations };
 }

@@ -16,6 +16,8 @@ export function roadmapUi({ S, esc, tag, banner }) {
       <div class="rm-now">${t(m.now)}${m.live ? `<span class="note">${T('Counted from today\'s records', 'Dihitung dari data hari ini')}</span>` : ''}</div>${tag(STATE[m.status][0], word(m.status))}</li>`;
   const feature = (f) => `<tr${f.built ? ' class="built"' : ''}><td><b>${t(f.name)}</b>${f.built ? ` ${tag('c-High', T(`Built, ${f.built}`, `Selesai, ${f.built}`))}` : ''}</td><td>${t(f.what)}</td><td class="nw">${t(SIZES[f.size])}</td><td class="nw">${f.checks.join(', ')}</td><td>${esc(f.from || '')}</td></tr>`;
 
+  const table = (xs) => `<div class="tw"><table class="text rm-build"><thead><tr><th>${T('Feature', 'Fitur')}</th><th>${T('What it does', 'Fungsinya')}</th><th>${T('Size', 'Ukuran')}</th><th>${T('Checks', 'Pemeriksaan')}</th><th>${T('Pattern from', 'Pola dari')}</th></tr></thead><tbody>${xs.map(feature).join('')}</tbody></table></div>`; const done = FEATURES.filter((f) => f.built);
+
   function page(asOf, state, { broken = false } = {}) {
     const R = roadmap(state, asOf);
     return `<div class="panel" data-no-tr><div class="lead">${T('Roadmap', 'Peta jalan')}</div>
@@ -27,7 +29,8 @@ export function roadmapUi({ S, esc, tag, banner }) {
     ${GROUPS.map((g) => `<div class="panel" data-no-tr><h2>${t(g.name)}</h2><p class="note">${t(g.ask)}</p><ol class="rm">${R.items.filter((m) => m.g === g.id).map(row).join('')}</ol></div>`).join('')}
     <div class="panel" data-no-tr><h2>${T('What to build', 'Yang perlu dibangun')}</h2><p class="note">${T('In this order. Every feature is here because it would pass one or more of the checks. Small: one page or button. Medium: a page and a database change. Large: several pages, new accounts or outside approval.',
     'Sesuai urutan. Setiap fitur ada karena bisa meluluskan satu pemeriksaan atau lebih. Kecil: satu halaman atau tombol. Sedang: satu halaman dan perubahan database. Besar: beberapa halaman, akun baru, atau persetujuan dari luar.')}</p>
-      ${Object.entries(STAGES).map(([k, name]) => `<h3 class="h3">${t(name)}</h3><div class="tw"><table class="text rm-build"><thead><tr><th>${T('Feature', 'Fitur')}</th><th>${T('What it does', 'Fungsinya')}</th><th>${T('Size', 'Ukuran')}</th><th>${T('Checks', 'Pemeriksaan')}</th><th>${T('Pattern from', 'Pola dari')}</th></tr></thead><tbody>${FEATURES.filter((f) => f.when === k).map(feature).join('')}</tbody></table></div>`).join('')}</div>`;
+      ${Object.entries(STAGES).map(([k, name]) => { const xs = FEATURES.filter((f) => f.when === k && !f.built); return xs.length ? `<h3 class="h3">${t(name)}</h3>${table(xs)}` : ''; }).join('')}
+      <details class="more"><summary>${T(`Already built (${done.length})`, `Sudah selesai (${done.length})`)}</summary>${table(done)}</details></div>`;
   }
   return { page };
 }

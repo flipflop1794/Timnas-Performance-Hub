@@ -22,6 +22,8 @@ export function campPlanUi(ctx) {
   const loadsOf = (title) => { const own = ownLoads(title); if (own.length) return own; const team = S.reports.filter((r) => r.title === title && sessionLoad(r) != null).map((r) => ({ date: r.date, load: sessionLoad(r) })); return team.length ? team : loadsVisible() ? own : null; };
   const pct = (x) => (x == null ? '—' : `${x}%`);
 
+  // The newest stored plan, so that saving one day keeps what a colleague saved a moment ago on another day.
+  async function newest(title) { const own = planOf(title); const doc = S.db && own ? S.db.collection('camp_plans').doc(sid(own.id)) : null; return (doc?.get ? (await doc.get()).data() : null) || own; }
   async function save(plan) {
     if (S.db) await S.db.collection('camp_plans').doc(sid(plan.id)).set(plan);
     const i = S.camp_plans.findIndex((p) => p.id === plan.id);
@@ -147,7 +149,7 @@ export function campPlanUi(ctx) {
     const ds = t.dataset;
     const title = () => (titles().includes(S.cp.title) ? S.cp.title : null);
     try {
-      if (ds.cpTitle) { S.cp.title = ds.cpTitle; S.cp.day = null; render(); return true; }
+      if (ds.cpTitle) { S.cp.title = ds.cpTitle; S.cp.day = null; S.cp.status = undefined; render(); return true; }
       if (ds.cpDay) { S.cp.day = ds.cpDay; S.cp.status = undefined; render(); return true; }
       if (ds.cpUnitday) { S.cp.unitDay = ds.cpUnitday; render(); return true; }
       if (ds.cpStatus) {
@@ -165,15 +167,15 @@ export function campPlanUi(ctx) {
         const plan = planOf(title()); const d = ds.cpSaveday;
         const status = S.cp.status !== undefined ? S.cp.status : plan.days[d]?.status || '';
         if (status && d > localDay()) throw new Error('Days can be marked once they have happened.');
-        await save(C.setDay(plan, d, { level: val('cpLevel'), status, note: val('cpNote') }, meName())); S.cp.status = undefined; render(); setMsg('msg-cp-day', 'Saved.', 'ok'); return true;
+        await save(C.setDay(await newest(title()), d, { level: val('cpLevel'), status, note: val('cpNote') }, meName())); S.cp.status = undefined; render(); setMsg('msg-cp-day', 'Saved.', 'ok'); return true;
       }
       if (ds.cpSaveweek !== undefined) {
         const i = Number(ds.cpSaveweek);
-        await save(C.setWeek(planOf(title()), i, { phase: val(`cpPh-${i}`), target: val(`cpTg-${i}`) }, meName())); render(); setMsg('msg-cp-week', `Week ${i + 1} saved.`, 'ok'); return true;
+        await save(C.setWeek(await newest(title()), i, { phase: val(`cpPh-${i}`), target: val(`cpTg-${i}`) }, meName())); render(); setMsg('msg-cp-week', `Week ${i + 1} saved.`, 'ok'); return true;
       }
       if (ds.cpSaveunits) {
         const values = Object.fromEntries(C.UNIT_ROWS.map((r) => [r.id, val(`cpU-${r.id}`)]));
-        await save(C.setUnits(planOf(title()), ds.cpSaveunits, values, meName())); render(); setMsg('msg-cp-units', 'Saved.', 'ok'); return true;
+        await save(C.setUnits(await newest(title()), ds.cpSaveunits, values, meName())); render(); setMsg('msg-cp-units', 'Saved.', 'ok'); return true;
       }
     } catch (e) {
       setMsg(ds.cpCreate ? 'msg-cp-create' : ds.cpSaveweek !== undefined ? 'msg-cp-week' : ds.cpSaveunits ? 'msg-cp-units' : 'msg-cp-day', e.message, 'err'); return true;

@@ -38,6 +38,12 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 | 9 | axe-core on the new pages, light and dark, phone and laptop: the boxes of a Dota 2 game had no names for a screen reader, now they do | Everywhere |
 | 17 | **Two people on one page:** what a colleague saves joins what you are writing; where both wrote the same line, both are shown (event review, weekly summary, season calendar) | Tournament, Weekly summary |
 | 16 | Guide: the AI model, video links, who can train today, a venue without internet | Guide |
+| 16 | **Another team, opponent, match, week or camp day opens with its own values.** Text typed for one record is never carried into the next, and a list nobody touched follows the database | Everywhere |
+| 16 | A slow save: other buttons can be pressed meanwhile, a second tap does not save twice, and a refused save keeps the text | Everywhere |
+| 16 | A reload while an old report is being corrected brings back the new report that was half typed; logging a result never overwrites the report open for correction | Reports, support team |
+| 16 | An entry from live scouting that gets no answer in 15 seconds stays on the phone and is sent again | Live scouting |
+| 14 | Shorter pages on a phone: guide, roadmap, rivals, rules, camp plan, runbook and the PUBG pages fold what is not needed first | Everywhere |
+| 8 | PUBG: matches without a drop spot no longer count as a spot of their own; shares use only the matches where the field was filled in | PUBG team page |
 
 ## Put it live (needs the go-ahead)
 Run `20261223120000_event_reviews.sql`, then `20261224010000_day_status.sql`, then merge to `main`.

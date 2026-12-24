@@ -148,8 +148,9 @@ export function pelatnasUi(ctx) {
       }
       if (ds.plSaveatt) {
         const s = (S.scrims || []).find((x) => x.id === ds.plSaveatt);
-        const rec = P.attendance(s, marksOf(s.id), { by: meName() || 'staff', note: val(`plNote-${sid(s.id)}`) });
-        await put('pelatnas_attendance', 'pl_att', rec); delete S.pl.draft[s.id]; render(); setMsg(`msg-pl-${sid(s.id)}`, 'Saved.', 'ok'); return true;
+        const sent = { ...(S.pl.draft[s.id] || {}) }; const rec = P.attendance(s, marksOf(s.id), { by: meName() || 'staff', note: val(`plNote-${sid(s.id)}`) });
+        await put('pelatnas_attendance', 'pl_att', rec); const d = S.pl.draft[s.id] || {}; for (const [p, m] of Object.entries(sent)) if (d[p] === m) delete d[p]; render();   // marks tapped meanwhile stay to be saved
+        setMsg(`msg-pl-${sid(s.id)}`, 'Saved.', 'ok'); return true;
       }
       if (ds.plTitle) { S.pl.title = ds.plTitle; render(); return true; }
       if (ds.plPlayer) { const [title, p] = ds.plPlayer.split('|'); S.pl.title = title; S.pl.player[title] = p; render(); return true; }
@@ -161,8 +162,8 @@ export function pelatnasUi(ctx) {
       if (ds.plDelconf) { const parts = ds.plDelconf.split('|'); const i = Number(parts.pop()); const key = parts.join('|'); S.pl.conflicts[key] = datesOf(key).filter((_, k) => k !== i); render(); return true; }
       if (ds.plSaveavail) {
         const [title, player] = ds.plSaveavail.split('|');
-        const rec = P.availability(availOf(title, player), { title, player, status: val('plStatus'), from: val('plFrom'), to: val('plTo'), conflicts: datesOf(ds.plSaveavail), note: val('plANote'), by: meName() || 'staff' });
-        await put('pelatnas_availability', 'pl_avail', rec); delete S.pl.conflicts[ds.plSaveavail]; render(); setMsg('msg-pl-avail', 'Saved.', 'ok'); return true;
+        const sent = S.pl.conflicts[ds.plSaveavail]; const rec = P.availability(availOf(title, player), { title, player, status: val('plStatus'), from: val('plFrom'), to: val('plTo'), conflicts: datesOf(ds.plSaveavail), note: val('plANote'), by: meName() || 'staff' });
+        await put('pelatnas_availability', 'pl_avail', rec); if (S.pl.conflicts[ds.plSaveavail] === sent) delete S.pl.conflicts[ds.plSaveavail]; render(); setMsg('msg-pl-avail', 'Saved.', 'ok'); return true;
       }
       if (ds.plMsglang) { S.pl.msgLang = ds.plMsglang; render(); return true; }
       if (ds.plCopy) {

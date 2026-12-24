@@ -15,3 +15,8 @@ test('a scrim is cancelled without a score; seven days are seven', () => {
   const day = (date) => ({ ...s, id: date, date, status: 'done' }); const x = summary([day('2026-12-24'), day('2026-12-18'), day('2026-12-17')], 'MLBB', '2026-12-24'); assert.ok(JSON.stringify(x).includes('2026-12-18')); assert.equal((x.last7?.length ?? x.last7), 2);
 });
 test('start times written as a range', () => { for (const [t, m] of [['11:00-1:00 am', 1380], ['11:00-1:00 pm', 660], ['9:00-19:00 malam', 540], ['19:00 WIB - 21:00 WIB', 1140], ['7.30-9.30 malam', 1170]]) assert.equal(startMinutes(t), m, t); });
+test('PUBG Mobile: a match without a drop spot or tag is not counted as one', async () => {
+  const { dropFindings } = await import('../src/pubgm/analytics.js'); const sc = { total: () => 10 }; const row = (x) => ({ team: 'INA', map: 'Erangel', drop_spot: '', drop_contested: '', vehicle_by_3min: '', zone_entry: '', died_phase: 4, ...x });
+  const blank = dropFindings([row(), row(), row({ drop_spot: undefined })], 'INA', sc); assert.deepEqual([blank.table.length, blank.findings.length], [0, 0]);
+  const some = dropFindings([1, 1, 1, ''].map((v) => row({ drop_spot: 'Yasnaya', drop_contested: v })), 'INA', sc); assert.equal(some.findings.length, 1, 'nobody wrote down a vehicle, so none is missing'); assert.match(some.findings[0].title, /contested in 3\/3 drops/);
+});

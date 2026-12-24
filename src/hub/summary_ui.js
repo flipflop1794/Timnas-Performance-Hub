@@ -14,7 +14,7 @@ import { MONO } from './icons.js';
 const EMPTY = () => ({ headline: '', lines: {}, attention: ['', '', ''], nextWeek: ['', '', ''], flags: {}, ai: false });
 const three = (xs) => Array.from({ length: LIMIT.items }, (_, i) => xs?.[i]?.text || '');
 
-export function summaryUi({ S, esc, tag, banner, setMsg, render, sid, today, titles, canWrite, meName, ai, state, details, focus: focusOf = async () => '' }) {
+export function summaryUi({ S, another, esc, tag, banner, setMsg, render, sid, today, titles, canWrite, meName, ai, state, details, focus: focusOf = async () => '' }) {
   S.wsWeek ||= null; S.wsDraft ||= {}; S.wsEdit ||= null;
   const T = (en, id) => (S.lang === 'id' ? id : en); const day = (iso) => niceDay(iso, S.lang);
   const week = () => S.wsWeek || currentWeek(today()); const range = (w) => niceRange(shiftDay(w, -6), w, S.lang);
@@ -103,7 +103,7 @@ export function summaryUi({ S, esc, tag, banner, setMsg, render, sid, today, tit
     if (k === 'h') { out.textContent = s || T('No sentence about this week yet.', 'Belum ada kalimat tentang minggu ini.'); out.classList.toggle('none', !s); } else { out.textContent = s; (out.closest('.sh-l') || out).hidden = !s; out.closest('.sheet').classList.toggle('tight', tight(d)); const box = out.closest('[data-ws-box]'); if (box) box.hidden = ![...box.querySelectorAll('li')].some((x) => !x.hidden); }
     return true;
   }
-  function onChange(t) { if (!t?.dataset?.wsWeek) return false; S.wsWeek = t.value; S.wsEdit = null; render(); return true; }
+  function onChange(t) { if (!t?.dataset?.wsWeek) return false; S.wsWeek = t.value; S.wsEdit = null; another(/^ws-/); return true; }
   async function onClick(t) {
     const b = t.dataset; const w = week();
     if (b.wsPrint) { window.print?.(); return true; }

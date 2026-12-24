@@ -16,7 +16,7 @@ const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
 const mmss = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
 
 export function draftRoomUi(ctx) {
-  const { S, esc, tag, banner, setMsg, val, render, meName, sid, HUB_USER = null, CAN_APPROVE = true } = ctx;
+  const { S, another, esc, tag, banner, setMsg, val, render, meName, sid, HUB_USER = null, CAN_APPROVE = true } = ctx;
   S.dr ||= { section: {}, mock: {}, drill: {}, proPreview: {} };
   const H = (title) => heroesFor(title);
   const known = ctx.pictures ? new Set(H('MLBB').names.map(heroKey)) : null;                 // portraits come with the website
@@ -272,7 +272,7 @@ export function draftRoomUi(ctx) {
   }
   async function onChange(e) {
     const t = e.target;
-    if (t.dataset.drBookopp) { S.dr.bookOpp = { ...(S.dr.bookOpp || {}), [t.dataset.drBookopp]: t.value }; render(); return true; }
+    if (t.dataset.drBookopp) { S.dr.bookOpp = { ...(S.dr.bookOpp || {}), [t.dataset.drBookopp]: t.value }; another(/^dr(Bans|Protect|Flex|Blue|Red|Notes)/); return true; }
     if (t.dataset.drCsvfile && t.files?.[0]) {
       const text = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsText(t.files[0]); });
       const el = document.getElementById('drCsv'); if (el) el.value = text; return true;

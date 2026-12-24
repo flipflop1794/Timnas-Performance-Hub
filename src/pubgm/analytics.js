@@ -77,23 +77,25 @@ export function dropFindings(rows, team, sc) {
   const mine = rows.filter((r) => r.team === team);
   const src = ['Hub match log: drop spot and zone tags annotated by staff'];
   const spots = {};
-  for (const r of mine) (spots[`${r.map} · ${r.drop_spot}`] ||= []).push(r);
+  // A blank tag means nobody looked: it is neither "no" nor a drop of its own (rows read from screenshots have none).
+  const told = (rr, k) => rr.filter((r) => r[k] === 0 || r[k] === 1).length;
+  for (const r of mine) if (String(r.drop_spot ?? '').trim()) (spots[`${r.map} · ${r.drop_spot}`] ||= []).push(r);
   const table = Object.entries(spots).map(([k, rr]) => ({
-    spot: k, n: rr.length, contested: rr.filter((r) => r.drop_contested === 1).length,
+    spot: k, n: rr.length, contested: rr.filter((r) => r.drop_contested === 1).length, contestedOf: told(rr, 'drop_contested'), vehicleOf: told(rr, 'vehicle_by_3min'),
     earlyOut: rr.filter((r) => r.died_phase > 0 && r.died_phase <= 1).length,
     vehicle: rr.filter((r) => r.vehicle_by_3min === 1).length, ppm: mean(rr.map((r) => sc.total(r))),
   })).sort((a, b) => b.n - a.n);
   for (const s of table) {
-    if (s.n >= 3 && s.contested / s.n >= 0.5) {
+    if (s.contestedOf >= 3 && s.contested / s.contestedOf >= 0.5) {
       const ci = wilson(s.earlyOut, s.n);
-      F.push(finding({ title: `${s.spot}: contested in ${s.contested}/${s.n} drops, out in zone 1 ${s.earlyOut} times`, kind: 'inferred', area: 'drop', lens: 'risk', severity: s.earlyOut / s.n >= 0.3 ? -2 : -1, n: s.n, sources: src, tags: ['drop'], detail: `Avg ${round(s.ppm, 1)} pts/match from this drop. Zone-1 exit rate 95% range ${round(ci.lo * 100)}–${round(ci.hi * 100)}%.`, data: s }));
+      F.push(finding({ title: `${s.spot}: contested in ${s.contested}/${s.contestedOf} drops, out in zone 1 ${s.earlyOut} times`, kind: 'inferred', area: 'drop', lens: 'risk', severity: s.earlyOut / s.n >= 0.3 ? -2 : -1, n: s.n, sources: src, tags: ['drop'], detail: `Avg ${round(s.ppm, 1)} pts/match from this drop. Zone-1 exit rate 95% range ${round(ci.lo * 100)}–${round(ci.hi * 100)}%.`, data: s }));
     }
-    if (s.n >= 3 && s.vehicle / s.n < 0.5) F.push(finding({ title: `${s.spot}: vehicle secured by 3:00 in only ${s.vehicle}/${s.n} matches`, kind: 'observed', area: 'rotation', lens: 'execution', severity: -1, n: s.n, sources: src, tags: ['vehicle'] }));
+    if (s.vehicleOf >= 3 && s.vehicle / s.vehicleOf < 0.5) F.push(finding({ title: `${s.spot}: vehicle secured by 3:00 in only ${s.vehicle}/${s.vehicleOf} matches`, kind: 'observed', area: 'rotation', lens: 'execution', severity: -1, n: s.vehicleOf, sources: src, tags: ['vehicle'] }));
   }
   // Zone entry timing.
   const late = mine.filter((r) => r.zone_entry === 'late' || r.zone_entry === 'forced');
   const lateOut = late.filter((r) => r.died_phase > 0 && r.died_phase <= 4).length;
-  if (late.length >= 3) F.push(finding({ title: `Late/forced zone entries in ${late.length}/${mine.length} matches; ${lateOut} of those ended by zone 4`, kind: 'inferred', area: 'rotation', lens: 'strategic', severity: lateOut / late.length >= 0.5 ? -2 : -1, n: late.length, sources: src, tags: ['zone-entry'] }));
+  if (late.length >= 3) F.push(finding({ title: `Late/forced zone entries in ${late.length}/${mine.filter((r) => r.zone_entry).length} matches; ${lateOut} of those ended by zone 4`, kind: 'inferred', area: 'rotation', lens: 'strategic', severity: lateOut / late.length >= 0.5 ? -2 : -1, n: late.length, sources: src, tags: ['zone-entry'] }));
   const edge = mine.filter((r) => r.position === 'edge'), center = mine.filter((r) => r.position === 'center');
   if (edge.length >= 3 && center.length >= 3) {
     const a = mean(edge.map((r) => sc.total(r))), b = mean(center.map((r) => sc.total(r)));

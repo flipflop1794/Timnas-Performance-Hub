@@ -286,9 +286,12 @@ export function guidePage({ lang = 'en', feat = {}, isAdmin = false, esc, tag })
   const list = GUIDE.filter((g) => g.key !== 'admin' || isAdmin);
   const pending = (g) => g.feat && feat[g.feat] === false;
   const toc = list.map((g) => `<button type="button" class="chip" data-guide-jump="${g.key}">${esc(g[L].title)}</button>`).join('');
-  const sec = (g) => `<section class="panel guide-sec" id="guide-${g.key}"><h2>${esc(g[L].title)}</h2>
-    <p class="note">${L === 'id' ? 'Untuk' : 'For'}: ${esc(g.who[L])}${pending(g) ? ` ${tag('s-proposed', L === 'id' ? 'belum aktif di situs ini' : 'not switched on yet on this site')}` : ''}${g.open ? ` · <a href="#${g.open}">${L === 'id' ? 'Buka' : 'Open'} →</a>` : ''}</p>
-    <ol class="guide-steps">${g[L].steps.map((s) => `<li>${esc(step(s))}</li>`).join('')}</ol></section>`;
+  // On a phone the closed sections are the table of contents themselves.
+  const phone = !!globalThis.matchMedia?.('(max-width:640px)').matches;
+  const body = (g) => `<p class="note">${L === 'id' ? 'Untuk' : 'For'}: ${esc(g.who[L])}${pending(g) ? ` ${tag('s-proposed', L === 'id' ? 'belum aktif di situs ini' : 'not switched on yet on this site')}` : ''}${g.open ? ` · <a href="#${g.open}">${L === 'id' ? 'Buka' : 'Open'} →</a>` : ''}</p>
+    <ol class="guide-steps">${g[L].steps.map((s) => `<li>${esc(step(s))}</li>`).join('')}</ol>`;
+  const sec = (g) => (phone ? `<details class="panel sw-fold guide-sec" id="guide-${g.key}"><summary>${esc(g[L].title)}</summary>${body(g)}</details>`
+    : `<section class="panel guide-sec" id="guide-${g.key}"><h2>${esc(g[L].title)}</h2>${body(g)}</section>`);
   return `<div class="panel hero-panel"><div class="lead">${L === 'id' ? 'Cara memakai <em>hub</em>' : 'How to use the <em>hub</em>'}</div>
-    <p class="note">${L === 'id' ? 'Panduan singkat per tugas. Ganti bahasa dengan EN | ID di menu.' : 'Short how-tos per task. Switch language with EN | ID in the menu.'}</p><div class="chips">${toc}</div></div>${list.map(sec).join('')}`;
+    <p class="note">${L === 'id' ? 'Panduan singkat per tugas. Ganti bahasa dengan EN | ID di menu.' : 'Short how-tos per task. Switch language with EN | ID in the menu.'}</p>${phone ? '' : `<div class="chips">${toc}</div>`}</div>${list.map(sec).join('')}`;
 }

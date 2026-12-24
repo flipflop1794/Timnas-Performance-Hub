@@ -49,6 +49,7 @@ export function supportUi(ctx) {
   const shift = (d, n) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
   const fmtAt = (at) => { const d = new Date(at); return Number.isNaN(d.getTime()) ? String(at || '') : `${d.toLocaleString(S.lang === 'id' ? 'id-ID' : 'en-GB', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })} WIB`; };
 
+  function done() { const back = U.draft?.editing && U.draft.aside; U.draft = back || null; if (back) keep(); else try { localStorage.removeItem(draftKey()); } catch { /* */ } }
   function draft() {
     if (!U.draft) { try { U.draft = JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch { U.draft = null; } }
     if (!U.draft) U.draft = { date: today(), discipline: JOBS[job()]?.disc || '', rows: [blankRow()], general: { did: '', found: '', teams: [] }, paste: '', source: 'form' };
@@ -465,7 +466,7 @@ export function supportUi(ctx) {
       try { await navigator.clipboard.writeText(reminderText(t, S.lang)); setMsg('supRemMsg', 'Copied: paste it in the WhatsApp group.', 'ok'); } catch { setMsg('supRemMsg', 'Copy did not work on this device.', 'err'); }
       return true;
     }
-    if (ds.supClear) { U.draft = null; try { localStorage.removeItem(draftKey()); } catch { /* */ } draft(); render(); return true; }
+    if (ds.supClear) { done(); draft(); render(); return true; }
     if ('supWeek' in ds) { U.week = Math.min(0, Number(ds.supWeek) || 0); U.day = ''; render(); return true; }
     if (ds.supMywa) {
       const w = calWeek(today(), Math.min(0, U.week || 0));
@@ -502,7 +503,8 @@ export function supportUi(ctx) {
     if (ds.supHistx) { U.histFor = ''; render(); return true; }
     if (ds.supEdit) {
       const r = U.reports.find((x) => x.id === ds.supEdit); if (!r) return true;
-      U.draft = { date: r.date, discipline: r.discipline, rows: r.rows.map((x) => ({ ...blankRow(), ...x, followUp: followText(x.followUp), vasBefore: x.vasBefore ?? '', vasAfter: x.vasAfter ?? '' })),
+      const was = collect() || draft();   // a new report that is half typed is set aside, and comes back after the correction
+      U.draft = { aside: was.editing ? was.aside : was, date: r.date, discipline: r.discipline, rows: r.rows.map((x) => ({ ...blankRow(), ...x, followUp: followText(x.followUp), vasBefore: x.vasBefore ?? '', vasAfter: x.vasAfter ?? '' })),
         general: { ...r.general }, paste: '', source: r.source, group: blankGroup(), editing: { id: r.id, createdAt: r.createdAt, by: r.by, job: r.job, date: r.date } };
       keep(); toDaily(); setTimeout(() => document.getElementById('supForm')?.scrollIntoView?.({ block: 'start' }), 60); return true;
     }
@@ -534,7 +536,7 @@ export function supportUi(ctx) {
           const n = streak(myDaysSet(), today()).n; const got = newlyEarned(had, myBadges());
           U.streakMsg = { at: Date.now(), text: [`🔥 ${T(`Day ${n} in a row`, `Hari ke-${n} berturut-turut`)}`, ...got.map((b) => `${T('New milestone', 'Lencana baru')}: ${b.label[L()]} 🎉`)].join(' · ') };
         }
-        U.lastSaved = r; U.draft = null; try { localStorage.removeItem(draftKey()); } catch { /* */ }
+        U.lastSaved = r; done();
         if (ed) await loadHistory(true);
         render(); setMsg('supMsg', ed ? 'Changes saved. The old version is in the edit history.' : `Saved: ${usersOfDay(r).text}.${notices.length ? ` ${notices.length} line(s) sent to the coaches.` : ''}`, 'ok');
       } catch (err) { setMsg('supMsg', err.message, 'err'); }

@@ -105,7 +105,7 @@ import { rosterUi } from './roster_ui.js';
 import { newTeamUi } from './new_team_ui.js';
 import { loadUi } from './load_ui.js';
 import { momentsUi } from './moments_ui.js';
-import { touched, ownForm, others, sameField } from './touched.js';
+import { touched, ownForm, own, sameField, keyOf, drawnAs, place } from './touched.js';
 import { cleanNames, mergeNames } from '../core/roster_check.js';
 import { momentsOf, rowMoments, notesOf } from '../core/moments.js';
 import { weekUi } from './week_ui.js';
@@ -194,7 +194,7 @@ const wkUi = () => (WK ||= weekUi({ S, esc, setMsg, focus: (t, lang) => mdSoon(t
   state: () => ({ reports: S.reports, scrims: S.scrims, reviews: S.reviews || [], rosterChecks: S.rosterChecks || [], rosters: S.roster, matches: S.wecMatches, cards: S.oppCards, on: { reviews: FEAT.reviews } }) }));
 // V1.64 the weekly summary for leadership, one printed page (src/hub/summary_ui.js). Who may publish: the database rule.
 let WS = null;
-const wsUi = () => (WS ||= summaryUi({ S, esc, tag, banner, setMsg, render, sid, meName, today: () => today(), titles: () => PQ_ORDER.filter(titleVisible),
+const wsUi = () => (WS ||= summaryUi({ S, another: (x) => another(x), esc, tag, banner, setMsg, render, sid, meName, today: () => today(), titles: () => PQ_ORDER.filter(titleVisible),
   canWrite: () => S.mode === 'live' && FEAT.coachAi && (!HUB_USER || HUB_USER.isAdmin || HUB_USER.roles.includes('head_coach')), ai: () => (FEAT.ai && FEAT.coachAiFn ? PLATFORM?.ai : null),
   state: () => ({ titles: PQ_ORDER.filter(titleVisible), reports: S.reports, scrims: S.scrims, cycle: S.cycle, matches: S.wecMatches, cards: S.oppCards, reviews: S.reviews || [], rosterChecks: S.rosterChecks || [], rosters: S.roster, on: { reviews: FEAT.reviews } }),
   focus: async (t) => (await mdWait(t))?.focusLine(t, 'id') || '',
@@ -211,7 +211,7 @@ let SN = null;
 const snUi = () => { const p = SNP.now(); return p ? (SN ||= p.seasonUi({ S, esc, tag, banner, setMsg, render, meName, today: () => localDay(), canEdit: () => S.mode !== 'demo' && canSetDates(), stored: () => !!FEAT.reviews, when: (e) => sqUi().when(e), teamTab: (t) => TEAM_TAB[t],
   saveDoc: async (doc) => { if (S.db) await S.db.doc('config/season').set(doc); S.season = doc; applySeason(doc); } })) : null; };
 let DR = null;
-const drUi = () => { drRec(); const p = DRP.now(); return p ? (DR ||= p.draftRoomUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, focus: () => focusOn(), HUB_USER, CAN_APPROVE, pictures: !!PLATFORM })) : null; };
+const drUi = () => { drRec(); const p = DRP.now(); return p ? (DR ||= p.draftRoomUi({ S, another: (x) => another(x), esc, tag, banner, setMsg, val, render, meName, sid, focus: () => focusOn(), HUB_USER, CAN_APPROVE, pictures: !!PLATFORM })) : null; };
 let DB = null;
 const drRec = () => (DB ||= draftRecords(S, () => render()));
 let PL = null;
@@ -234,7 +234,7 @@ const MD = lazyPart(() => import('./model_ui.js'), () => render());
 // V1.65 the roadmap: the texts of the twenty checks, read by a few people now and then.
 const RP = lazyPart(() => import('./roadmap_ui.js'), () => render());
 let MU = null;
-const mdUi = () => { const p = MD.now(); return p ? (MU ||= p.modelUi({ S, esc, tag, setMsg, render, meName: () => meName(), today: () => localDay(), moments: () => kmUi(), data: (t) => modelData(t),
+const mdUi = () => { const p = MD.now(); return p ? (MU ||= p.modelUi({ S, another: (x) => another(x), esc, tag, setMsg, render, meName: () => meName(), today: () => localDay(), moments: () => kmUi(), data: (t) => modelData(t),
   canWrite: (t) => S.mode !== 'demo' && !LEADERSHIP_ONLY && (!HUB_USER || canWriteSession(HUB_USER, t)), reportTab: (t) => REPORT_TAB[t], modelTab: (t) => MODEL_TAB(t), saveNote: (r) => saveMeta(r), saveVod: (v) => saveVod(v), pictures: PLATFORM ? () => (heroesFor('MLBB')?.names || []).map(heroKey) : null, addDrill: (t, b) => addDrill(t, b), heroes: (t) => heroesFor(t)?.names || [], enemyTab: (t) => `${TEAM_TAB[t]}-enemy`, event: (t) => nextEvent(localDay(), [t]),
   field: (t) => ({ groups: fieldOf(t, S.rivals).groups, partners: S.partners.filter((x) => x.title === t).map((x) => x.name) }) })) : null; };
 const modelPart = (draw) => { const ui = mdUi(); return ui ? draw(ui) : `<div class="panel">${lazyNote(MD)}</div>`; };
@@ -374,7 +374,7 @@ async function saveObj(o) {
 async function saveRules() { if (S.db) await S.db.collection('config').doc('rules').set({ rules: S.rules }); }
 async function initCaps() {
   try {
-    const db = await window.claude?.use?.('db');
+    const raw = await window.claude?.use?.('db'); const db = raw && watched(raw);
     if (!db) { S.dbState = 'off'; render(); return; }
     S.db = db; S.dbState = 'live'; nUi().subscribe(db);
     const t = setTimeout(() => { S.dbState = 'slow'; render(); }, 10000);
@@ -901,11 +901,15 @@ function competitorsPanel(title) {
   const formCell = (r) => { const fm = formOf(title, r.nation, S.rivals); return fm.length ? `<td>${firstOf(fm, 2, (f) => formLine(f).replace(/<\/div>$/, `${formNoteBtn(title, f)}</div>`))}</td>` : '<td class="nil"><span class="note">None found</span></td>'; };
   // How many of our titles a nation enters says something only where the entry lists are published.
   const many = new Set(shown.map((r) => r.multi)).size > 1;
+  const phone = !!globalThis.matchMedia?.('(max-width:640px)').matches; const tierTag = (r) => tag(r.tier === 'main threat' ? 'c-Blocked' : r.tier === 'contender' ? 'c-Low' : r.tier === 'watch' ? 'c-Medium' : 'k-observed', r.tier);
+  // On a phone every nation is one line that opens: eleven nations with all their notes were nine screens.
+  const line = (r) => { const c = ch[r.nation]; const n = r.notes.length, m = formOf(title, r.nation, S.rivals).length; const sum = [n ? L2(`${n} note${n === 1 ? '' : 's'}`, `${n} catatan`) : '', m ? L2(`${m} result${m === 1 ? '' : 's'}`, `${m} hasil`) : ''].filter(Boolean).join(', ') || L2('nothing yet', 'belum ada');
+    return `<details class="rv-l"><summary><b>${esc(r.nation)}</b> ${r.tier === 'not assessed' ? '' : tierTag(r)}${c.rosterChanged ? ` ${tag('c-Blocked', 'roster changed')}` : ''} <span class="note"><span data-no-tr>${esc(sum)}</span>${c.last ? `, ${esc(monthDay(c.last.date))}` : ''}</span></summary>${r.tierBy ? `<p class="note">${esc(r.tierBy)}: ${esc(r.tierWhy)}</p>` : ''}${n ? `<div>${firstOf(r.notes, 3, noteLine)}</div>` : ''}${m ? formCell(r).replace(/^<td>/, '<div>').replace(/<\/td>$/, '</div>') : ''}${S.mode === 'demo' ? '' : `<p><button class="linkbtn" type="button" data-card="${esc(title)}|${esc(r.nation)}">Opponent card</button></p>`}</details>`; };
   return `<div class="panel"><h2>Competitors — ${esc(title)}</h2>${evSwitch(evs, ev.id)}
     <p class="note" data-no-tr>${esc(evFrom(ev))} ${esc(L2(`${B.covered} with notes. Threat tiers are staff judgements with a reason, never computed.`, `${B.covered} dengan catatan. Tier ancaman adalah penilaian staf dengan alasan, tidak pernah dihitung.`))}</p>
     <div class="drseg" role="group" aria-label="Sort"><button type="button" data-comp-sort="tier" aria-pressed="${!recent}">By threat tier</button><button type="button" data-comp-sort="recent" aria-pressed="${recent}">Latest change first</button></div>
-    ${shown.length ? `<div class="tw"><table class="comp-t text"><thead><tr><th>Nation</th><th>Staff tier</th>${many ? '<th class="n">Titles entered</th>' : ''}<th>Last change</th><th>What we know</th><th>Recent results</th></tr></thead><tbody>
-      ${shown.map((r) => { const c = ch[r.nation]; return `<tr><td><b>${esc(r.nation)}</b>${c.rosterChanged ? `<br>${tag('c-Blocked', 'roster changed')}` : ''}${S.mode === 'demo' ? '' : `<br><button class="linkbtn small" type="button" data-card="${esc(title)}|${esc(r.nation)}">Opponent card</button>`}</td><td>${tag(r.tier === 'main threat' ? 'c-Blocked' : r.tier === 'contender' ? 'c-Low' : r.tier === 'watch' ? 'c-Medium' : 'k-observed', r.tier)}${r.tierBy ? `<br><span class="note">${esc(r.tierBy)}: ${esc(r.tierWhy)}</span>` : ''}</td>${many ? `<td class="n">${r.multi}</td>` : ''}
+    ${shown.length && phone ? `<div class="rv-ls">${shown.map(line).join('')}</div>` : shown.length ? `<div class="tw"><table class="comp-t text"><thead><tr><th>Nation</th><th>Staff tier</th>${many ? '<th class="n">Titles entered</th>' : ''}<th>Last change</th><th>What we know</th><th>Recent results</th></tr></thead><tbody>
+      ${shown.map((r) => { const c = ch[r.nation]; return `<tr><td><b>${esc(r.nation)}</b>${c.rosterChanged ? `<br>${tag('c-Blocked', 'roster changed')}` : ''}${S.mode === 'demo' ? '' : `<br><button class="linkbtn small" type="button" data-card="${esc(title)}|${esc(r.nation)}">Opponent card</button>`}</td><td>${tierTag(r)}${r.tierBy ? `<br><span class="note">${esc(r.tierBy)}: ${esc(r.tierWhy)}</span>` : ''}</td>${many ? `<td class="n">${r.multi}</td>` : ''}
         <td class="note">${c.last ? `${esc(monthDay(c.last.date))}<br>${esc(CHANGE_LABEL[c.last.what])}` : '—'}</td>
         ${r.notes.length ? `<td>${firstOf(r.notes, 3, noteLine)}</td>` : '<td class="nil"><span class="note">Nothing yet</span></td>'}${formCell(r)}</tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">No nation assessed yet.</p>'}
     ${big ? `<details><summary class="note" data-no-tr>${esc(L2(`All ${B.field} nations`, `Semua ${B.field} negara`))}</summary><p class="note" data-no-tr>${B.rows.map((r) => esc(nationLabel(r.nation))).join(', ')}</p></details>` : ''}
@@ -1293,7 +1297,7 @@ function rpDraft(fid) {
   return rpDrafts[fid];
 }
 function storeDraft(fid, d) {
-  rpDrafts[fid] = d;
+  rpDrafts[fid] = d; if (S.rpEdit?.[fid]) return;   // a correction is not kept on the device: after a reload it would look like a new report
   try { if (Object.keys(d).some((k) => k !== 'at' && d[k] !== '')) localStorage.setItem(`hub-rp-draft-${fid}`, JSON.stringify(d)); else localStorage.removeItem(`hub-rp-draft-${fid}`); } catch { /* per-device convenience only */ }
 }
 const draftBack = (fid) => { storeDraft(fid, S.rpAside?.[fid] || {}); if (S.rpAside) delete S.rpAside[fid]; };
@@ -1769,7 +1773,7 @@ function anaNav(team, here) {
 for (const team of Object.keys(ANA_TITLE)) for (const k of ['trends', 'weak', 'patterns', 'brain']) { const f = V[`${team}-${k}`]; if (f) V[`${team}-${k}`] = () => (k === 'trends' ? wsTeamNav(ANA_TITLE[team], 'trends') : '') + (k === 'brain' && coachNav() ? '' : anaNav(team, k)) + f(); }
 V['comp-title'] = () => {
   const ts = WEC_TITLES.map((t) => t.id).filter((t) => titleVisible(t));
-  const t = ts.includes(S.compTitle) ? S.compTitle : ts[0];
+  const t = ts.includes(S.compTitle) ? S.compTitle : ts.includes(soonTitle()) ? soonTitle() : ts[0];
   return `<div class="panel"><div class="lead">Notes per title</div></div><nav class="subnav" aria-label="Title">${ts.map((x) => `<button type="button" data-comp-title="${esc(x)}" aria-pressed="${x === t}">${esc(x)}</button>`).join('')}</nav>${t === 'Dota 2' ? dotaScout() : ''}${t ? competitorsPanel(t) : ''}<div class="toolbar"><a class="btn" href="#comp-card">Open the opponent card</a></div>`;
 };
 
@@ -1862,11 +1866,11 @@ V['dota-post'] = () => {
         ${rulesFlag('dota-post')}${goldChart(rec.m, a)}${evidenceBox(r.evidence)}</div>
         <div class="cols"><div class="panel"><h2>Findings, in match order</h2>${findingList([...r.evidence].sort((x, y) => (x.at ?? -1) - (y.at ?? -1)))}</div>
         <div class="panel"><h2>Proposals for the title coach</h2>${recList(r.recs, 'Dota 2')}</div></div>
-        <div class="panel"><h2>Rule-based review</h2>${coachPanel(r.coach)}</div>`;
+        <div class="panel"><details class="fold"><summary><h2>Rule-based review</h2></summary>${coachPanel(r.coach)}</details></div>`;
     } catch (e) { body = banner('block', `<div>${esc(e.message)}</div>`); }
   }
   return `<div class="panel"><h2>Import a match</h2>
-    <p><b>Supported route (works everywhere):</b></p><ol class="plain">${IMPORT_HELP.map((h) => `<li>${esc(h)}</li>`).join('')}</ol>
+    <details class="howto"><summary>How to get the file</summary><ol class="plain">${IMPORT_HELP.map((h) => `<li>${esc(h)}</li>`).join('')}</ol></details>
     <div class="form"><label class="field" for="mFile">Load OpenDota JSON file<input type="file" id="mFile" accept=".json,application/json,.txt"></label>
     <label class="field" for="mSel">Imported matches<select id="mSel">${ids.map((id) => `<option value="${id}" ${id === S.selMatch ? 'selected' : ''}>${id} · ${esc(S.matches[id].m.rteam || '?')} vs ${esc(S.matches[id].m.dteam || '?')}</option>`).join('')}</select></label></div>
     <label class="field" for="mPaste">Or paste the JSON<textarea id="mPaste" placeholder='{"match_id": …, "players": […]}'></textarea></label>
@@ -1932,12 +1936,12 @@ V['pubgm-team'] = () => {
     <div class="stats"><div class="stat"><span class="k">Points</span><span class="v">${me.total}</span></div><div class="stat"><span class="k">Per match</span><span class="v">${round(me.ppm, 1)}</span><span class="note">${round(me.placePPM, 1)} place + ${round(me.elimPPM, 1)} elim</span></div>
     <div class="stat"><span class="k">Avg placement</span><span class="v">${round(me.avgPlace, 1)}</span></div><div class="stat"><span class="k">Top-8</span><span class="v">${me.top8}/${me.matches}</span></div></div>${evidenceBox(p.evidence)}</div>
   <div class="cols"><div class="panel"><h2>Findings</h2>${findingList(p.evidence)}</div><div class="panel"><h2>Proposals for the title coach</h2>${recList(p.recs, 'PUBG Mobile')}</div></div>
-  <div class="cols"><div class="panel"><h2>Drops</h2><div class="tw"><table><thead><tr><th>Drop</th><th class="n">Times</th><th class="n">Contested</th><th class="n">Out zone 1</th><th class="n">Vehicle by 3:00</th><th class="n">Pts/match</th></tr></thead><tbody>
-    ${p.drops.table.map((x) => `<tr><td>${esc(x.spot)}</td><td class="n">${x.n}</td><td class="n">${x.contested}</td><td class="n">${x.earlyOut}</td><td class="n">${x.vehicle}</td><td class="n">${round(x.ppm, 1)}</td></tr>`).join('')}</tbody></table></div><p class="note">From staff tags, not coordinates.</p></div>
+  <div class="cols"><div class="panel"><h2>Drops</h2>${p.drops.table.length ? `<div class="tw"><table><thead><tr><th>Drop</th><th class="n">Times</th><th class="n">Contested</th><th class="n">Out zone 1</th><th class="n">Vehicle by 3:00</th><th class="n">Pts/match</th></tr></thead><tbody>
+    ${p.drops.table.map((x) => `<tr><td>${esc(x.spot)}</td><td class="n">${x.n}</td><td class="n">${x.contestedOf ? x.contested : '–'}</td><td class="n">${x.earlyOut}</td><td class="n">${x.vehicleOf ? x.vehicle : '–'}</td><td class="n">${round(x.ppm, 1)}</td></tr>`).join('')}</tbody></table></div><p class="note">From staff tags, not coordinates.</p>` : '<p class="empty">No drop spot written down yet.</p>'}</div>
    <div class="panel"><h2>Fights</h2>${p.ff.rows.length ? `<div class="stats">${classes.map((c) => `<div class="stat"><span class="k">${esc(c)}</span><span class="v">${p.ff.rows.filter((r) => r.cls === c).length}</span></div>`).join('')}</div>` : '<p class="empty">No fights logged.</p>'}</div></div>
   <div class="panel"><h2>Lobby standings</h2><div class="tw"><table><thead><tr><th>#</th><th>Team</th><th class="n">Pts</th><th class="n">WWCD</th><th class="n">Avg place</th></tr></thead><tbody>
     ${st.map((t, i) => `<tr ${t.team === d.team ? 'class="me"' : ''}><td>${i + 1}</td><td>${esc(t.team)}</td><td class="n">${t.total}</td><td class="n">${t.wwcd}</td><td class="n">${round(t.avgPlace, 1)}</td></tr>`).join('')}</tbody></table></div></div>
-  <div class="panel"><h2>Rule-based review</h2>${coachPanel(p.coach)}</div>`;
+  <div class="panel"><details class="fold"><summary><h2>Rule-based review</h2></summary>${coachPanel(p.coach)}</details></div>`;
 };
 
 const MATCH_TEMPLATE = `${MATCH_COLUMNS.join(',')}\nS101,2026-11-10,D1,Pelatnas scrim,Erangel,4,INA,6,5,2,3,0,1610,Yasnaya,0,1,4,early,edge,balanced`;
@@ -1991,7 +1995,7 @@ V['pubgm-log'] = () => `${FEAT.coachAi ? coUi().brSection() : ''}<div class="pan
   <div class="toolbar"><button class="btn primary" type="button" id="lSave">Check and save</button></div><div id="lMsg" class="msg" role="status"></div>
   <p class="note">${S.pubgm.logged.matches.length} match rows · ${S.pubgm.logged.fights.length} fight rows logged.</p></div>
   <div class="panel"><h2>What to write in each column</h2>
-    <details open><summary><b>Match rows</b></summary>${guideTable(MATCH_GUIDE, MATCH_TEMPLATE)}</details>
+    <details${globalThis.matchMedia?.('(max-width:640px)').matches ? '' : ' open'}><summary><b>Match rows</b></summary>${guideTable(MATCH_GUIDE, MATCH_TEMPLATE)}</details>
     <details><summary><b>Fight rows</b></summary>${guideTable(FIGHT_GUIDE, FIGHT_TEMPLATE)}</details>
     <p class="note">0/1 columns: 1 = yes, 0 = no. Leave a cell empty when you do not know; never guess a number.</p>`}</div>`;
 
@@ -2251,6 +2255,7 @@ const liveQueue = () => { try { return JSON.parse(localStorage.getItem(LIVE_Q) |
 const setLiveQueue = (q) => { try { if (q.length) localStorage.setItem(LIVE_Q, JSON.stringify(q)); else localStorage.removeItem(LIVE_Q); } catch { /* storage blocked: entries stay in memory */ } };
 // A note is written once: its id in the database is enough. A brief or a day summary can be corrected under the same id.
 const liveStored = (r) => S.rivals.some((x) => x.id === r.id && ((r.kind !== 'brief' && r.kind !== 'scout_day') || Object.keys(r).every((k) => JSON.stringify(x[k]) === JSON.stringify(r[k]))));
+const inTime = (p, ms = 15000) => Promise.race([p, new Promise((_, no) => { setTimeout(() => no(new Error('No answer from the server.')), ms); })]);   // it stays in the queue and is sent again
 async function syncLive() {
   if (!S.db || S.liveSyncing) return;
   const q = liveQueue(); if (!q.length) return;
@@ -2258,7 +2263,7 @@ async function syncLive() {
   S.liveSyncing = true; const tried = new Set(); let r;
   while ((r = liveQueue().find((x) => !tried.has(JSON.stringify(x))))) {
     const was = JSON.stringify(r); tried.add(was);
-    try { if (!liveStored(r)) { await S.db.collection('rivals').doc(r.id).set(r); S.rivals = [...S.rivals.filter((x) => x.id !== r.id), r]; } } catch (err) { if (!liveStored(r)) { S.liveErr = err.message; continue; } }
+    try { if (!liveStored(r)) { await inTime(S.db.collection('rivals').doc(r.id).set(r)); S.rivals = [...S.rivals.filter((x) => x.id !== r.id), r]; } } catch (err) { if (!liveStored(r)) { S.liveErr = err.message; continue; } }
     setLiveQueue(liveQueue().filter((x) => JSON.stringify(x) !== was));
   }
   S.liveSyncing = false; if (!liveQueue().length) S.liveErr = '';
@@ -2483,29 +2488,30 @@ V['tour-runbook'] = () => {
   const ms = S.wecMatches.filter((m) => m.title === t).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
   const card = (m) => {
     const todo = rb.filter((x) => x.t !== 0); const n = todo.filter((x) => m.done[x.id]).length;
-    return `<div class="obj"><header><div><span class="note">${esc(m.date)}${m.time ? ` ${esc(m.time)}` : ''}${m.stage ? ` · ${esc(m.stage)}` : ''}${m.format ? ` · ${esc(m.format)}` : ''}</span><h3>vs ${esc(m.opponent)}</h3></div>${m.result ? tag(m.result.result === 'won' ? 'c-High' : m.result.result === 'lost' ? 'c-Blocked' : 'c-Medium', `${m.result.result}${m.result.score ? ` ${m.result.score}` : ''}`) : tag('c-Low', `${n}/${todo.length} ready`)}</header>
+  return `<div class="obj"><header><div><span class="note">${esc(m.date)}${m.time ? ` ${esc(m.time)}` : ''}${m.stage ? ` · ${esc(m.stage)}` : ''}${m.format ? ` · ${esc(m.format)}` : ''}</span><h3>vs ${esc(m.opponent)}</h3></div>${m.result ? tag(m.result.result === 'won' ? 'c-High' : m.result.result === 'lost' ? 'c-Blocked' : 'c-Medium', `${m.result.result}${m.result.score ? ` ${m.result.score}` : ''}`) : tag('c-Low', `${n}/${todo.length} ready`)}</header>
       <ul class="plain check">${rb.map((x) => `<li><button type="button" class="tick ${m.done[x.id] ? 'on' : ''}" data-tick="${esc(m.id)}|${esc(x.id)}" aria-pressed="${!!m.done[x.id]}" aria-labelledby="tk-${esc(m.id)}-${esc(x.id)}">${m.done[x.id] ? '✓' : ''}</button>${mtUi().when(m, x)}<span id="tk-${esc(m.id)}-${esc(x.id)}">${esc(x.item)}${x.owner && x.owner !== '—' ? ` <span class="note">${esc(x.owner)}${m.done[x.id] ? ` · ticked by ${esc(m.done[x.id].by)}` : ''}</span>` : ''}</span></li>`).join('')}</ul>
       ${mtUi().foot(m)}
       <div class="toolbar">${mtUi().change(m)}${isRival(m.opponent) ? `<button class="btn" type="button" data-card="${esc(m.title)}|${esc(m.opponent)}">Opponent card</button>` : ''}<button class="btn" type="button" data-series="${esc(m.id)}">Between-games sheet (${m.games.length})</button><span class="msg" id="wmMsg-${m.id}"></span></div></div>`;
   };
   // V1.63: the title's own events from the season calendar, the next one first; the last one stays, for late results.
+  const tidy = ms.length && globalThis.matchMedia?.('(max-width:640px)').matches ? '' : ' open';   // on a phone the match comes first; its checklist is this runbook
   const evs = matchEvents(today(), t); const ev = evs.find((x) => x.id === S.tourEvent) || evs[0]; const over = ev && ev.end < today();
   return `<div class="panel"><div class="lead">Tournament <em>week</em></div>
     <p>One match-day runbook per title, then one card per match with the checklist ticked by whoever did it.</p>
     ${!ev ? banner('info', `<div data-no-tr>${esc(TL(`No event with confirmed dates for ${t} yet.`, `Belum ada event dengan tanggal pasti untuk ${t}.`))}</div>`) : over ? '' : banner('info', '<div><b>Bracket, match times and format not published.</b> Enter each match when the organiser announces it; nothing here is a schedule until then.</div>')}
     <div class="form"><label class="field" for="tourT">Title${titleSelect('tourT', t)}</label>${evs.length ? `<label class="field wide" for="wmE">Event<select id="wmE" data-no-tr>${evs.map((x) => `<option value="${esc(x.id)}" ${x === ev ? 'selected' : ''}>${esc(x.name)}, ${esc(sqUi().when(x))}</option>`).join('')}</select></label>` : ''}</div>${nUi().prep()}</div>
   ${duo(`<div class="panel"><h2>Matches — ${esc(t)}</h2>${ms.map(card).join('') || '<p class="empty">No match entered for this title yet.</p>'}</div>
-  ${ev ? `<div class="panel"><h2>Add a match</h2><div class="form">
+  ${ev ? `<div class="panel"><details class="fold"${tidy}><summary><h2>Add a match</h2></summary><div class="form">
     <label class="field" for="wmD">Date<input type="date" id="wmD" min="${ev.start}" max="${ev.end}" value="${today() > ev.start && !over ? today() : ev.start}"></label><label class="field" for="wmTm">Time<input type="text" id="wmTm" placeholder="13:00 WIB"></label>
     <label class="field" for="wmSt">Stage<input type="text" id="wmSt" placeholder="Group B, round 1"></label>
     <label class="field" for="wmO">Opponent<select id="wmO">${GAME_SPEC[t]?.mode === 'points' ? `<option value="${LOBBY}">Lobby (all teams)</option>` : ''}<option value="TBD">Not known yet</option>${nationOpts(t)}</select></label>
     <label class="field" for="wmF">Format<select id="wmF"><option value=""></option>${formatsOf(t).map((k) => `<option>${k}</option>`).join('')}</select></label></div>
-    <div class="toolbar"><button class="btn primary" type="button" id="wmAdd">Add match</button><span class="msg" id="wmAddMsg"></span></div></div>` : ''}
-  ${ev?.id === 'wec-2026' ? reportedPanel(t) : ''}`, `<div class="panel"><h2>Match-day runbook — ${esc(t)}</h2>
+    <div class="toolbar"><button class="btn primary" type="button" id="wmAdd">Add match</button><span class="msg" id="wmAddMsg"></span></div></details></div>` : ''}
+  ${ev?.id === 'wec-2026' ? reportedPanel(t) : ''}`, `<div class="panel"><details class="fold"${tidy}><summary><h2>Match-day runbook — ${esc(t)}</h2></summary>
     <p class="note">${S.runbooks[t] ? 'Edited by the staff.' : 'Starting template proposed by the hub, not yet agreed. Fayad and Donny to agree it; edit freely.'} Times are relative to match start.</p>
     <ul class="plain rows clock">${rb.map((x) => `<li><b class="r-n">${esc(tLabel(x.t))}</b><div class="r-m">${esc(x.item)}${x.owner && x.owner !== '—' ? ` <span class="note">${esc(x.owner)}</span>` : ''}</div>${x.t === 0 ? '' : `<button class="linkbtn quiet" type="button" data-rb-del="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">Remove</button>`}</li>`).join('')}</ul>
     <details><summary class="btn">Add an item</summary><div class="form"><label class="field" for="rbT">Minutes before start<input type="number" id="rbT" min="0" max="2880" value="20"></label><label class="field" for="rbI">Item<input type="text" id="rbI"></label><label class="field" for="rbO">Owner<input type="text" id="rbO" value="${esc(meName())}"></label></div>
-      <div class="toolbar"><button class="btn primary" type="button" id="rbAdd">Add</button><button class="btn" type="button" id="rbReset">Reset to template</button><span class="msg" id="rbMsg"></span></div></details></div>`)}`;
+      <div class="toolbar"><button class="btn primary" type="button" id="rbAdd">Add</button><button class="btn" type="button" id="rbReset">Reset to template</button><span class="msg" id="rbMsg"></span></div></details></details></div>`)}`;
 };
 // V1.38: a press-reported schedule, shown apart from the match cards until a staff member adds each match.
 function reportedPanel(t) {
@@ -2915,7 +2921,17 @@ V['comp-card'] = () => {
 };
 
 // ---------- render & events ----------
-const BUSY = new WeakSet(); let KEEP_FORMS = true; let OWN = null; let DROP = null; let LAST_VIEW = null;
+// Pressed buttons whose work still runs, the latest last. A page drawn meanwhile clears at most the form of the button
+// that draws it; one drawn by the shared database (LIVE) clears none.
+const RUNNING = []; let LIVE = false; let WRITES = 0; let ERRORS = 0; let DREW = null; let DROP = null; let LAST_VIEW = null;
+const byDatabase = (f) => f && ((...a) => { const was = LIVE; LIVE = true; try { return f(...a); } finally { LIVE = was; } });
+const watched = (o) => new Proxy(o, { get(x, k) {
+  const v = x[k]; if (typeof v !== 'function') return v;
+  if (k === 'onSnapshot') return (next, fail) => x.onSnapshot(byDatabase(next), byDatabase(fail));
+  if (['collection', 'doc', 'where', 'orderBy', 'limit'].includes(k)) return (...a) => watched(v.apply(x, a));
+  if (['set', 'add', 'update', 'delete', 'approve'].includes(k)) WRITES++;
+  return v.bind(x);
+} });
 let PRESSED = null;   // the button being handled: a button that waits is switched off, and then the keyboard is nowhere
 // V1.65: the folds a person opened stay open through a redraw. By place while the page has as many as before, else by
 // their first words ("22 Dec", "Videos"): saving a correction or a video no longer closes the day it stands in. Folds the
@@ -2924,30 +2940,32 @@ const DRAWN_OPEN = new WeakSet();
 function foldsOf(m) {
   const seen = {}; return [...m.querySelectorAll('details')].map((d) => {
     const t = ([...(d.querySelector(':scope>summary')?.childNodes || [])].find((n) => n.textContent.trim())?.textContent || '').replace(/\s+/g, ' ').trim(); const k = /^\W*(\d{1,2} \p{L}{3}|[^\d(·]+)/u.exec(t)?.[1].trim() || t;
-    seen[k] = (seen[k] || 0) + 1; return { d, k: `${k}#${seen[k]}`, open: d.open, mine: d.open && !DRAWN_OPEN.has(d) };
+    seen[k] = (seen[k] || 0) + 1; return { d, k: `${k}#${seen[k]}`, open: d.open, mine: d.open && !DRAWN_OPEN.has(d), kept: d.open !== DRAWN_OPEN.has(d) || (d.open && (d.contains(document.activeElement) || [...d.querySelectorAll('input[id],select[id],textarea[id]')].some((el) => el.type !== 'hidden' && el.type !== 'file' && touched(el)))) };
   });
 }
 function restoreFolds(m, before, exact) {
   const now = foldsOf(m); const mine = new Set(before.filter((x) => x.mine).map((x) => x.k)); const same = now.length === before.length;
-  now.forEach((x, i) => { if (x.open) DRAWN_OPEN.add(x.d); if (same && exact) x.d.open = before[i].open; else if (same ? before[i].mine : mine.has(x.k)) x.d.open = true; });
+  now.forEach((x, i) => { if (x.open) DRAWN_OPEN.add(x.d); if (same && exact) { if (before[i].kept) x.d.open = before[i].open; } else if (same ? before[i].mine : mine.has(x.k)) x.d.open = true; });
 }
-function captureForms() {
+function captureForms(mine) {
   const m = $('#main'); if (!m) return null;
   const vals = {};
   const edit = m.querySelector('#daily-edit');
   const dirty = edit && [...edit.elements].some((el) => el.tagName === 'SELECT'
     ? [...el.options].some((o) => o.selected !== o.defaultSelected)
     : el.tagName === 'INPUT' && el.value !== el.defaultValue);
-  for (const el of m.querySelectorAll('input[id],select[id],textarea[id]')) {
-    if (el.type === 'file' || (el.form === edit && edit && !dirty)) continue;
-    // V1.29: an untouched report box takes its new value (e.g. filled from today's plan once the plan has loaded).
-    // V1.65: the same in the forms two people fill in together, so that a colleague's change is not put back by a page
-    // that stood open. Everywhere else a field keeps its value: a picker that jumped to another player would save there.
-    if (/^(rp-|rv-|ws-|sn[A-Z]|we[A-Z]-|wr[RS]-|gf[A-Z]|oc[KTAF][\dh]?|scK|rr-|rc-|rcN|pl(Start|End|Venue|DStatus|Source|Status|From|To|ANote|Note-))/.test(el.id) && !touched(el) && !(/^rp-/.test(el.id) && el.tagName === 'SELECT')) continue;
-    if (DROP?.test(el.id)) continue;
-    vals[el.id] = el.type === 'checkbox' || el.type === 'radio' ? { c: el.checked } : { v: el.value };
-    if (/^rc(-|Names)/.test(el.id)) vals[el.id].base = el.dataset.base ?? el.defaultValue;   // the list this person started from
+  for (const el of m.querySelectorAll('input,select,textarea')) {
+    const k = keyOf(el); if (!k || el.type === 'file' || (el.form === edit && edit && !dirty) || DROP?.test(k)) continue;
+    // V1.65: only what a person changed is carried over; an untouched field takes its new value, so a page that stood open
+    // never puts back what a colleague has changed. A list outside the forms two people share keeps its choice: one that
+    // jumped to another player by itself would save there. (A report's lists are kept in its draft.)
+    if (el.type === 'hidden') { if (mine || /^sc[A-Z]/.test(k)) continue; }
+    else if (!touched(el) && (el.tagName !== 'SELECT' || mine || (!/^rp-/.test(k) && /^(rv-|ws-|sn[A-Z]|we[A-Z]-|wr[RS]-|gf[A-Z]|rr-|pl(DStatus|Status)|cp(Level|Ph-)|dr[A-Z])/.test(k)))) continue;
+    if (mine && own(mine, el)) continue;
+    vals[k] = { ...(el.type === 'checkbox' || el.type === 'radio' ? { c: el.checked } : { v: el.value }), ...(mine ? { d: drawnAs(el), at: place(el) } : {}) };
+    if (/^(rc(-|Names)|wR$)/.test(k)) vals[k].base = el.dataset.base ?? el.defaultValue;   // the list this person started from
   }
+  if (mine) return { vals, focus: null };
   const a = document.activeElement;
   const focus = a && a.id && m.contains(a) ? { id: a.id, s: typeof a.selectionStart === 'number' ? a.selectionStart : null, e: typeof a.selectionEnd === 'number' ? a.selectionEnd : null } : null;
   return { vals, focus };
@@ -2957,9 +2975,10 @@ function restoreForms(st) {
   const m = $('#main');
   // After the check screen took in new data (second screenshot, draft), its boxes come from the state, not the old page.
   const fresh = S.capFresh; S.capFresh = false;
+  const here = new Map([...m.querySelectorAll('input,select,textarea')].map((el) => [keyOf(el), el]));
   for (const [id, x] of Object.entries(st.vals)) {
     if (fresh && /^c[gdb]-/.test(id)) continue;   // cb-: Scrim Log bans (V1.38)
-    const el = document.getElementById(id); if (!el || !m.contains(el)) continue;
+    const el = here.get(id); if (!el || ('at' in x && !sameField(el, x))) continue;
     if (x.base != null) el.dataset.base = x.base;
     if ('c' in x) el.checked = x.c;
     else if (el.value !== x.v && !(el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === x.v))) el.value = x.v;
@@ -2989,7 +3008,9 @@ function render() {
   checkinTick();
   const view = viewOf(); const route = location.hash;
   const sameRoute = route === LAST_VIEW;
-  const kept = KEEP_FORMS && sameRoute ? captureForms() : null; const rest = !kept && OWN && sameRoute && $('#main') ? others($('#main'), OWN) : []; const folds = sameRoute && $('#main') ? foldsOf($('#main')) : []; const mark = sameRoute ? focusMark(document) || PRESSED : null;
+  const by = LIVE ? null : RUNNING.at(-1) || null; const all = !by || by.keep; if (LIVE) for (const x of RUNNING) x.live = true;
+  if (by) { by.drew = true; DREW = by; setTimeout(() => { DREW = null; }, 0); }
+  const kept = sameRoute && (all || by.own) ? captureForms(all ? null : by.own) : null; const folds = sameRoute && $('#main') ? foldsOf($('#main')) : []; const mark = sameRoute ? focusMark(document) || PRESSED : null;
   renderNav(view); LAST = { recs: {} };
   document.documentElement.classList.toggle('demo', S.mode === 'demo'); document.documentElement.dataset.view = view;
   const head = S.mode === 'demo' ? null : viewTitle(view);
@@ -3017,9 +3038,8 @@ function render() {
   labelCells($('#main'));
   const pageTitle = outline($('#main')); document.title = tabTitle(document); sideways($('#main'));
   if (!sameRoute) centreTab();
-  restoreFolds($('#main'), folds, !!kept);
-  if (kept) { restoreForms(kept); restoreMsgs(); } else MSGS.clear();
-  if (rest.length) restoreForms({ vals: Object.fromEntries(rest.filter((x) => { const el = document.getElementById(x.id); return el && $('#main').contains(el) && sameField(el, x); }).map((x) => [x.id, typeof x.v === 'boolean' ? { c: x.v } : { v: x.v }])), focus: null });
+  restoreFolds($('#main'), folds, all && !!kept);
+  if (kept) restoreForms(kept); if (all && kept) restoreMsgs(); else MSGS.clear();
   if (sameRoute) focusBack(document, mark); else { if (LAST_VIEW !== null) arrive(window, pageTitle); visited(window); }
   if (!sameRoute) S.focusSessionHeading = view === 'daily-sessions' || viewParams().has('record');
   const heading = S.focusSessionHeading && $('#main [data-session-heading]');
@@ -3055,7 +3075,7 @@ function centreTab() {
 const ORIGINAL_LANG_VIEWS = /^(comp-nation|comp-card|comp-rosters|staff-sources|staff-rules)/;   // researched notes and sources: English as found
 // A message in the reader's language, with its dates written like everywhere else (V1.64).
 const msgText = (id, text) => niceDates(id === 'dailyMsg' ? dailyText(text, S.lang) : S.lang === 'id' ? (trId(text) ?? text) : plural(text), S.lang, localDay());
-const setMsg = (id, text, cls = '') => { const el = document.getElementById(id); if (el) { el.textContent = (cls === 'ok' && nUi().saved()) || msgText(id, text); el.className = `msg ${cls}`; MSGS.set(id, { text: el.textContent, cls: el.className, at: Date.now() }); } };
+const setMsg = (id, text, cls = '') => { if (cls === 'err') ERRORS++; const el = document.getElementById(id); if (el) { el.textContent = (cls === 'ok' && nUi().saved()) || msgText(id, text); el.className = `msg ${cls}`; MSGS.set(id, { text: el.textContent, cls: el.className, at: Date.now() }); } };
 // V1.64: a save comes back as new data a moment later and redraws the page. What was just said ("Saved.", or what is
 // wrong with the form) stays readable then: eight seconds, a mistake one minute. A click or another page clears it.
 const MSGS = new Map();
@@ -3145,7 +3165,7 @@ async function onClick(e) {
       const x = t.dataset.fe ? JSON.parse(t.dataset.fe) : { t: t.dataset.feAdd, n: val('feAdd'), a: 'add' };
       const rec = fieldEdit({ title: x.t, nation: x.n, action: x.a, by: meName() || S.me });
       if (S.db) await S.db.collection('rivals').doc(rec.id).set(rec); else S.rivals = [...S.rivals, rec];
-      if (x.a === 'add') S.ocNation = rec.nation; render();
+      if (x.a === 'add') S.ocNation = rec.nation; another(/^(oc|feAdd)/);
       setMsg('feMsg', x.a === 'add' ? `Added ${rec.nation}.` : x.a === 'hide' ? `${rec.nation} hidden.` : `${rec.nation} is back on the list.`, 'ok');
     } catch (err) { setMsg('feMsg', err.message, 'err'); }
     return;
@@ -3199,7 +3219,7 @@ async function onClick(e) {
         if (!item || !ow || isNaN(mins) || mins < 0) throw new Error('Minutes, item and owner are required.');
         rb.push({ id: `R${Date.now().toString(36)}`, t: -mins, item, owner: ow }); rb.sort((a, b) => a.t - b.t);
       }
-      S.runbooks = { ...S.runbooks, [ti]: rb }; await saveRunbooks(); render();
+      const was = S.runbooks; S.runbooks = { ...S.runbooks, [ti]: rb }; try { await saveRunbooks(); } catch (err) { S.runbooks = was; throw err; } render();
     } catch (err) { setMsg('rbMsg', err.message, 'err'); }
     return;
   }
@@ -3233,7 +3253,7 @@ async function onClick(e) {
   }
   if (t.dataset.applied) {
     const [mid, g, yes] = t.dataset.applied.split('|'); const m = S.wecMatches.find((x) => x.id === mid); if (!m) return;
-    await saveMatch(markApplied(m, +g, yes === '1')); render(); return;
+    try { await saveMatch(markApplied(m, +g, yes === '1')); render(); } catch (err) { setMsg('gnMsg', err.message, 'err'); } return;
   }
   if (t.dataset.vodAdd) {
     const title = t.dataset.vodAdd, fid = sid(title);
@@ -3277,8 +3297,8 @@ async function onClick(e) {
     try {
       if (id === 'gaAdd') { const gr = goalRec({ area: val('gaA'), goal: val('gaG'), measure: val('gaM'), due: val('gaD'), owner: val('gaO') }); if (val('gaSK')) gr.stat = statGoal({ key: val('gaSK'), op: val('gaSO'), target: val('gaST') }, gameOf(ti)); pl.goals.push(gr); }
       else { const gid = t.dataset.goalUpd; pl.goals = pl.goals.map((g) => (g.id === gid ? updateGoal(g, { status: val(`guS-${gid}`), note: val(`guN-${gid}`), by: meName() || S.me }) : g)); }
-      S.plans = { ...S.plans, [key]: pl };
       if (S.db) await S.db.collection('player_plans').doc(key).set(pl);
+      S.plans = { ...S.plans, [key]: pl };
       render();
     } catch (err) { setMsg(id === 'gaAdd' ? 'gaMsg' : `guMsg-${t.dataset.goalUpd}`, err.message, 'err'); }
     return;
@@ -3344,7 +3364,7 @@ async function onClick(e) {
       }
       if (!patch.version && patch.status === rule(rid).status) throw new Error('Nothing changed: set a new version or status.');
       const { rules, affected } = updateRule(S.rules, rid, patch, { by: val('ruBy').trim(), reason: val('ruWhy').trim() });
-      S.rules = rules; await saveRules();
+      const was = S.rules; S.rules = rules; try { await saveRules(); } catch (err) { S.rules = was; throw err; }
       const objs = S.cycle.filter((o) => changedSince(o.rules, S.rules).length).length;
       S.lastFlag = { label: rule(rid).label, affected, objs }; render();
     } catch (err) { setMsg('ruMsg', err.message, 'err'); }
@@ -3735,7 +3755,8 @@ async function onClick(e) {
   // V1.29: "Log the result" on a planned session opens its report already set up (partner, format, focus, drills).
   if (t.dataset.rpFromScrim) {
     const x = S.scrims.find((s) => s.id === t.dataset.rpFromScrim); if (!x || !REPORT_TAB[x.title]) return;
-    const fid = sid(x.title); const d = rpDraft(fid);
+    const fid = sid(x.title); if (S.rpEdit?.[fid]) { delete S.rpEdit[fid]; draftBack(fid); }   // an old report open for correction is another report
+    const d = rpDraft(fid);
     const base = d.scrim === x.id ? d : (d.by ? { by: d.by } : {});
     storeDraft(fid, { ...base, ...scrimValues(x), date: x.date <= localToday() ? x.date : localToday(), at: new Date().toISOString() });
     location.hash = REPORT_TAB[x.title];
@@ -3933,9 +3954,9 @@ async function onClick(e) {
     } catch (err) { setMsg('obMsg', err.message, 'err'); }
   }
   if (id === 'wRSave') {
-    const list = val('wR').split(',').map((x) => x.trim()).filter(Boolean);
-    if (S.db) { try { await S.db.doc('config/roster').set({ roster: { [S.wellTitle]: list } }); } catch (err) { return setMsg('wRMsg', `Not saved (${err.code || err.message}).`, 'err'); } }
-    S.roster = { ...S.roster, [S.wellTitle]: list };
+    const box = document.getElementById('wR'); let list;
+    if (S.db) { try { const doc = S.db.doc('config/roster'); const now = doc.get ? (await doc.get()).data()?.roster?.[S.wellTitle] : null; list = mergeNames(cleanNames(box.dataset.base ?? box.defaultValue), cleanNames(box.value), now || S.roster[S.wellTitle] || []); await S.db.doc('config/roster').set({ roster: { [S.wellTitle]: list } }); } catch (err) { return setMsg('wRMsg', `Not saved (${err.code || err.message}).`, 'err'); } }
+    S.roster = { ...S.roster, [S.wellTitle]: list || cleanNames(box.value) };
     render();
   }
   if (id === 'ciSave') {
@@ -3943,6 +3964,7 @@ async function onClick(e) {
       const c = checkin({ player: val('ciP'), title: S.wellTitle, date: val('ciD'), sleepH: val('ciH'), by: val('ciBy'), ...Object.fromEntries(ITEMS.map((k) => [k, val(`ci-${k}`)])) });
       if (S.db) await S.db.collection('wellbeing_checkins').doc(`${c.date}_${c.title}_${c.player}`.replace(/[^A-Za-z0-9_\-.]/g, '_')).set(c);
       else { S.well.checkins = S.well.checkins.filter((x) => !(x.player === c.player && x.date === c.date)); S.well.checkins.push(c); }
+      const ps = S.roster[S.wellTitle] || []; const next = ps[ps.indexOf(c.player) + 1]; render(); if (next && $('#ciP')) $('#ciP').value = next;
       setMsg('ciMsg', `Saved ${c.player}, wellness ${c.wellness}/25.`, 'ok');
     } catch (err) { setMsg('ciMsg', err.code === 'permission_denied' || /permission|not_granted/.test(err.code || '') ? 'Only editors can save wellbeing records.' : err.message, 'err'); }
   }
@@ -3950,6 +3972,7 @@ async function onClick(e) {
     try {
       const x = loadSession({ player: val('slP'), title: S.wellTitle, date: val('slD'), kind: val('slK'), minutes: val('slM'), rpe: val('slR') });
       if (S.db) await S.db.collection('wellbeing_load').add(x); else S.well.loads.push(x);
+      const ps = S.roster[S.wellTitle] || []; const next = ps[ps.indexOf(x.player) + 1]; render(); if (next && $('#slP')) $('#slP').value = next;
       setMsg('slMsg', `Saved ${x.load} AU for ${x.player}.`, 'ok');
     } catch (err) { setMsg('slMsg', err.message, 'err'); }
   }
@@ -3960,12 +3983,19 @@ async function onClick(e) {
 }
 // A button action (save, add, tick) redraws its own form fresh and leaves other half-typed text alone. Any other redraw — a colleague's save
 // arriving from the shared database, a filter, the language switch — keeps what is being typed.
+const KEEPS = ['rpFill', 'rpProg', 'rpAdd', 'capMic', 'mrOff', 'mdPick', 'mdDrill', 'mdRoad', 'ds', 'dsOpen', 'dsClose', 'dsSave', 'net', 'mdayEdit', 'mdayAgain', 'mdayNote', 'mdayShut', 'mdaySave', 'mdayOff', 'mdayNotesave', 'wmResult', 'plMark', 'plAllpresent', 'plSaveatt', 'plAddconf', 'plDelconf'];
 document.addEventListener('click', async (e) => {
-  const b = e.target.closest('button'); if (b && BUSY.has(b)) return;   // a second tap while the first is still being saved would save twice
-  KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset || ['mrOff', 'mdPick', 'mdDrill', 'mdRoad', 'ds', 'dsOpen', 'dsClose', 'dsSave', 'net', 'mdayEdit', 'mdayAgain', 'mdayNote', 'mdayShut', 'mdaySave', 'mdayOff', 'mdayNotesave', 'wmResult', 'plMark', 'plAllpresent', 'plSaveatt', 'plAddconf', 'plDelconf'].some((k) => k in b.dataset);
-  PRESSED = b ? focusMark(document) : null; OWN = b && !KEEP_FORMS && $('#main') ? ownForm(b, $('#main')) : null;
-  if (b) BUSY.add(b);
-  try { await onClick(e); } finally { KEEP_FORMS = true; PRESSED = null; OWN = null; if (b) BUSY.delete(b); }
+  const b = e.target.closest('button'); const what = b ? b.id || JSON.stringify(b.dataset) : '';
+  if (b && RUNNING.some((x) => x.b === b || (!x.drew && what !== '{}' && x.what === what))) return;   // a second tap while the first is still being saved would save twice
+  const run = { b, what, writes: WRITES, errors: ERRORS, keep: !b || ['langBtn', 'modeBtn'].includes(b.id) || KEEPS.some((k) => k in b.dataset) }; if (!run.keep && $('#main')) run.own = ownForm(b, $('#main'));
+  PRESSED = b ? focusMark(document) : null; RUNNING.push(run);
+  try { await onClick(e); } finally {
+    // Another button was pressed meanwhile, or only the shared database drew the page: the form that was saved is still full.
+    const drew = DREW; const again = !run.keep && run.own && run.errors === ERRORS && (drew ? drew !== run && RUNNING.length > 1 : run.live && WRITES !== run.writes && !run.drew);
+    RUNNING.splice(RUNNING.indexOf(run), 1);
+    if (again) { const rest = RUNNING.splice(0); RUNNING.push(run); const said = [...MSGS]; try { render(); } finally { RUNNING.splice(0, RUNNING.length, ...rest); } for (const [id, x] of said) MSGS.set(id, x); restoreMsgs(); }
+    if (!RUNNING.length) PRESSED = null;
+  }
 });
 // A sparring partner filled in from the plan or the last report: a tap selects it, so typing replaces it.
 document.addEventListener('focusin', (e) => { if (/^rp-.+-partner$/.test(e.target?.id || '') && e.target.value && e.target.value === e.target.defaultValue) e.target.select(); });
@@ -4015,20 +4045,20 @@ document.addEventListener('change', (e) => {
   if (e.target.dataset?.capShot || e.target.dataset?.capDraft || e.target.dataset?.capReplay || e.target.dataset?.capMore || e.target.dataset?.patPeriod) { capUi().onChange(e); return; }
   const id = e.target.id;
   if (id === 'meSel') { S.me = e.target.value; try { localStorage.setItem('hub-me', S.me); } catch { /* per-viewer convenience only */ } render(); }
-  if (id === 'wT') { S.wellTitle = e.target.value; render(); }
-  if (id === 'rdT') { S.rd.title = e.target.value; render(); }
+  if (id === 'wT') { S.wellTitle = e.target.value; another(/./); }
+  if (id === 'rdT') { S.rd.title = e.target.value; another(/./); }
   if (id === 'rdD') { S.rd.date = e.target.value || today(); render(); }
-  if (id === 'crT') { S.crTitle = e.target.value; S.crNation = 'All'; render(); }
+  if (id === 'crT') { S.crTitle = e.target.value; S.crNation = 'All'; another(/^nr/); }
   if (id === 'crN') { S.crNation = e.target.value; render(); }
   // Another opponent is another record: what stood in the card's form belongs to the first one.
   if (id === 'ocT' || id === 'ocN') { if (id === 'ocT') S.ocTitle = e.target.value; else S.ocNation = e.target.value; another(/^oc/); }
   if (id === 'cnN') { S.compNation = e.target.value; render(); }
-  if (id === 'tourT') { S.tourTitle = e.target.value; render(); }
-  if (id === 'wmE') { S.tourEvent = e.target.value; render(); }
-  if (id === 'tsM') { S.tourMatch = e.target.value; render(); }
+  if (id === 'tourT') { S.tourTitle = e.target.value; another(/^(rb|wm|wr[RS]-|g[nf])/); }
+  if (id === 'wmE') { S.tourEvent = e.target.value; another(/^wm/); }
+  if (id === 'tsM') { S.tourMatch = e.target.value; another(/^(tsM$|g[nf])/); }
   if (id === 'plT') { S.planTitle = e.target.value; S.planPlayer = null; location.hash = athleteLink(e.target.value, (S.roster[e.target.value] || [])[0] || ''); }
   if (id === 'pqDays') { S.pqDays = Number(e.target.value) || 7; render(); }
-  if (id === 'wD') { S.wellDate = e.target.value; render(); }
+  if (id === 'wD') { S.wellDate = e.target.value; another(/^(?!wR)/); }
   if (id === 'dFirst') { S.draft.firstUs = e.target.value === 'us'; S.draft.steps = []; render(); }
   if (id === 'dOpp') { S.draft.opp = e.target.value; render(); }
   if (id === 'mSel') { S.selMatch = +e.target.value; S.importReport = null; render(); }
