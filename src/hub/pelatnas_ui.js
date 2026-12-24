@@ -152,7 +152,7 @@ export function pelatnasUi(ctx) {
         await put('pelatnas_attendance', 'pl_att', rec); const d = S.pl.draft[s.id] || {}; for (const [p, m] of Object.entries(sent)) if (d[p] === m) delete d[p]; render();   // marks tapped meanwhile stay to be saved
         setMsg(`msg-pl-${sid(s.id)}`, 'Saved.', 'ok'); return true;
       }
-      if (ds.plTitle) { S.pl.title = ds.plTitle; render(); return true; }
+      if (ds.plTitle) { S.pl.title = ds.plTitle; render(); document.getElementById('plStatus')?.closest('.panel')?.scrollIntoView?.({ block: 'start' }); return true; }   // the form stands below the list
       if (ds.plPlayer) { const [title, p] = ds.plPlayer.split('|'); S.pl.title = title; S.pl.player[title] = p; render(); return true; }
       if (ds.plAddconf) {
         const c = { from: val('plCFrom'), to: val('plCTo'), reason: val('plCReason') };

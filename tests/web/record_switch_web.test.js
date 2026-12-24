@@ -12,7 +12,7 @@ const vod = (p) => { p.set('vdU-MLBB', 'https://youtu.be/abcdefghijk'); p.set('v
 test('roster on the daily check: another team shows and saves its own names', async () => {
   const B = make(); const p = await device(B, boss).open('#well-day', en, NOW); await p.until(() => p.d.getElementById('wR'));
   p.set('wT', 'MLBB'); await sleep(60); assert.equal(val(p, 'wR'), 'P1, P2, P3'); p.set('wT', 'Dota 2'); await sleep(60); assert.equal(val(p, 'wR'), 'D1, D2');
-  await p.click('#wRSave'); await sleep(400); assert.deepEqual(B.tables.roster_players.map((r) => `${r.title}:${r.ign}`).sort(), ['Dota 2:D1', 'Dota 2:D2', 'MLBB:P1', 'MLBB:P2', 'MLBB:P3']); p.close();
+  await p.click('#wRSave'); await sleep(400); assert.equal(p.d.getElementById('wRMsg').textContent, 'Saved.'); assert.deepEqual(B.tables.roster_players.map((r) => `${r.title}:${r.ign}`).sort(), ['Dota 2:D1', 'Dota 2:D2', 'MLBB:P1', 'MLBB:P2', 'MLBB:P3']); p.close();
 });
 test('another opponent, camp day or draft book never opens with the last one’s text', async () => {
   const B = make(); let p = await device(B, coach).open('#mlbb-enemy', en, NOW); await p.until(() => p.d.querySelector('[data-mr-save]'));

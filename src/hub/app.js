@@ -3162,7 +3162,7 @@ async function onClick(e) {
       let n;
       if (t.dataset.rosterSave) { const up = {}; tm.players.forEach((p) => { up[p.ign] = Object.fromEntries(['role', 'club', 'account', 'note'].map((k) => [k, val(`rr-${fk}-${encodeURIComponent(p.ign)}-${k}`)])); }); n = editPlayers(tm, up, meName() || S.me); }
       else n = recordCheck(tm, { date: today(), by: meName() || S.me, names: checkedNames(`rc-${fk}-names`, tm) });
-      await saveRoster(n); render();
+      await saveRoster(n); render(); setMsg(`${t.dataset.rosterSave ? 'rrMsg' : 'rcMsg'}-${fk}`, 'Saved.', 'ok');
     } catch (err) { setMsg(`${t.dataset.rosterSave ? 'rrMsg' : 'rcMsg'}-${fk}`, err.message, 'err'); }
     return;
   }
@@ -3966,7 +3966,7 @@ async function onClick(e) {
     const box = document.getElementById('wR'); let list;
     if (S.db) { try { const doc = S.db.doc('config/roster'); const now = doc.get ? (await doc.get()).data()?.roster?.[S.wellTitle] : null; list = mergeNames(cleanNames(box.dataset.base ?? box.defaultValue), cleanNames(box.value), now || S.roster[S.wellTitle] || []); await S.db.doc('config/roster').set({ roster: { [S.wellTitle]: list } }); } catch (err) { return setMsg('wRMsg', `Not saved (${err.code || err.message}).`, 'err'); } }
     S.roster = { ...S.roster, [S.wellTitle]: list || cleanNames(box.value) };
-    render();
+    render(); setMsg('wRMsg', 'Saved.', 'ok');
   }
   if (id === 'ciSave') {
     try {
