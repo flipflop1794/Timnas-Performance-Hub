@@ -681,8 +681,11 @@ V.today = () => {
 // Planned sessions of this person's titles, the ones without a result first in time.
 function comingUpPanel(me) {
   const mine = me.id === 'aufa' || me.id === 'user' ? me.focus : WEC_TITLES.map((t) => t.id);
-  const up = S.scrims.filter((x) => mine.includes(x.title) && x.status === 'planned').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6); if (!up.length) return '';
-  return `<div class="panel"><h2>Scrims and practice coming up</h2><ul class="plain rows days">${up.map((x) => `<li><b class="r-n">${esc(x.date)}${x.time ? ` <span class="note">${esc(x.time)}</span>` : ''}</b><div class="r-m">${esc(x.title)} · ${esc(x.kind)}${x.partner ? ` vs ${esc(x.partner)}` : ''}${x.mirrors ? ` (stand-in for ${esc(x.mirrors)})` : ''}${x.date < today() ? ` <span class="note">Result not logged.</span>` : ''}</div>${x.date <= localToday() && GAME_SPEC[x.title] && S.mode !== 'demo' ? `<button type="button" class="btn small" data-rp-from-scrim="${esc(x.id)}">Log the result</button>` : ''}</li>`).join('')}</ul></div>`;
+  const plan = S.scrims.filter((x) => mine.includes(x.title) && x.status === 'planned').sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || ''))); if (!plan.length) return '';
+  // V1.65: today and later first. Sessions that wait for a result used to fill the list and hide today's.
+  const t0 = today(); const ahead = plan.filter((x) => x.date >= t0).slice(0, 8); const past = plan.filter((x) => x.date < t0).reverse().slice(0, 4);
+  const row = (x) => `<li><b class="r-n">${esc(x.date)}${x.time ? ` <span class="note">${esc(x.time)}</span>` : ''}</b><div class="r-m">${esc(x.title)} · ${esc(x.kind)}${x.partner ? ` vs ${esc(x.partner)}` : ''}${x.mirrors ? ` (stand-in for ${esc(x.mirrors)})` : ''}</div>${x.date <= localToday() && GAME_SPEC[x.title] && S.mode !== 'demo' ? `<button type="button" class="btn small" data-rp-from-scrim="${esc(x.id)}">Log the result</button>` : ''}</li>`;
+  return `<div class="panel"><h2>Scrims and practice coming up</h2>${ahead.length ? `<ul class="plain rows days">${ahead.map(row).join('')}</ul>` : '<p class="empty">Nothing planned from today on.</p>'}${past.length ? `<div class="h3">Result not logged.</div><ul class="plain rows days">${past.map(row).join('')}</ul>` : ''}</div>`;
 }
 
 // V1.42: scrim reports today, near the top of My day. Titles without a report today come first, the longest
@@ -869,9 +872,9 @@ function partnerPlanPanel(title) {
 function dayPanel(me) {
   const mine = me.id === 'aufa' || me.id === 'user' ? me.focus : WEC_TITLES.map((t) => t.id);
   const rows = daySummary(mine.filter((t) => GAME_SPEC[t]), today(), { reports: S.reports, scrims: S.scrims, wtags: S.wtags || [] });
-  const active = rows.filter((r) => r.sessions || r.planned);
+  const active = rows.filter((r) => r.sessions || r.planned); const open = active.filter((r) => !r.sessions && r.notLogged); const told = active.filter((r) => !open.includes(r));
   return `<div class="panel"><h2>End of day</h2>
-    ${active.length ? `<div class="cols tight">${active.map((r) => `<div class="obj"><h3>${esc(r.title)}</h3><p>${r.sessions} report(s)${r.result ? ` · <b>${esc(r.result)}</b>` : ''}${r.progress != null ? ` · plan followed ${r.progress}/5` : ''}${r.notLogged ? ` · <b>${r.notLogged} not logged</b>` : ''}</p>
+    ${active.length ? `${open.length ? `<p><b>Not logged yet:</b> <span data-no-tr>${esc(open.map((r) => r.title).join(', '))}</span></p>` : ''}<div class="cols tight">${told.map((r) => `<div class="obj"><h3>${esc(r.title)}</h3><p>${r.sessions} report(s)${r.result ? ` · <b>${esc(r.result)}</b>` : ''}${r.progress != null ? ` · plan followed ${r.progress}/5` : ''}${r.notLogged ? ` · <b>${r.notLogged} not logged</b>` : ''}</p>
       ${Object.keys(r.fix).length ? `<p class="note">Did we fix it? ${Object.entries(r.fix).map(([k, n]) => `${esc(k)}: ${n}`).join(' · ')}</p>` : ''}
       ${r.labels.length ? `<p class="note">What failed: ${r.labels.map((x) => `${esc(x.tag)} (${x.n})`).join(', ')}</p>` : ''}
       ${r.priorities.length ? `<div class="h3">Tomorrow</div><ol>${r.priorities.map((p) => `<li>${esc(p.text)}</li>`).join('')}</ol>` : ''}</div>`).join('')}</div>
@@ -1549,7 +1552,7 @@ function reportForm(title, { fid, spec, pts, unit, planned, t0 }) {
     ${capUi().gamesSection(title, fid)}${readSection(title, fid)}${rowsSection(title, fid, dv)}
     ${gameOf(title) && (S.cap?.[fid]?.ready || []).length ? '<p class="note">Filled from the confirmed games above.</p>' : ''}
     ${log || pts || ['cs', 'foot'].includes(rowKind(title)) || (gameOf(title) && (S.cap?.[fid]?.ready || []).length) ? '' : `<div class="chips"><span class="note">Quick score:</span>${scores.map(([l, w, lo, dr]) => chip(fid, { won: String(w), lost: String(lo), drawn: dr ? String(dr) : '' }, l)).join('')}</div>`}
-    ${log ? `<input type="hidden" id="rp-${fid}-won" value="${esc(dv('won'))}"><input type="hidden" id="rp-${fid}-lost" value="${esc(dv('lost'))}">` : `${byRow ? `<details class="more rptot"${total ? ' open' : ''}><summary>${L2('Only the total is known?', 'Hanya tahu totalnya?')}</summary>` : ''}<div class="form">
+    ${log ? `<input type="hidden" id="rp-${fid}-won" value="${esc(dv('won'))}"><input type="hidden" id="rp-${fid}-lost" value="${esc(dv('lost'))}">` : `${byRow ? `<details class="more rptot"${total ? ' open' : ''}><summary>${L2('Only the total is known?', 'Hanya tahu totalnya?')}</summary>` : ''}<div class="form rphead">
     ${pts ? `${num('played', races ? 'Races' : 'Matches played')}${num('points', 'Total points')}` : `${num('won', `${esc(cap(unit))} won`)}${num('lost', `${esc(cap(unit))} lost`)}`}
     </div>${byRow ? '</details>' : ''}`}
     ${step(2, 'The change for next time', 'Needed: one concrete change. The rest helps the analysis but is optional.')}
