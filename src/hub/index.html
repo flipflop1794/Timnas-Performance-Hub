@@ -502,7 +502,7 @@ ul.rows.wk-l>li{grid-template-columns:auto minmax(0,1fr) auto}.wk-l .crest{width
 .sh-two ul{margin:0;padding:0;list-style:none}.sh-two li{padding:5px 0 5px 14px;position:relative;font-size:14.5px;line-height:1.4}.sh-two li::before{content:"";position:absolute;left:0;top:12px;width:5px;height:5px;border-radius:50%;background:var(--rail)}
 .sh-f{margin-top:18px;padding:12px 36px 22px;font-size:12px;line-height:1.5;color:var(--muted)}.sh-f b{display:block;color:var(--ink-2)}
 .sheet.tight .sh-in{padding-top:18px}.tight .sh-say{margin-bottom:12px;font-size:21px}.tight .sh-t tbody>tr:first-child>td{height:46px}.tight .sh-l>td{padding-bottom:8px!important;font-size:13.5px}.tight .sh-two{margin-top:14px}.tight .sh-two li{padding-block:3px;font-size:13.5px}.tight .sh-two li::before{top:9px}.tight .sh-f{margin-top:10px;padding-bottom:16px}
-@media (min-width:1180px){.ws.two{grid-template-columns:minmax(320px,1fr) minmax(0,794px);align-items:start}}
+@media (min-width:1400px){.ws.two{grid-template-columns:minmax(320px,1fr) minmax(0,794px);align-items:start}}
 @media (min-width:820px){.sheet{aspect-ratio:210/297}}
 @media print,(min-width:820px){   /* more than seven teams: still one page, with every field full */
   .sheet.many .sh-top{padding:18px 36px 14px}.many .sh-h{font-size:27px}.many .sh-e b{font-size:19px}.sheet.many .sh-in{padding-top:13px}.many .sh-say{margin-bottom:8px;font-size:18px;line-height:1.25}
@@ -929,6 +929,7 @@ html.demo main{padding-top:14px;border-top:3px solid var(--medal)}
 /* 16px fields, so iOS does not zoom in on focus. */
 @media (max-width:640px){input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea,textarea[readonly]{font-size:16px}}
 @media (prefers-reduced-motion:no-preference){.btn,.chip,nav.tabs a,.titles button,.subnav a,.drseg button{transition:background-color .12s,border-color .12s,color .12s}.meter i{transition:width .3s}}
+@media (max-width:350px){.chip.wide{height:auto;min-height:40px;padding-block:7px;line-height:1.25;white-space:normal;text-align:left}.seg:not(.ten){grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.seg:not(.ten) button{padding-inline:1px;font-size:11px;letter-spacing:-.01em}.tw>table.att .pl-marks{grid-template-columns:repeat(2,minmax(0,1fr))}#main .note{overflow-wrap:anywhere}.cp-day{padding:4px 2px}.cp-day .cp-l::before{font-size:10.5px}}
 @media print{body{padding-left:0;background:#fff;color:#000}.rail,nav.tabs,.noprint,.toolbar,details{display:none!important}.cols{display:block}.panel{border:0;padding:0}a{color:#000}}
 /* The weekly summary prints as its page and nothing else: A4, the red band to the edge. */
 @media print{html[data-view=brief],html[data-view=brief] body{margin:0;padding:0;background:#fff}html[data-view=brief] :is(header.top,#main>:not(.ws),.ws>:not(.sheet)){display:none!important}html[data-view=brief] :is(.wrap,#main,.ws){display:block;max-width:none;margin:0;padding:0}
