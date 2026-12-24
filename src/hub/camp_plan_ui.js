@@ -180,13 +180,9 @@ export function campPlanUi(ctx) {
     }
     return false;
   }
-  function subscribe(db) {
-    db.collection('camp_plans').onSnapshot((snap) => { S.camp_plans = snap.docs.map((x) => x.data()).filter((x) => x?.origin === 'operational'); render(); }, () => {});
-  }
-  // For Today: past days of the coach's plans that are not marked yet.
   function todayLine() {
     const today = localDay();
     return C.overview(titles(), S.camp_plans, today, sessionsOf).filter((r) => r.plan).reduce((a, r) => a + r.unmarked, 0);
   }
-  return { page, onClick, subscribe, todayLine };
+  return { page, onClick, todayLine };
 }

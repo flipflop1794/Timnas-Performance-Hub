@@ -110,7 +110,6 @@ import { momentsOf, rowMoments, notesOf } from '../core/moments.js';
 import { weekUi } from './week_ui.js';
 import { summaryUi } from './summary_ui.js';
 import { backupUi } from './backup_ui.js';
-import { campPlanUi } from './camp_plan_ui.js';
 import { dailySessionsUi, dailyLink } from './daily_sessions_ui.js';
 import { dailyText } from './daily_sessions_strings.js';
 import { canAddDailyReport, canWriteSession, sessionFromReport } from '../core/daily_sessions.js';
@@ -224,6 +223,7 @@ let WR = null;
 const DN = lazyPart(() => import('../readiness/donny/part.ts'), () => render());
 // V1.65 the Draft Room and the season calendar too: a few people, now and then.
 const DRP = lazyPart(() => import('./draftroom_ui.js'), () => render());
+const CPP = lazyPart(() => import('./camp_plan_ui.js'), () => render());
 const XL = lazyPart(() => import('../core/xlsx.js'));
 const SNP = lazyPart(() => import('./season_ui.js'), () => render());
 // V1.65 the guide too: long texts, opened now and then.
@@ -247,7 +247,7 @@ const atUi = () => { const p = AT.now(); return p ? (AU ||= p.athleteUi({ S, esc
   publicPool: (t, x) => { const pl = t === 'Dota 2' && Object.values(S.players).find((y) => y.name === x || y.account === x); return pl?.games?.length ? { games: pl.games.length, won: pl.games.filter((g) => g.win).length, heroes: heroPool(pl, S.heroes).pool.slice().sort((a, b) => b.games - a.games) } : null; } })) : null; };
 // V1.65 a match day without internet (src/hub/offline_ui.js): the line above every page, and a part of the match-day page.
 let NU = null;
-const nUi = () => (NU ||= offlineUi({ S, esc, render, PLATFORM, today: () => localDay(), say: (x) => msgText('net', x), warm: () => [MD, AT, GD, DRP, SNP, XL].forEach((p) => p.warm()) }));
+const nUi = () => (NU ||= offlineUi({ S, esc, render, PLATFORM, today: () => localDay(), say: (x) => msgText('net', x), warm: () => [MD, AT, GD, DRP, SNP, CPP, XL].forEach((p) => p.warm()) }));
 // What the models say on other pages. The first view of a page does not wait for their part: it is fetched a moment later
 // and the page is drawn again. Records only, so the demo sandbox shows nothing.
 let MD_SOON = null;
@@ -289,7 +289,7 @@ const tabShown = (id, view) => (SUPPORT_ONLY && ['readiness', 'players', 'well-d
 const canSetDates = () => !HUB_USER || HUB_USER.isAdmin || HUB_USER.roles.includes('head_coach');
 const plUi = () => (PL ||= pelatnasUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, localDay, shiftDay, titleVisible: (t) => titleVisible(t), canSetDates }));
 // V1.35 camp plan: each title's staff edit their own plan (the database enforces the same rule).
-const cpUi = () => (CP ||= campPlanUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, localDay, titleVisible: (t) => titleVisible(t), canEdit: (t) => !HUB_USER || canWriteSession(HUB_USER, t), loadsVisible: () => S.wellAccess === 'ok' }));
+const cpUi = () => { const p = CPP.now(); return p ? (CP ||= p.campPlanUi({ S, esc, tag, banner, setMsg, val, render, meName, sid, localDay, titleVisible: (t) => titleVisible(t), canEdit: (t) => !HUB_USER || canWriteSession(HUB_USER, t), loadsVisible: () => S.wellAccess === 'ok' })) : null; };
 const heroByName = () => Object.fromEntries(Object.values(S.heroes).map((h) => [h.name.toLowerCase(), h.id]));
 const accounts = () => Object.values(S.players).map((p) => p.account);
 const WEC_DOTA = ['Greece', 'South Africa', 'Egypt', 'Venezuela', 'Argentina', 'Kazakhstan', 'Mongolia', 'Iran', 'Belarus', 'North Macedonia', 'New Zealand'];
@@ -406,7 +406,7 @@ async function initCaps() {
     if (FEAT.capture) try { capUi().subscribe(db); } catch { /* older store without the V1.13 collections */ }
     if (FEAT.draftRoom) try { drRec().subscribe(db); } catch { /* older store without the V1.14 collections */ }
     if (FEAT.pelatnas) try { plUi().subscribe(db); } catch { /* older store without the V1.16 collections */ }
-    if (FEAT.pelatnas) try { cpUi().subscribe(db); } catch { /* older store without the V1.35 camp plans */ }
+    if (FEAT.pelatnas) try { db.collection('camp_plans').onSnapshot((snap) => { S.camp_plans = snap.docs.map((x) => x.data()).filter((x) => x?.origin === 'operational'); render(); }, () => {}); } catch { /* older store without the V1.35 camp plans */ }
     if (FEAT.coachAi) try { coUi().subscribe(db); } catch { /* older store without the V1.20 collections */ }
     try { supUi().subscribe(db); } catch { /* support tables not in the database yet */ }
     if (FEAT.reviews) try { rvUi().subscribe(db); rcUi().subscribe(db); } catch { /* older store without the V1.64 reviews */ }
@@ -595,7 +595,7 @@ function attentionItems(me) {
   // Reports: titles with sessions this week but no report for 2+ days (or none yet).
   const stale = mine.filter((t) => GAME_SPEC[t] && !eventOn(t0, t)?.titles.includes(t)).map((t) => ({ t, s: reportSummary(S.reports, t, t0) })).filter((r) => !r.s.last || r.s.daysSince >= 2);
   add('today', 'Titles without a scrim report for 2+ days', stale.length, stale.map((r) => r.t).join(', '), `#${REPORT_TAB[stale[0]?.t] || 'today'}`, 'File a report');
-  if (FEAT.pelatnas) { const x = plUi().todayLine(); add('today', 'Sessions today without attendance', x.sessions - x.taken, '', '#pel-day', 'Take attendance'); add('week', 'Players who have not answered about availability', x.open, '', '#pel-avail', 'Availability'); add('today', 'Camp plan days not marked yet', cpUi().todayLine(), '', '#pel-plan', 'Mark the days'); }
+  if (FEAT.pelatnas) { const x = plUi().todayLine(); add('today', 'Sessions today without attendance', x.sessions - x.taken, '', '#pel-day', 'Take attendance'); add('week', 'Players who have not answered about availability', x.open, '', '#pel-avail', 'Availability'); add('today', 'Camp plan days not marked yet', (S.camp_plans?.length && cpUi()?.todayLine()) || 0, '', '#pel-plan', 'Mark the days'); }
   if ((me.id === 'donny' || me.id === 'fayad') && S.wellAccess !== 'denied') {
     const talk = WEC_TITLES.reduce((a, t) => a + teamDay(S.roster[t.id] || [], t0, S.well.checkins, S.well.loads).toCheck.length, 0);
     add('today', 'Players to talk to (wellbeing flags)', talk, '', '#well-day', 'Daily check');
@@ -646,7 +646,7 @@ function wellTodayPanel() {
 }
 V['tour-season'] = () => (S.mode === 'demo' ? `<div class="panel">${DEMO_BANNER}<p class="empty">Operational records only.</p></div>` : (snUi() ? snUi().page() : `<div class="panel">${lazyNote(SNP)}</div>`));
 V['tour-review'] = () => (S.mode === 'demo' ? `<div class="panel">${DEMO_BANNER}<p class="empty">Operational records only.</p></div>` : rvUi().page());
-V['pel-plan'] = () => cpUi().page();
+V['pel-plan'] = () => (cpUi() ? cpUi().page() : `<div class="panel">${lazyNote(CPP)}</div>`);
 V['pel-day'] = () => plUi().dayPage();
 V['pel-avail'] = () => plUi().availPage();
 V.today = () => {
@@ -3064,7 +3064,7 @@ async function onClick(e) {
   if (Object.keys(t.dataset).some((k) => /^dr[A-Z]/.test(k)) && await drUi()?.onClick(t)) return;
   if (FEAT.coachAi && Object.keys(t.dataset).some((k) => /^co[A-Z]/.test(k)) && await coUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^pl[A-Z]/.test(k)) && await plUi().onClick(t)) return;
-  if (Object.keys(t.dataset).some((k) => /^cp[A-Z]/.test(k)) && await cpUi().onClick(t)) return;
+  if (Object.keys(t.dataset).some((k) => /^cp[A-Z]/.test(k)) && cpUi() && await cpUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^rv[A-Z]/.test(k)) && await rvUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^rc[A-Z]/.test(k)) && await rcUi().onClick(t)) return;
   if (Object.keys(t.dataset).some((k) => /^sn[A-Z]/.test(k)) && await snUi()?.onClick(t)) return;

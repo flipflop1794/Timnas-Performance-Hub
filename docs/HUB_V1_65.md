@@ -19,6 +19,7 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 | 17 | PUBG Mobile enters a lobby and a place, not an opponent and a win; nothing is prepared against an opponent still to be drawn; results of the last seven days stand on the main dashboard | Tournament, Main dashboard |
 | 17 | The note between games is a third shorter on a phone (calls per player are folded), and the noted games fill in the score and the result of the series | Between games |
 | 17 | My day for several teams: today's sessions come first, older ones without a result follow; the end of the day names the open teams in one line | My day |
+| 17 | The camp plan loads when it is opened: about 8 KB less on everybody's first visit. The browser check without a network (`tools/offline_check.mjs`) now also corrects a match, a result and a note | Speed, checks |
 | 17 | In the week of a team's own event no number of scrim reports is asked | My day, reports |
 | 14 | On phones the number boxes of a report stand side by side; every page measured at 360 px in both languages | Everywhere |
 | 8 | **The first advice counts how unsure each level is.** A point counted at a champion's level over few games stays on the list and says so; the page tells where the same advice for every team is just as good | AI model |

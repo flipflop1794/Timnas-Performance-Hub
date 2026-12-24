@@ -14,6 +14,7 @@ test('a match is changed in place: the checklist and notes stay, a day outside t
   let m = gameNote(tick(m0(), 'R1', 'Coach'), { worked: 'x', adjust: 'y', by: 'Coach' });
   const n = changeMatch(m, { ...m, opponent: ' Japan ', time: '14:30' }); assert.equal(n.id, m.id); assert.equal(n.opponent, 'Japan'); assert.ok(n.done.R1); assert.equal(n.games.length, 1); assert.equal(m.opponent, 'TBD');
   assert.throws(() => changeMatch(m, { ...m, date: '2027-01-20' }), /within FIFAe Finals/); assert.throws(() => changeMatch(m, { ...m, opponent: '' }), /Opponent/);
+  const lost = { ...m, event: 'gone' }; assert.equal(changeMatch(lost, { ...lost, opponent: 'Japan' }).opponent, 'Japan', 'an event taken off the calendar does not lock the match'); assert.throws(() => changeMatch(lost, { ...lost, date: '2027-01-16' }), /Pick the event/);
   assert.throws(() => takeOff(m, 'Coach'), /stays/); assert.equal(takeOff(m0(), 'Coach').off.by, 'Coach');
 });
 test('a result and a note are corrected; the note keeps its number, place and answer', () => {

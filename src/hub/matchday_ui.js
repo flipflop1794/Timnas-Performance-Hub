@@ -45,7 +45,7 @@ export function matchdayUi({ S, esc, tag, setMsg, render, meName, today, save, r
     return `<div class="md-e" data-no-tr><div class="h3">${T('Change this match', 'Ubah pertandingan ini')}</div><div class="form">${F(`weD-${id}`, T('Date', 'Tanggal'), `<input type="date" id="weD-${id}" value="${esc(m.date)}" ${ev.start ? `min="${ev.start}" max="${ev.end || ev.start}"` : ''}>`)}${F(`weT-${id}`, T('Time', 'Waktu'), txt(`weT-${id}`, m.time, '13:00 WIB'))}
       ${F(`weO-${id}`, T('Opponent', 'Lawan'), `<select id="weO-${id}">${opts([...(field(m) ? [[LOBBY, T('Lobby (all teams)', 'Lobi (semua tim)')]] : []), ['TBD', T('Not known yet', 'Belum diketahui')], ...[...new Set([...nations(m.title), m.opponent])].filter(isRival).map((n) => [n, nationName(n)])], m.opponent)}</select>`)}${F(`weS-${id}`, T('Stage', 'Babak'), txt(`weS-${id}`, m.stage))}
       ${F(`weF-${id}`, 'Format', `<select id="weF-${id}">${opts([['', '—'], ...[...new Set([...formats(m.title), m.format])].filter(Boolean).map((f) => [f, f])], m.format)}</select>`)}</div>
-      <div class="toolbar"><button class="btn primary" type="button" data-mday-save="${esc(id)}">${T('Save changes', 'Simpan perubahan')}</button><button class="btn ghost" type="button" data-mday-shut="1">${T('Cancel', 'Batal')}</button>${bare ? `<button class="linkbtn quiet" type="button" data-mday-off="${esc(id)}">${T('Entered by mistake: remove', 'Salah input: hapus')}</button>` : ''}</div></div>`;
+      <div class="toolbar"><button class="btn primary" type="button" data-mday-save="${esc(id)}">${T('Save changes', 'Simpan perubahan')}</button><button class="btn ghost" type="button" data-mday-shut="1">${T('Cancel', 'Batal')}</button>${bare ? `<button class="linkbtn quiet" type="button" data-mday-off="${esc(id)}">${T('Entered by mistake: remove', 'Salah input: hapus')}</button>` : ''}<span class="msg" id="weMsg-${id}" role="status"></span></div></div>`;
   }
   // Under a match card: the result (or its form) and the form for the match itself.
   const foot = (m) => (S.md.edit === m.id ? edit(m) : m.result ? (S.md.result === m.id ? result(m, true) : `<p class="note" data-no-tr>${T(`Result recorded by ${esc(m.result.by)}.`, `Hasil dicatat oleh ${esc(m.result.by)}.`)} ${canWrite(m.title) ? `<button class="linkbtn" type="button" data-mday-again="${esc(m.id)}">${T('Correct', 'Koreksi')}</button>` : ''}</p>`) : result(m));
@@ -74,7 +74,7 @@ export function matchdayUi({ S, esc, tag, setMsg, render, meName, today, save, r
       try {
         const n = d.mdayOff ? takeOff(m, by) : d.wmResult ? setResult(m, { result: val(`wrR-${id}`), score: val(`wrS-${id}`), by }) : changeMatch(m, { date: val(`weD-${id}`), time: val(`weT-${id}`).trim(), stage: val(`weS-${id}`).trim(), opponent: val(`weO-${id}`), format: val(`weF-${id}`) });
         await save(n); shut(); render();
-      } catch (err) { setMsg(`wmMsg-${id}`, err.message, 'err'); }
+      } catch (err) { setMsg(`${d.wmResult ? 'wmMsg' : 'weMsg'}-${id}`, err.message, 'err'); }
       return true;
     }
     if (d.mdayNotesave) {

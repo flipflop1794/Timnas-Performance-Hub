@@ -75,7 +75,10 @@ export function wecMatch(x) {
 }
 // V1.65: the opponent is drawn later, the time moves, a match was entered twice. The checklist and the notes stay.
 export function changeMatch(match, x) {
-  const n = { ...match, date: x.date, time: x.time || '', stage: x.stage || '', opponent: (x.opponent || '').trim(), format: x.format || '' }; inEvent(n); return n;
+  const n = { ...match, date: x.date, time: x.time || '', stage: x.stage || '', opponent: (x.opponent || '').trim(), format: x.format || '' };
+  // An event that has left the calendar must not lock its matches: only a new day needs the event's dates.
+  if (n.date !== match.date || eventById(match.event || WEC.id)) inEvent(n); else need(n.opponent, 'Opponent is required (or "TBD").');
+  return n;
 }
 // Taken off the list, not deleted: it works without a connection, and a match with a result or notes stays.
 export function takeOff(match, by) {
