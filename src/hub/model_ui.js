@@ -20,9 +20,9 @@ export function modelUi(ctx) {
 
   // One model per team, computed again only when a record changed.
   const memo = new Map();
-  const stamp = (title) => { let n = 0; let at = ''; const see = (r) => { n++; const a = r.editedAt || r.at || r.createdAt || r.updatedAt || ''; if (a > at) at = a; };
+  const stamp = (title) => { let n = 0; let at = ''; const see = (r) => { n++; for (const a of [r.editedAt, r.retiredAt, r.at, r.createdAt, r.updatedAt]) if (a && a > at) at = a; };
     for (const r of S.reports) if (r.title === title) see(r); for (const g of S.games || []) if (g.title === title) see(g); for (const r of S.rivals || []) if (r.title === title) see(r);
-    return `${n}|${at}|${today()}|${S.mode}|${title === 'PUBG Mobile' ? S.pubgm.logged.matches.length : title === 'Dota 2' ? Object.keys(S.matches).length : ''}|${S.partners.length}`; };
+    return `${n}|${at}|${today()}|${S.mode}|${title === 'PUBG Mobile' ? S.pubgm.logged.matches.length : title === 'Dota 2' ? Object.keys(S.matches).length : ''}|${S.partners.filter((p) => p.title === title).map((p) => p.level || '').join()}`; };
   function of(title) {
     const key = stamp(title); let m = memo.get(title);
     if (m?.key !== key) { const data = ctx.data(title); const obs = observations(title, data); const model = gameModel(title, data, { asOf: today(), obs }); m = { key, data, model }; memo.set(title, m); }
@@ -153,7 +153,7 @@ export function modelUi(ctx) {
   function laterPanel(model) {
     const l = lang(); const title = model.title; if (!ctx.canWrite(title) || !momentsOf(title).length) return ''; const list = withoutMoments(model, 3); if (!list.length) return ''; const all = withoutMoments(model, 999).length;
     return `<div class="panel" id="mdLater-${sid(title)}"><h2>${T('Teach it from games already saved', 'Ajari model dari game yang sudah tersimpan')}</h2><p class="note">${T(`${all} saved ${X.unitWord(model.unit, all, l)} without key moments. The newest first; leave out what nobody remembers.`, `${all} ${model.unit} tersimpan tanpa momen kunci. Yang terbaru di atas; lewati yang sudah tidak diingat.`)}</p>
-      ${list.map((o, i) => `<div class="mlat"><p><b>${esc(X.gameLabel(model, o, l))}</b> <span class="note">${o.map && o.map !== 'Default Map' ? `${esc(o.map)}, ` : ''}${esc(X.resultWord(model, o, l))}</span></p>${moments().field(title, `mdL-${sid(title)}-${i}`, '', { open: true })}<input type="hidden" id="mdL-${sid(title)}-${i}-ref" value="${esc(o.id)}"></div>`).join('')}
+      ${list.map((o) => `<div class="mlat" data-ref="${esc(o.id)}"><p><b>${esc(X.gameLabel(model, o, l))}</b> <span class="note">${o.map && o.map !== 'Default Map' ? `${esc(o.map)}, ` : ''}${esc(X.resultWord(model, o, l))}</span></p>${moments().field(title, `mdL-${sid(o.id)}`, '', { open: true })}</div>`).join('')}
       <div class="toolbar"><button type="button" class="btn primary" data-md-later="${esc(title)}">${T('Save key moments', 'Simpan momen kunci')}</button><span class="msg" id="mdMsg-${sid(title)}" role="status"></span></div></div>`;
   }
 
@@ -239,7 +239,7 @@ export function modelUi(ctx) {
     if (d.mdLater) {
       const title = d.mdLater; const recs = []; const msg = `mdMsg-${sid(title)}`;
       try {
-        for (let i = 0; i < 3; i++) { const id = `mdL-${sid(title)}-${i}`; const m = moments().read(id); if (Object.keys(m).length) recs.push(momentNote({ title, ref: document.getElementById(`${id}-ref`).value, moments: m, by: meName() })); }
+        for (const el of document.querySelectorAll(`#mdLater-${sid(title)} [data-ref]`)) { const { ref } = el.dataset; const m = moments().read(`mdL-${sid(ref)}`); if (Object.keys(m).length) recs.push(momentNote({ title, ref, moments: m, by: meName() })); }
         if (!recs.length) throw new Error('Tap at least one key moment.');
         b.disabled = true; for (const r of recs) await ctx.saveNote(r); render(); setMsg(msg, T(`Saved: the model has learned from ${recs.length} more.`, `Tersimpan: model sudah belajar dari ${recs.length} lagi.`), 'ok');
       } catch (e) { b.disabled = false; setMsg(msg, e.message, 'err'); } return true;

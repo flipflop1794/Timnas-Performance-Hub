@@ -15,6 +15,7 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 | 14 | A Dota 2 game no longer needs K/D/A. Choosing Dire turns all ten rows round | Scrim reports |
 | 14 | On phones the number boxes of a report stand side by side; every page measured at 360 px in both languages | Everywhere |
 | 9 | axe-core on the new pages, light and dark, phone and laptop: the boxes of a Dota 2 game had no names for a screen reader, now they do | Everywhere |
+| 17 | **Two people on one page:** what a colleague saves joins what you are writing; where both wrote the same line, both are shown (event review, weekly summary, season calendar) | Tournament, Weekly summary |
 | 16 | Guide: the AI model, video links, who can train today, a venue without internet | Guide |
 
 ## Put it live (needs the go-ahead)

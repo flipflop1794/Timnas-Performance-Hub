@@ -2,6 +2,8 @@
 // check 20). One form per team, started from what the hub already holds (the result, the lines of the scrim reports),
 // and a list of the agreed changes until each is marked as done. Rules live in src/core/event_review.js; text in both
 // languages here. Until the database has the table, a review is kept on this device and can be copied.
+import { catchUp } from '../core/catch_up.js';
+import { same } from '../core/merge3.js';
 import { REVIEW_DAYS, LINES, GOALS, reviewId, reviewRecord, reviewBoard, reviewToDo, tickChange, openChanges, reportLines, reviewText } from '../core/event_review.js';
 import { playedEvents, FINISH } from '../core/season.js';
 import { niceDay, shiftDay } from '../core/dates.js';
@@ -28,12 +30,24 @@ export function reviewUi({ S, esc, tag, banner, setMsg, render, meName, today, t
     const i = S.reviews.findIndex((r) => r.id === rec.id); if (i >= 0) S.reviews[i] = rec; else S.reviews.push(rec);
   }
 
+  // The saved review, or what the hub knows, in the shape of the form.
+  const five = (xs, empty) => Array.from({ length: LINES }, (_, i) => xs?.[i] || empty);
+  const text = (x) => ({ goal: x.goal || '', path: x.path || '', next: x.next || '', worked: five(x.worked, ''), change: five(x.change, { text: '', who: '', by: '' }).map((c) => ({ text: c.text || '', who: c.who || '', by: c.by || '' })) });
+  const saved = (r) => text({ ...(r.rec || {}), path: r.rec?.path ?? (r.path ? t(r.path) : '') });
+  const said = (v) => (typeof v === 'string' ? (GOALS[v] ? t(GOALS[v]) : v) : [v.text, v.who, v.by].filter(Boolean).join(', '));
+  const rowOf = (B, title) => B.rows.find((r) => r.title === title);
+  // Typed text is kept with what the form was filled with, so that both can be told apart later.
+  function keepTyped(B, title) { const id = reviewId(B.event.id, title); const d = local(id); keep(id, { ...read(B, title), from: d?.from || saved(rowOf(B, title)), ...(d?.clash?.length ? { clash: d.clash } : {}) }); }
+
   // What is on screen: the typed text first (this device), then the saved review, then what the hub knows.
   function values(B, r) {
-    const d = local(reviewId(B.event.id, r.title)); const x = r.rec || {};
+    const id = reviewId(B.event.id, r.title); const base = saved(r); let d = local(id);
+    // A colleague saved this review while it was being written here: their lines join mine.
+    if (d?.from && !same(d.from, base)) { const c = catchUp(d.from, text(d), base); d = { ...d, ...c.value, from: base, clash: [...(d.clash || []), ...c.clashes.map((v) => ({ by: r.rec?.by || '', text: said(v) }))] }; keep(id, d); }
+    const x = r.rec || {};
     const change = d?.change || x.change || []; const worked = d?.worked || x.worked || [];
     return { goal: d?.goal ?? x.goal ?? '', path: d?.path ?? x.path ?? (r.path ? t(r.path) : ''), next: d?.next ?? x.next ?? '',
-      worked: Array.from({ length: LINES }, (_, i) => worked[i] || ''), change: Array.from({ length: LINES }, (_, i) => change[i] || { text: '', who: '', by: '' }), typed: !!d };
+      worked: Array.from({ length: LINES }, (_, i) => worked[i] || ''), change: Array.from({ length: LINES }, (_, i) => change[i] || { text: '', who: '', by: '' }), typed: !!d, clash: d?.clash || [] };
   }
   function read(B, title) {
     const id = slug(title); const v = (k) => document.getElementById(`rv-${id}-${k}`)?.value ?? '';
@@ -48,6 +62,7 @@ export function reviewUi({ S, esc, tag, banner, setMsg, render, meName, today, t
     const main = `<form class="panel" id="rvForm" data-title="${esc(r.title)}"><h2 class="rv-h">${esc(r.title)} ${finishTag(r.finish)}</h2>
       <label class="field" for="rv-${id}-path">${T('How it ended', 'Akhirnya bagaimana')}<input type="text" id="rv-${id}-path" value="${esc(v.path)}" maxlength="300"></label>
       ${r.path ? `<p class="note">${T('Filled in from public reports. Correct it if it is wrong.', 'Terisi dari berita publik. Perbaiki kalau salah.')}</p>` : ''}
+      ${v.clash.length ? banner('info', `<div>${T('Written at the same time by a colleague. Take over what should stay:', 'Ditulis rekan pada saat yang sama. Ambil yang perlu dipakai:')}<ul class="plain">${v.clash.map((c) => `<li>${esc(c.text)}${c.by ? ` <span class="note">${esc(c.by)}</span>` : ''}</li>`).join('')}</ul></div>`) : ''}
       <fieldset class="rv-f"><legend>${T('Against our own target', 'Dibanding target kita sendiri')}</legend><div class="chips">${Object.entries(GOALS).map(([k, g]) => `<button type="button" class="chip${v.goal === k ? ' on' : ''}" data-rv-goal="${k}" aria-pressed="${v.goal === k}">${esc(t(g))}</button>`).join('')}</div></fieldset>
       <fieldset class="rv-f"><legend>${T('What worked', 'Yang berhasil')}</legend>${v.worked.map((x, i) => bare(`w${i}`, T(`What worked, line ${i + 1}`, `Yang berhasil, baris ${i + 1}`), x, i ? '' : T('One thing we do again next time', 'Satu hal yang kita ulangi lain kali'))).join('')}</fieldset>
       <fieldset class="rv-f"><legend>${T('What changes', 'Yang diubah')}</legend>${v.change.map((c, i) => `<div class="rv-c">${bare(`c${i}`, T(`Change ${i + 1}`, `Perubahan ${i + 1}`), c.text, i ? '' : T('One thing we do differently', 'Satu hal yang kita ubah'))}
@@ -98,11 +113,11 @@ export function reviewUi({ S, esc, tag, banner, setMsg, render, meName, today, t
   // Every keystroke stays on this device until the review is saved.
   function onInput(el) {
     const f = el.closest?.('#rvForm'); if (!f) return false; const B = board(); if (!B) return true;
-    keep(reviewId(B.event.id, f.dataset.title), read(B, f.dataset.title)); return true;
+    S.rv.title = f.dataset.title; S.rv.edit = true; keepTyped(B, f.dataset.title); return true;
   }
   async function onClick(b) {
     const d = b.dataset;
-    if (d.rvTitle) { S.rv.title = d.rvTitle; S.rv.edit = false; render(); return true; }
+    if (d.rvTitle) { S.rv.title = d.rvTitle; S.rv.edit = false; S.rv.edit = false; render(); return true; }
     if (d.rvEdit) { S.rv.edit = true; render(); return true; }
     if (d.rvGoal) { const on = b.getAttribute('aria-pressed') !== 'true'; for (const x of document.querySelectorAll('#rvForm [data-rv-goal]')) { const me = on && x === b; x.classList.toggle('on', me); x.setAttribute('aria-pressed', String(me)); } onInput(b); return true; }
     if (d.rvUse) { const f = document.getElementById('rvForm'); const id = slug(f.dataset.title); const boxes = Array.from({ length: LINES }, (_, i) => document.getElementById(`rv-${id}-${d.rvUse}${i}`)); const text = d.text.slice(0, 240);
@@ -112,6 +127,8 @@ export function reviewUi({ S, esc, tag, banner, setMsg, render, meName, today, t
     if (d.rvSave) {
       const B = board(); const title = document.getElementById('rvForm').dataset.title; const id = reviewId(B.event.id, title);
       try {
+        // Saved by somebody else at this very moment: show both before anything is written.
+        const d0 = local(id); if (d0?.from) { const now = saved(rowOf(B, title)); if (!same(d0.from, now)) { keepTyped(B, title); render(); setMsg('rvMsg', T('A colleague has just saved this review too. Look at both, then save again.', 'Rekan baru saja menyimpan evaluasi ini juga. Lihat keduanya, lalu simpan lagi.'), 'err'); return true; } }
         const rec = reviewRecord(S.reviews.find((r) => r.id === id) || null, { ...read(B, title), by: meName(), done: d.rvSave === 'done' });
         await save(rec); if (stored()) keep(id, null); S.rv.title = title; S.rv.edit = false; render();
         setMsg('rvMsg', !stored() ? T('Saved on this device.', 'Tersimpan di perangkat ini.') : rec.status === 'done' ? T('Review saved.', 'Evaluasi tersimpan.') : T('Draft saved.', 'Draf tersimpan.'), 'ok');

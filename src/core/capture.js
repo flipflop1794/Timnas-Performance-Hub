@@ -359,7 +359,8 @@ export function confirmGame(edited, { reportId = '', date, partner, gameNo, by, 
     ourSide: edited.ourSide, mapSide, result: edited.result, durationS, score, players,
     ...(log ? { teamKills: headerKills(edited.teamKills, 'Team kills'), opponentTeamKills: headerKills(edited.opponentTeamKills, 'Opponent kills'), scanReview: edited.scanReview || null } : {}),
     draft: confirmedDraft, firstPick: log ? (log.pickOrder === 'FP' ? edited.ourSide : other) : draft?.firstPick || '',
-    ...(log ? { ...log, draftSource: 'scrim-log' } : {}), ...(hasMoments(moments) ? { moments } : {}),
+    ...(log ? { ...log, draftSource: 'scrim-log' } : {}), ...(hasMoments(moments) || (edited.fixed && edited.moments) ? { moments } : {}),   // a correction may also take them all away
+   
     source: base ? 'screenshot' : 'manual', captureIds, externalMatchId: String(externalMatchId || '').replace(/\D/g, '').slice(0, 20),
     corrections: base ? corrections(base, edited, defs) : [],
     origin: 'operational', createdAt: new Date().toISOString(),

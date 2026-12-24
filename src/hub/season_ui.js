@@ -6,6 +6,7 @@ import { SEA_EVENTS, seasonList, cancelledEvents, announced, nextEvent, daysUnti
 import { seasonEvent, withEvent, withoutEvent, withEntries, isBuiltIn, ENTRY } from '../core/season_edit.js';
 import { isExtra } from '../core/titles.js';
 import { niceDay } from '../core/dates.js';
+import { touched } from './touched.js';
 import { NATIONS_ID } from '../core/nations.js';
 
 export function seasonUi({ S, esc, tag, banner, setMsg, render, today, meName, canEdit, stored, when, teamTab, saveDoc }) {
@@ -116,7 +117,9 @@ export function seasonUi({ S, esc, tag, banner, setMsg, render, today, meName, c
     }
     if (d.snUndo) { try { await saveDoc(withoutEvent(doc(), d.snUndo)); S.sn.edit = null; render(); setMsg('snPMsg', T('Saved.', 'Tersimpan.'), 'ok'); } catch (x) { setMsg('snMsg', x.message, 'err'); } return true; }
     if (d.snEntries) {
-      const rows = Object.fromEntries(SEA_EVENTS.map((x) => [x.id, { state: el(`snE-${x.id}`)?.value || '', owner: el(`snO-${x.id}`)?.value || '' }]));
+      // Only what was changed here, on top of what the calendar holds now: a colleague may have filled in another event.
+      const now = doc().entries || {}; const rows = Object.fromEntries(SEA_EVENTS.map((x) => { const s = el(`snE-${x.id}`), o = el(`snO-${x.id}`); const r = now[x.id] || {};
+        return [x.id, { state: s && touched(s) ? s.value : r.state || '', owner: o && touched(o) ? o.value : r.owner || '' }]; }));
       const had = [...openTitles()];
       try {
         await saveDoc(withEntries(doc(), rows, { by: meName() })); render(); const now = openTitles().filter((x) => !had.includes(x));

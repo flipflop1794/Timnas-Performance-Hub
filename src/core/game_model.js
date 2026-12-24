@@ -4,7 +4,7 @@
 // Words used here: an "observation" is one game, map or match with its result and what is known about it; a "factor" is
 // something that happens in a game and can be practised.
 import { WORLD } from './model_world.js';
-import { momentsOf, momentValue, hasMoments } from './moments.js';
+import { momentsOf, momentValue, hasMoments, gameMoments, rowMoments } from './moments.js';
 import { rowKind, rowResult, placementPoints } from './comp_rows.js';
 import { latestGames } from './capture.js';
 import { localDay, shiftDay } from './dates.js';
@@ -39,9 +39,7 @@ export function observations(title, data = {}) {
   const kind = rowKind(title); const out = []; const reports = (data.reports || []).filter((r) => r.title === title && r.result);
   const notes = (data.notes || []).filter((n) => n.title === title); const levels = Object.fromEntries((data.partners || []).filter((p) => p.title === title).map((p) => [String(p.name).toLowerCase(), p.level]));
   const all = (data.games || []).filter((g) => g.title === title); const old = Object.fromEntries(all.map((g) => [g.id, g]));
-  const later = {}; for (const n of notes) if (n.kind === 'moments' && n.ref) later[n.ref] = { ...later[n.ref], ...n.moments };
-  // A corrected game has a new id: moments noted for the version before still belong to it.
-  const noted = (g) => { let m = {}; const seen = new Set(); for (let x = g; x && !seen.has(x.id); x = old[x.supersedes]) { seen.add(x.id); m = { ...(x.moments || {}), ...(later[x.id] || {}), ...m }; } return m; };
+  const noted = (g) => gameMoments(g, old, notes);
   const byReport = {}; for (const g of latestGames(all)) (byReport[g.reportId] ||= []).push(g);
   const base = (r, no) => {
     const level = r.partnerLevel || levels[String(r.partner).toLowerCase()] || '';
@@ -60,7 +58,7 @@ export function observations(title, data = {}) {
       }
     } else if (rows.length) {
       rows.forEach((x, i) => {
-        const id = `${r.id}#${i + 1}`; const o = { ...base(r, i + 1), id, m: { ...(x.m || {}), ...(later[id] || {}) }, map: x.map || '' };
+        const id = `${r.id}#${i + 1}`; const o = { ...base(r, i + 1), id, m: rowMoments(r, i + 1, notes), map: x.map || '' };
         if (kind === 'br') { out.push({ ...o, y: null, place: x.place, kills: x.kills, pts: x.pts ?? placementPoints(x.place) + x.kills }); return; }
         const res = rowResult(title, x); Object.assign(o, { y: res === 'win' ? 1 : res === 'loss' ? 0 : 0.5 });
         if (kind === 'moba') out.push({ ...o, side: sideOf(title, '', x.side) });

@@ -24,6 +24,10 @@ export function rosterUi({ S, esc, tag, setMsg, render, meName, today, canWrite,
     S.roster = { ...S.roster, [title]: names };
   }
 
+  // An applied change is done, and the roster counts as confirmed by whoever wrote it down. Left open, it would come back
+  // as a proposal after the next change and undo it.
+  async function applied(title, names, by = meName()) { await apply(title, names); await store(rosterCheck(recOf(title), { title, current: names, by })); }
+
   // Under the squad list of a team page.
   function line(title) {
     const squad = S.roster[title] || []; const st = rosterState(recOf(title), squad, today()); const write = canWrite(title);
@@ -54,10 +58,10 @@ export function rosterUi({ S, esc, tag, setMsg, render, meName, today, canWrite,
       if (d.rcOk) { await store(rosterCheck(recOf(title), { title, current, by: meName() })); render(); setMsg('rcMsg', T(`Thank you. The hub asks again in ${ROSTER_DAYS} days.`, `Terima kasih. Hub bertanya lagi dalam ${ROSTER_DAYS} hari.`), 'ok'); }
       if (d.rcSave) {
         const rec = rosterCheck(recOf(title), { title, current, names: document.getElementById('rcNames').value, by: meName() });
-        if (!rec.ok && canApply()) await apply(title, rec.names);
-        await store(rec); S.rosterEdit = null; render(); setMsg('rcMsg', rec.ok || canApply() ? T('Roster saved.', 'Roster tersimpan.') : T('Sent. The Head Coach sees it on My day.', 'Terkirim. Pelatih Kepala melihatnya di Hari saya.'), 'ok');
+        if (!rec.ok && canApply()) await applied(title, rec.names); else await store(rec);
+         S.rosterEdit = null; render(); setMsg('rcMsg', rec.ok || canApply() ? T('Roster saved.', 'Roster tersimpan.') : T('Sent. The Head Coach sees it on My day.', 'Terkirim. Pelatih Kepala melihatnya di Hari saya.'), 'ok');
       }
-      if (d.rcApply) { const rec = recOf(title); await apply(title, rec.names); render(); setMsg('rcMsg', T('Roster saved.', 'Roster tersimpan.'), 'ok'); }
+      if (d.rcApply) { const rec = recOf(title); await applied(title, rec.names, rec.by); render(); setMsg('rcMsg', T('Roster saved.', 'Roster tersimpan.'), 'ok'); }
     } catch (e) { setMsg('rcMsg', e.message, 'err'); }
     return true;
   }

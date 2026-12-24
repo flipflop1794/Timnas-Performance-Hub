@@ -2,6 +2,7 @@
 // Patterns tab (hub-computed facts + AI findings) and the player stat trail. The AI is reached only
 // through the website's platform hook (PLATFORM.ai), so the Claude-artifact build and the tests run
 // without it: every AI step has a by-hand path.
+import { gameMoments } from '../core/moments.js';
 import { dayAt } from '../core/dates.js';
 import { DATA } from './data.gen.js';
 import { heroIndex, gameOf, proposeGame, proposeDraft, confirmGame, blankGame, gameToProposal, mergeGames, heroesFromDraft, heroChoices, heroMemory, playerHeroes, findDuplicate, STAT_DEFS, SIDE_LABEL, MAP_SIDES, durationText, parseDuration, formatDurationInput, latestGames, gamesResult, extractionAccuracy, learnAliases } from '../core/capture.js';
@@ -770,7 +771,8 @@ export function captureUi(ctx) {
       const g = gamesOf(d.capFix.split('|')[0]).find((x) => x.id === d.capFix.split('|')[1]); if (!g) return true;
       const fid = sid(g.title); const s = st(fid);
       if (s.pending) { setMsg(`capMsg-${fid}`, 'Finish or discard the game you are checking first, then press Fix again.', 'err'); document.getElementById(`capMsg-${fid}`)?.scrollIntoView?.({ block: 'center' }); return true; }
-      s.pending = { base: gameToProposal(g), captureIds: [], draft: null, fromScreenshot: false, fix: { gameId: g.id, reportId: g.reportId, date: g.date, partner: g.partner, gameNo: g.gameNo, by: g.by } };
+      const all = S.games || []; const known = gameMoments(g, Object.fromEntries(all.map((x) => [x.id, x])), S.rivals);
+      s.pending = { base: gameToProposal({ ...g, ...(Object.keys(known).length ? { moments: known } : {}) }), captureIds: [], draft: null, fromScreenshot: false, fix: { gameId: g.id, reportId: g.reportId, date: g.date, partner: g.partner, gameNo: g.gameNo, by: g.by } };
       keep(fid); render();
       document.getElementById(`cg-${fid}-our`)?.closest('.capedit')?.scrollIntoView?.({ block: 'start' });
       return true;
@@ -780,7 +782,7 @@ export function captureUi(ctx) {
       try {
         const { edited, draft, matchId } = readEditor(title, fid, s.pending);
         const fx = s.pending.fix;
-        const rec = confirmGame(edited, { date: fx ? fx.date : (val(`rp-${fid}-date`) || localToday()), partner: fx ? fx.partner : val(`rp-${fid}-partner`), gameNo: fx ? fx.gameNo : s.ready.length + 1, by: fx ? fx.by : (val(`rp-${fid}-by`) || meName()),
+        const rec = confirmGame({ ...edited, fixed: !!fx }, { date: fx ? fx.date : (val(`rp-${fid}-date`) || localToday()), partner: fx ? fx.partner : val(`rp-${fid}-partner`), gameNo: fx ? fx.gameNo : s.ready.length + 1, by: fx ? fx.by : (val(`rp-${fid}-by`) || meName()),
           base: s.pending.fromScreenshot ? (s.pending.ai || s.pending.base) : null, captureIds: s.pending.captureIds || [], heroes: heroesFor(title), draft, externalMatchId: matchId, roster: rosterOf(title) });
         if (s.pending.localScan) rec.source = 'local-ocr';
         if (fx) {

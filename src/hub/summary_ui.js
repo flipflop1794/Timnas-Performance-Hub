@@ -1,6 +1,8 @@
 // V1.64 Home → Weekly summary: one A4 page for leadership. The Head Coach writes on the left what the page on the right
 // shows at once; the figures come from the week's records. Published pages keep the figures they were published with.
 // Printing gives exactly that page (index.html, @media print). Rules in src/core/week_summary.js; both languages here.
+import { catchUp } from '../core/catch_up.js';
+import { same } from '../core/merge3.js';
 import { LIMIT, TIGHT, attentionIdeas, briefOf, currentWeek, nextIdeas, resultText, summaryDue, summaryRecord, summaryText, weekFigures, weekList } from '../core/week_summary.js';
 import { summaryMaterial, briefFromAi } from '../core/coach_ai.js';
 import { daysUntil, nextEvent } from '../core/season.js';
@@ -18,10 +20,15 @@ export function summaryUi({ S, esc, tag, banner, setMsg, render, sid, today, tit
   const week = () => S.wsWeek || currentWeek(today()); const range = (w) => niceRange(shiftDay(w, -6), w, S.lang);
   const KEY = (w) => `hub-week:${w}`;
   const fromRecord = (r) => (r ? { ...EMPTY(), headline: r.headline?.text || '', lines: Object.fromEntries((r.titles || []).map((x) => [x.title, x.text])), attention: three(r.attention), nextWeek: three(r.nextWeek) } : EMPTY());
+  const words = (d) => ({ headline: d.headline, lines: { ...d.lines }, attention: [...d.attention], nextWeek: [...d.nextWeek] });
+  const start = (w) => { const d = fromRecord(briefOf(S.briefs, w)); d.from = words(d); return d; };
   // What is being written stays on this device until it is published.
   function draft(w) {
-    if (!S.wsDraft[w]) { let kept = null; try { kept = JSON.parse(localStorage.getItem(KEY(w)) || 'null'); } catch { /* no storage in this browser */ } S.wsDraft[w] = kept ? { ...EMPTY(), ...kept } : fromRecord(briefOf(S.briefs, w)); }
-    return S.wsDraft[w];
+    if (!S.wsDraft[w]) { let kept = null; try { kept = JSON.parse(localStorage.getItem(KEY(w)) || 'null'); } catch { /* no storage in this browser */ } S.wsDraft[w] = kept ? { ...EMPTY(), ...kept } : start(w); }
+    // Somebody published or changed this week while it was being written here: their lines join mine.
+    const d = S.wsDraft[w]; const now = words(fromRecord(briefOf(S.briefs, w))); d.from ||= now;
+    if (!same(d.from, now)) { const c = catchUp(d.from, words(d), now); const by = briefOf(S.briefs, w)?.publishedBy || ''; Object.assign(d, c.value, { from: now, clash: [...(d.clash || []), ...c.clashes.map((text) => ({ by, text }))] }); }
+    return d;
   }
   const keep = (w) => { try { localStorage.setItem(KEY(w), JSON.stringify(S.wsDraft[w])); } catch { /* no storage in this browser */ } };
   const forget = (w) => { delete S.wsDraft[w]; try { localStorage.removeItem(KEY(w)); } catch { /* no storage in this browser */ } };
@@ -57,6 +64,7 @@ export function summaryUi({ S, esc, tag, banner, setMsg, render, sid, today, tit
     const said = new Set([...d.attention, ...d.nextWeek]); const ideas = (k, xs) => { const left = xs.map((x) => T(x.en, x.id)).filter((t) => !said.has(t)); return left.length ? `<div class="ws-i">${left.map((t) => `<button type="button" class="chip" data-ws-use="${k}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''; };
     const st = state();
     return `<div class="panel ws-form"><div class="ph"><h2>${T('Write the page', 'Tulis halamannya')}</h2>${ai() ? `<button class="btn small" type="button" data-ws-ai="1">${T('First version with AI', 'Versi awal dengan AI')}</button>` : ''}</div>
+      ${d.clash?.length ? banner('info', `<div>${T('Written at the same time by a colleague. Take over what should stay:', 'Ditulis rekan pada saat yang sama. Ambil yang perlu dipakai:')}<ul class="plain">${d.clash.map((c) => `<li>${esc(c.text)}${c.by ? ` <span class="note">${esc(c.by)}</span>` : ''}</li>`).join('')}</ul></div>`) : ''}
       <label class="field" for="ws-h">${T('The week in one sentence', 'Minggu ini dalam satu kalimat')}<textarea id="ws-h" data-ws-in="h" rows="2" maxlength="${LIMIT.headline}">${esc(d.headline)}</textarea>${flag('h')}</label>
       <fieldset><legend>${T('Needs attention, at most three', 'Perlu perhatian, maksimal tiga')}</legend>${d.attention.map((v, i) => box(`a${i}`, v, LIMIT.item, '', ` aria-label="${esc(T(`Needs attention ${i + 1}`, `Perlu perhatian ${i + 1}`))}"`)).join('')}${ideas('a', attentionIdeas(st, figs, today()))}</fieldset>
       <fieldset><legend>${T('Next week, at most three', 'Minggu depan, maksimal tiga')}</legend>${d.nextWeek.map((v, i) => box(`n${i}`, v, LIMIT.item, '', ` aria-label="${esc(T(`Next week ${i + 1}`, `Minggu depan ${i + 1}`))}"`)).join('')}${ideas('n', nextIdeas(st, w, today()))}</fieldset>
@@ -89,7 +97,7 @@ export function summaryUi({ S, esc, tag, banner, setMsg, render, sid, today, tit
     : { get: () => d.lines[titles().find((t) => `l-${sid(t)}` === k)], set: (v) => { d.lines[titles().find((t) => `l-${sid(t)}` === k)] = v; } });
   // Each key press shows on the page beside it, without drawing everything again.
   function onInput(t) {
-    const k = t?.dataset?.wsIn; if (!k) return false; const w = week(); const d = draft(w); const v = t.value.replace(/\n/g, ' '); if (field(d, k).get() === v) return true;
+    const k = t?.dataset?.wsIn; if (!k) return false; const w = week(); const d = draft(w); S.wsEdit = w; const v = t.value.replace(/\n/g, ' '); if (field(d, k).get() === v) return true;
     field(d, k).set(v); if (d.flags[k]) { delete d.flags[k]; t.closest('.field')?.querySelector('.note')?.remove(); } keep(w);
     const out = document.querySelector(`[data-ws-out="${k}"]`); if (!out) return true; const s = v.trim();
     if (k === 'h') { out.textContent = s || T('No sentence about this week yet.', 'Belum ada kalimat tentang minggu ini.'); out.classList.toggle('none', !s); } else { out.textContent = s; (out.closest('.sh-l') || out).hidden = !s; out.closest('.sheet').classList.toggle('tight', tight(d)); const box = out.closest('[data-ws-box]'); if (box) box.hidden = ![...box.querySelectorAll('li')].some((x) => !x.hidden); }
@@ -99,7 +107,7 @@ export function summaryUi({ S, esc, tag, banner, setMsg, render, sid, today, tit
   async function onClick(t) {
     const b = t.dataset; const w = week();
     if (b.wsPrint) { window.print?.(); return true; }
-    if (b.wsEdit) { forget(w); S.wsEdit = w; render(); document.getElementById('ws-h')?.focus(); return true; }
+    if (b.wsEdit) { S.wsEdit = w; render(); document.getElementById('ws-h')?.focus(); return true; }
     if (b.wsStop) { forget(w); S.wsEdit = null; render(); return true; }
     if (b.wsUse) {
       const d = draft(w); const xs = d[b.wsUse === 'a' ? 'attention' : 'nextWeek']; const i = xs.findIndex((x) => !x.trim());
@@ -118,14 +126,16 @@ export function summaryUi({ S, esc, tag, banner, setMsg, render, sid, today, tit
       try {
         const asOf = w < today() ? w : today(); const st = state(); const focus = Object.fromEntries(await Promise.all(st.titles.map(async (t) => [t, await focusOf(t)])));
         const material = summaryMaterial({ ...st, wecMatches: st.matches, tags: S.wtags, focus }, asOf, nextEvent(asOf)); const out = await ai().call({ action: 'summary', title: '', material });
-        const r = briefFromAi(out.raw, material, meName()); const d = { ...EMPTY(), ai: true }; const put = (k, x) => { if (!x?.text) return; field(d, k).set(x.text); if (!x.ok) d.flags[k] = x.bad; };
+        const r = briefFromAi(out.raw, material, meName()); const before = draft(w); const d = { ...EMPTY(), ai: true, from: before.from, clash: before.clash }; const put = (k, x) => { if (!x?.text) return; field(d, k).set(x.text); if (!x.ok) d.flags[k] = x.bad; };
         put('h', r.headline); r.titles.forEach((x) => put(`l-${sid(x.title)}`, x)); r.attention.forEach((x, i) => put(`a${i}`, x)); r.nextWeek.forEach((x, i) => put(`n${i}`, x)); S.wsDraft[w] = d; keep(w); render();
         setMsg('wsMsg', T('Read it, change what is not right, then publish.', 'Baca, ubah yang tidak tepat, lalu terbitkan.'), 'ok');
       } catch (e) { setMsg('wsMsg', e.message, 'err'); }
       return true;
     }
     if (b.wsPublish) {
-      const d = draft(w); if (Object.keys(d.flags).length) { setMsg('wsMsg', T('Check the marked lines first: they hold a number that is not in the figures.', 'Periksa dulu baris yang ditandai: ada angka yang tidak ada di data.'), 'err'); return true; }
+      const seen = (S.wsDraft[w]?.clash || []).length; const d = draft(w);
+      if ((d.clash || []).length > seen) { keep(w); render(); setMsg('wsMsg', T('A colleague has just published this week too. Look at both, then publish again.', 'Rekan baru saja menerbitkan minggu ini juga. Lihat keduanya, lalu terbitkan lagi.'), 'err'); return true; }
+      if (Object.keys(d.flags).length) { setMsg('wsMsg', T('Check the marked lines first: they hold a number that is not in the figures.', 'Periksa dulu baris yang ditandai: ada angka yang tidak ada di data.'), 'err'); return true; }
       try {
         const rec = summaryRecord(briefOf(S.briefs, w), { weekEnding: w, headline: d.headline, lines: d.lines, attention: d.attention, nextWeek: d.nextWeek, figures: figures(w), by: meName(), ai: d.ai });
         if (S.db) await S.db.collection('leadership_briefs').doc(sid(rec.id)).set(rec);

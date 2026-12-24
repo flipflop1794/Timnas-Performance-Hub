@@ -105,7 +105,8 @@ import { rosterUi } from './roster_ui.js';
 import { newTeamUi } from './new_team_ui.js';
 import { loadUi } from './load_ui.js';
 import { momentsUi } from './moments_ui.js';
-import { momentsOf } from '../core/moments.js';
+import { touched } from './touched.js';
+import { momentsOf, rowMoments } from '../core/moments.js';
 import { weekUi } from './week_ui.js';
 import { summaryUi } from './summary_ui.js';
 import { backupUi } from './backup_ui.js';
@@ -1045,7 +1046,7 @@ function reportDraft(r) {
   return { date: r.date, time: r.time || '', by: r.by, partner: r.partner, level: r.partnerLevel || '', format: r.format || '', roster: r.roster || '', scrim: r.scrimId || '',
     won: pts ? '' : String(R.won ?? ''), lost: pts ? '' : String(R.lost ?? ''), drawn: pts ? '' : (R.drawn ? String(R.drawn) : ''), played: pts ? String(R.played ?? '') : '', points: pts ? String(R.points ?? '') : '',
     avg: pts && R.avgPlacement != null ? String(R.avgPlacement) : '', chicken: pts && R.wins ? String(R.wins) : '', focus: r.focus, progress: String(r.progress || ''), worked: r.worked || '', failed: r.failed || '',
-    min: String(r.minutes || ''), eff: String(r.effort || ''), detail: r.detail || '', players: r.playerNotes || '', adjust: r.adjust || '', vod: r.vod || '', fix: r.fixCheck || '', rows: JSON.stringify(r.rows || []), comp: r.comp || '', at: new Date().toISOString() };
+    min: String(r.minutes || ''), eff: String(r.effort || ''), detail: r.detail || '', players: r.playerNotes || '', adjust: r.adjust || '', vod: r.vod || '', fix: r.fixCheck || '', rows: JSON.stringify((r.rows || []).map((x, i) => { const m = rowMoments(r, i + 1, S.rivals); return Object.keys(m).length ? { ...x, m } : x; })), comp: r.comp || '', at: new Date().toISOString() };
 }
 // One day of the list in words: "1 session, 45 points in 5 matches, plan 4/5".
 function dayLine(d, spec) {
@@ -1708,7 +1709,7 @@ async function addDrill(title, block) {
   const next = up.find((x) => (x.blocks || []).length < MAX_BLOCKS);
   if (next) {
     const rec = { ...next, blocks: [...(next.blocks || []), ...sessionBlocks([block])], focus: next.focus || block.objective };
-    if (S.db) await S.db.collection('scrims').doc(rec.id).set(rec); else Object.assign(next, rec);
+    if (S.db) await S.db.collection('scrims').doc(rec.id).set(rec); S.scrims = S.scrims.map((x) => (x.id === rec.id ? rec : x));   // a second drill right after this one starts from here
     return L2(`In the session of ${day(next)}. It comes back in that scrim report: met or not met.`, `Masuk ke sesi ${day(next)}. Drill ini muncul lagi di laporan scrim-nya: tercapai atau belum.`);
   }
   const fid = sid(title); S.planBlocks = { ...(S.planBlocks || {}), [fid]: [...(S.planBlocks?.[fid] || []).filter((b) => b.name !== block.name), block].slice(-MAX_BLOCKS) }; S.planPrefill = { ...(S.planPrefill || {}), [title]: { focus: block.objective, drill: '' } };
@@ -2900,7 +2901,8 @@ function captureForms() {
   for (const el of m.querySelectorAll('input[id],select[id],textarea[id]')) {
     if (el.type === 'file' || (el.form === edit && edit && !dirty)) continue;
     // V1.29: an untouched report box takes its new value (e.g. filled from today's plan once the plan has loaded).
-    if (/^rp-/.test(el.id) && el.tagName !== 'SELECT' && el.type !== 'hidden' && el.value === el.defaultValue) continue;
+    // V1.65: the same for every field, so that a colleague's change is not put back by a page that stood open.
+    if (!touched(el) && !(/^rp-/.test(el.id) && el.tagName === 'SELECT')) continue;
     vals[el.id] = el.type === 'checkbox' || el.type === 'radio' ? { c: el.checked } : { v: el.value };
   }
   const a = document.activeElement;
@@ -3887,7 +3889,7 @@ async function onClick(e) {
   if (id === 'wRSave') {
     const list = val('wR').split(',').map((x) => x.trim()).filter(Boolean);
     S.roster = { ...S.roster, [S.wellTitle]: list };
-    if (S.db) { try { await S.db.doc('config/roster').set({ roster: S.roster }); } catch (err) { return setMsg('wRMsg', `Not saved (${err.code || err.message}).`, 'err'); } }
+    if (S.db) { try { await S.db.doc('config/roster').set({ roster: { [S.wellTitle]: list } }); } catch (err) { return setMsg('wRMsg', `Not saved (${err.code || err.message}).`, 'err'); } }
     render();
   }
   if (id === 'ciSave') {

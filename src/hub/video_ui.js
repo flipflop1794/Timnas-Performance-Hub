@@ -3,7 +3,7 @@
 // in both languages here.
 import { clock, videoAt, readStarts, readTimes, gameVideo, ownVideos } from '../core/video.js';
 import { videosOf, videoOf, clipOf, clipsFor, clipsOf, knownAt } from '../core/clips.js';
-import { momentsOf, momentBy, optionLabel } from '../core/moments.js';
+import { momentsOf, momentBy, optionLabel, gameMoments, rowMoments } from '../core/moments.js';
 import { rowKind } from '../core/comp_rows.js';
 import * as X from '../core/model_text.js';
 import { niceDay } from '../core/dates.js';
@@ -60,7 +60,7 @@ export function videoUi(ctx) {
   // ---------------------------------------------------------------- the form under a saved report
   const count = (r, games) => Math.min(9, Math.max(games.length, (r.rows || []).length, r.result?.mode === 'points' ? r.result.played || 0 : (r.result?.won || 0) + (r.result?.lost || 0) + (r.result?.drawn || 0)));
   const asked = (title) => momentsOf(title).filter((d) => d.kind !== 'count' && !knownAt(title, d.k));   // the minute of the others follows from the start of the game
-  const gamesOf = (r) => (S.games || []).filter((g) => g.reportId === r.id); const momentsIn = (r, no, games) => ({ ...((r.rows || [])[no - 1]?.m || {}), ...(games.filter((g) => g.gameNo === no).at(-1)?.moments || {}), ...((S.rivals || []).filter((n) => n.kind === 'moments' && (n.ref === `${r.id}#${no}` || games.some((g) => g.gameNo === no && g.id === n.ref))).reduce((a, n) => ({ ...a, ...n.moments }), {})) });
+  const gamesOf = (r) => (S.games || []).filter((g) => g.reportId === r.id); const momentsIn = (r, no, games) => { const g = games.filter((x) => x.gameNo === no).at(-1); return { ...rowMoments(r, no, S.rivals || []), ...(g ? gameMoments(g, Object.fromEntries((S.games || []).map((x) => [x.id, x])), S.rivals || []) : {}) }; };
   function onReport(r) {
     if (S.mode === 'demo') return ''; const games = gamesOf(r); const n = count(r, games); if (!n) return ''; const V = videos(r.title); const have = Array.from({ length: n }, (_, i) => { const v = V.get(`${r.id}#${i + 1}`); return v || null; }); const known = have.filter(Boolean).length; const can = ctx.canWrite(r.title); if (!known && !can) return '';
     const id = `vd-${sid(r.id)}`; const U = unit(r.title); const one = U.toLowerCase(); let last = '';

@@ -80,6 +80,17 @@ export function momentValue(def, v) {
   return null;
 }
 
+export const notedFor = (ref, notes = [], since = '') => notes.filter((n) => n.kind === 'moments' && n.ref === ref && String(n.at || '') > since).reduce((a, n) => ({ ...a, ...n.moments }), {});
+// Row `no` of a report without saved games. Correcting a report takes the moments noted so far into its rows, so older
+// notes no longer count: a row may have been removed, and "game 2" is then another game.
+export const rowMoments = (r, no, notes) => ({ ...((r.rows || [])[no - 1]?.m || {}), ...notedFor(`${r.id}#${no}`, notes, r.editedAt || '') });
+// A saved game. A corrected game has a new id: what was noted for the version before still belongs to it, unless the
+// correction says itself which moments there were.
+export function gameMoments(g, byId, notes) {
+  let m = {}; const seen = new Set();
+  for (let x = g; x && !seen.has(x.id); x = byId[x.supersedes]) { seen.add(x.id); m = { ...(x.moments || {}), ...notedFor(x.id, notes), ...m }; if (x.moments) break; }
+  return m;
+}
 // Moments noted later for a game that is already saved (kept with the scouting records, kind "moments"), or for an
 // opponent's match (kind "rival_game"). The newest answer per moment wins.
 export function momentNote({ title, ref, moments, by }, now = new Date()) {
