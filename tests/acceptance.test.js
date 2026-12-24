@@ -69,6 +69,9 @@ test('AC1 synthetic data is blocked from every operational path', async () => {
   h.d.getElementById('lMatches').value = rd('data/pubgm/demo_matches.csv');
   await h.click(h.d.getElementById('lSave'));
   assert.match(h.d.getElementById('lMsg').textContent, /SYNTHETIC/);
+  // V1.65: new data that redraws the page at that moment does not take the message away.
+  await h.db.doc('scrims/s1').set({ id: 's1', title: 'MLBB', date: '2026-12-01', status: 'done', origin: 'operational' }); await new Promise((r) => setTimeout(r, 40));
+  assert.match(h.d.getElementById('lMsg').textContent, /SYNTHETIC/);
   assert.equal([...h.db.store.keys()].filter((k) => k.startsWith('pubgm_logs/')).length, 0, 'nothing saved');
 });
 

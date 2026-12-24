@@ -3024,7 +3024,7 @@ function restoreMsgs() {
   for (const [id, m] of MSGS) {
     const el = document.getElementById(id);
     if (Date.now() - m.at > (/\berr\b/.test(m.cls) ? 60000 : 8000)) MSGS.delete(id);
-    else if (el && !el.textContent) { el.textContent = m.text; el.className = m.cls; }
+    else if (el && !el.textContent) { if (m.html) el.innerHTML = m.html; else el.textContent = m.text; el.className = m.cls; }
   }
 }
 const val = (id) => document.getElementById(id)?.value ?? '';
@@ -3279,7 +3279,7 @@ async function onClick(e) {
   if (id === 'lSave') {
     const { rows, fights, errs } = checkPubgmImport(val('lMatches').trim(), val('lFights').trim());
     const box = document.getElementById('lMsg');
-    if (errs.length) { box.className = 'msg err'; box.innerHTML = `<b>${esc(msgText('', `${errs.length} problem(s), nothing saved:`))}</b><ul class="plain">${errs.slice(0, 8).map((x) => `<li>${esc(msgText('', x))}</li>`).join('')}</ul>`; return; }
+    if (errs.length) { box.className = 'msg err'; box.innerHTML = `<b>${esc(msgText('', `${errs.length} problem(s), nothing saved:`))}</b><ul class="plain">${errs.slice(0, 8).map((x) => `<li>${esc(msgText('', x))}</li>`).join('')}</ul>`; MSGS.set('lMsg', { html: box.innerHTML, cls: box.className, at: Date.now() }); return; }
     const mr = tagOrigin(rows, 'operational'), fr = tagOrigin(fights, 'operational');
     if (S.db) {
       try { if (mr.length) await S.db.collection('pubgm_logs').add({ kind: 'matches', origin: 'operational', rows: mr, at: new Date().toISOString() }); if (fr.length) await S.db.collection('pubgm_logs').add({ kind: 'fights', origin: 'operational', rows: fr, at: new Date().toISOString() }); }
