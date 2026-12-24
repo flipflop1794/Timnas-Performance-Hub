@@ -60,3 +60,15 @@ test('a queue of scouting notes that was not sent holds the sign-out and goes wi
   const B = make(); const D = device(B, boss); const p = await D.open('#tour-scout', en, NOW); p.line(false); await sleep(60); p.set('scX', 'offline note'); await p.click('#scSave'); await sleep(100);
   await p.click('#signOutBtn'); assert.match(p.net(), /not sent yet/); p.close();
 });
+test('correcting an old report sets a half-typed new one aside and brings it back', async () => {
+  const B = make(); const r = { id: 'RP-1', title: 'MLBB', date: '2026-12-23', partner: 'Mitra Lama', by: 'Coach Contoh', worked: 'old text', failed: 'old', adjust: 'x', nextAdjust: 'x', result: { mode: 'wl', won: 1, lost: 1, drawn: 0 }, planned: '', context: {}, checks: [], ratings: {}, scrimId: '', filledFrom: '', factors: [], origin: 'operational', at: '2026-12-23T10:00:00Z' };
+  B.tables.scrim_reports.push({ id: r.id, title: r.title, data: r, created_by: 'u-c', created_at: r.at, updated_by: 'u-c', updated_at: r.at });
+  const p = await device(B, coach).open('#mlbb-reports', en, NOW); await p.until(() => p.d.querySelector('[data-rp-edit]')); p.set('rp-MLBB-failed', 'new and half typed');
+  await p.click('[data-rp-edit="RP-1"]'); await sleep(120); assert.notEqual(val(p, 'rp-MLBB-failed'), 'new and half typed'); await p.click('[data-rp-editx]'); assert.equal(val(p, 'rp-MLBB-failed'), 'new and half typed'); p.close();
+});
+test('ticking the match checklist leaves a typed result alone', async () => {
+  const B = make(); const m = { id: 'WM-1', title: 'MLBB', event: 'sea-games-2027', date: '2026-12-24', time: '13:00', stage: '', opponent: 'Malaysia', format: 'Bo3', done: {}, games: [], result: null, origin: 'operational' };
+  B.tables.wec_matches.push({ id: m.id, title: m.title, data: m, created_by: 'u-h', created_at: NOW, updated_by: 'u-h', updated_at: NOW });
+  const p = await device(B, boss).open('#tour-runbook', en, NOW); p.set('tourT', 'MLBB'); await sleep(80); p.set('wmE', 'sea-games-2027'); assert.ok(await p.until(() => p.d.getElementById('wrS-WM-1'))); p.set('wrS-WM-1', '2-1'); await p.click('[data-tick]'); await sleep(150);
+  assert.equal(val(p, 'wrS-WM-1'), '2-1'); assert.equal(p.d.querySelector('[data-tick]').getAttribute('aria-pressed'), 'true'); p.close();
+});

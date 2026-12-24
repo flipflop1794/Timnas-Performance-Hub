@@ -1296,6 +1296,7 @@ function storeDraft(fid, d) {
   rpDrafts[fid] = d;
   try { if (Object.keys(d).some((k) => k !== 'at' && d[k] !== '')) localStorage.setItem(`hub-rp-draft-${fid}`, JSON.stringify(d)); else localStorage.removeItem(`hub-rp-draft-${fid}`); } catch { /* per-device convenience only */ }
 }
+const draftBack = (fid) => { storeDraft(fid, S.rpAside?.[fid] || {}); if (S.rpAside) delete S.rpAside[fid]; };
 function draftField(el) {
   const m = el?.id?.match(RP_RE); if (!m) return;
   const d = { ...rpDraft(m[1]), [m[2]]: el.value, at: new Date().toISOString() }; storeDraft(m[1], d);
@@ -2017,6 +2018,7 @@ V['pubgm-sim'] = () => {
 
 // Staff: coaching cycle
 const opt = (arr, sel) => arr.map((x) => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
+const firstOpen = () => S.cycle.find((x) => x.status === 'proposed')?.id;   // one review form stands open; the others open with a tap
 function cycleCard(o) {
   const changed = changedSince(o.rules, S.rules);
   const t = trail(o);
@@ -2029,7 +2031,7 @@ function cycleCard(o) {
       <dt>Drill</dt><dd>${esc(o.objective.drill)}</dd><dt>Success</dt><dd>${esc(o.objective.success)}</dd><dt>Next step</dt><dd><b>${esc(nextStep(o, S.rules))}</b></dd></dl>
     ${o.reviews.length ? `<div class="h3">Reviews</div><ul class="plain">${o.reviews.map((r) => `<li><b>${esc(r.decision)}</b> by ${esc(r.reviewer)}, ${esc(fmtWib(r.at))}${r.reason ? ` — ${esc(r.reason)}` : ''}</li>`).join('')}</ul>` : ''}
     ${t.length ? `<div class="h3">Sessions → decisions</div><ul class="plain">${t.map(({ session: s, decision: d }) => `<li><b>${esc(s.id)}</b> ${esc(s.date)} · ${esc(s.owner)} · ${esc(s.execution)} · result <b>${esc(s.result)}</b>${s.measure ? ` (${esc(s.measure)})` : ''}${s.context?.opponent ? ` · vs ${esc(s.context.opponent)}` : ''}${d ? ` → <b>${esc(d.decision)}</b> by ${esc(d.by)}: ${esc(d.reason)}` : ' → <i>no decision yet</i>'}</li>`).join('')}</ul>` : ''}
-    ${open ? `<div class="acts">${CAN_APPROVE ? `<details ${o.status === 'proposed' ? 'open' : ''}><summary class="btn">Review</summary><div class="form">
+    ${open ? `<div class="acts">${CAN_APPROVE ? `<details ${o.id === firstOpen() ? 'open' : ''}><summary class="btn">Review</summary><div class="form">
       <label class="field" for="rv-d-${o.id}">Decision<select id="rv-d-${o.id}">${opt(REVIEW)}</select></label>${HUB_USER ? `<label class="field" for="rv-n-${o.id}">Reviewer<input type="text" id="rv-n-${o.id}" value="${esc(HUB_USER.name)}" readonly></label>` : `<label class="field" for="rv-n-${o.id}">Reviewer<input type="text" id="rv-n-${o.id}" list="rv-l-${o.id}" value="${esc(STAFF.find((x) => x.id === S.me)?.name || '')}"></label><datalist id="rv-l-${o.id}">${reviewersFor(o.title).map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>`}
       <label class="field" for="rv-r-${o.id}">Reason (required to modify or reject)<input type="text" id="rv-r-${o.id}"></label></div>
       <div class="form"><label class="field" for="rv-dr-${o.id}">Changed drill (if modifying)<input type="text" id="rv-dr-${o.id}"></label><label class="field" for="rv-s-${o.id}">Changed success criterion<input type="text" id="rv-s-${o.id}"></label></div>
@@ -2165,16 +2167,21 @@ V['staff-measure'] = () => {
 const screenName = (id) => { const g = TITLES.find((x) => x.tabs.some(([k]) => k === id)); const tab = g?.tabs.find(([k]) => k === id); return tab ? `<span>${esc(g.label)}</span>: <span>${esc(tab[1])}</span>` : esc(id); };
 V['staff-rules'] = () => {
   const r = rule('pubgm-scoring');
+  // The shipped event formats are those of WEC 2026 (15-20 Dec): after it they stand folded until somebody enters the next one.
+  const past = (x) => /-format$/.test(x.id) && !x.history?.length && today() > '2026-12-20';
+  const row = (x) => `<tr><td><b>${esc(x.label)}</b><br><span class="note">${esc(x.title)}</span></td><td>${esc(x.version)}</td><td>${tag(x.status === 'confirmed' ? 'c-Verified' : x.status === 'blocked' ? 'c-Blocked' : 'c-Low', x.status)}</td>
+    <td><details><summary>Source and pages</summary><p class="note">${esc(x.source)}${x.history?.length ? `<br>Last change: ${esc(x.history.at(-1).by)}, ${esc(dayAt(x.history.at(-1).at))} — ${esc(x.history.at(-1).reason)}` : ''}</p><p class="note">${x.affects.map((a) => screenName(a)).join(', ')}</p></details></td></tr>`;
+  const table = (xs) => `<div class="tw"><table class="text"><thead><tr><th>Rule</th><th>Version</th><th>Status</th><th style="width:34%">Details</th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table></div>`;
   return `<div class="panel"><div class="lead">Rules &amp; decisions</div><p>Every analysis names the rules it depends on. Changing a profile flags the affected views and every objective proposed under the old version.</p>
     ${S.lastFlag ? banner('synth', `<div><b>Changed:</b> ${esc(S.lastFlag.label)}. Affected views: ${S.lastFlag.affected.map(screenName).join(', ')}. Objectives flagged: ${S.lastFlag.objs}.</div>`) : ''}
-    <div class="tw"><table class="text"><thead><tr><th>Rule</th><th>Version</th><th>Status</th><th>Source</th><th>Affects</th></tr></thead><tbody>
-    ${S.rules.map((x) => `<tr><td><b>${esc(x.label)}</b><br><span class="note">${esc(x.title)}</span></td><td>${esc(x.version)}</td><td>${tag(x.status === 'confirmed' ? 'c-Verified' : x.status === 'blocked' ? 'c-Blocked' : 'c-Low', x.status)}</td><td class="note">${esc(x.source)}${x.history?.length ? `<br>Last change: ${esc(x.history.at(-1).by)}, ${esc(dayAt(x.history.at(-1).at))} — ${esc(x.history.at(-1).reason)}` : ''}</td><td class="note">${x.affects.map((a) => `<div>${screenName(a)}</div>`).join('')}</td></tr>`).join('')}</tbody></table></div></div>
+    ${table(S.rules.filter((x) => !past(x)))}
+    ${S.rules.some(past) ? `<details class="more"><summary data-no-tr>${esc(L2(`Formats of WEC 2026, which is over (${S.rules.filter(past).length})`, `Format WEC 2026 yang sudah selesai (${S.rules.filter(past).length})`))}</summary><p class="note" data-no-tr>${esc(L2('Once the format of the next event is published, enter it below: it then moves up into the list.', 'Begitu format event berikutnya terbit, isi di bawah: aturannya lalu naik ke daftar.'))}</p>${table(S.rules.filter(past))}</details>` : ''}</div>
   <div class="panel"><h2>Update a rule</h2><div class="form">
     <label class="field" for="ruId">Rule<select id="ruId">${S.rules.map((x) => `<option value="${esc(x.id)}">${esc(x.label)} (${esc(x.title)})</option>`).join('')}</select></label>
     <label class="field" for="ruVer">New version<input type="text" id="ruVer" placeholder="e.g. rulebook v2"></label>
     <label class="field" for="ruSt">Status<select id="ruSt">${opt(['confirmed', 'provisional', 'unverified', 'blocked'])}</select></label>
-    <label class="field" for="ruBy">Changed by<input type="text" id="ruBy"></label><label class="field" for="ruWhy">Source / reason<input type="text" id="ruWhy"></label></div>
-    <div class="form"><label class="field" for="ruTable">PUBGM placement points 1–16 (scoring rule only)<input type="text" id="ruTable" value="${esc(r.table.join(','))}"></label><label class="field" for="ruElim">Points per elimination<input type="number" id="ruElim" value="${r.perElim}"></label></div>
+    <label class="field" for="ruBy">Changed by<input type="text" id="ruBy" value="${esc(HUB_USER?.name || '')}"${HUB_USER ? ' readonly' : ''}></label><label class="field" for="ruWhy">Source / reason<input type="text" id="ruWhy"></label></div>
+    <details class="more"><summary>PUBG Mobile points</summary><div class="form"><label class="field" for="ruTable">PUBGM placement points 1–16 (scoring rule only)<input type="text" id="ruTable" value="${esc(r.table.join(','))}"></label><label class="field" for="ruElim">Points per elimination<input type="number" id="ruElim" value="${r.perElim}"></label></div></details>
     <div class="toolbar"><button class="btn primary" type="button" id="ruSave">Save rule change</button><span class="msg" id="ruMsg"></span></div></div>
   <div class="panel"><h2>Decisions that need people</h2><ul class="plain">
     <li>Dota 2 draft rules, patch and series length of the next event — PB ESI intl. relations</li><li>PUBG Mobile scoring table and substitute rule of the next event — PB ESI intl. relations</li>
@@ -2264,7 +2271,7 @@ function scState() {
   const me = STAFF.find((x) => x.id === S.me) || STAFF[0];
   const mine = (me.id === 'aufa' || me.id === 'user' ? me.focus : WEC_TITLES.map((t) => t.id)).filter((t) => fieldsOf(t).length);
   S.sc ||= {};
-  if (!fieldsOf(S.sc.title).length) S.sc.title = mine[0] || 'MLBB';
+  if (!fieldsOf(S.sc.title).length) S.sc.title = mine.includes(soonTitle()) ? soonTitle() : mine[0] || 'MLBB';
   const field = fieldOf(S.sc.title, S.rivals).all;
   if (!field.includes(S.sc.nation)) S.sc.nation = field[0];
   if (!liveSpec(S.sc.title).types.includes(S.sc.type)) S.sc.type = 'strategy';
@@ -2308,14 +2315,14 @@ V['tour-scout'] = () => {
       ${sd.dropped ? `<p class="note">${sd.dropped} line(s) left out: a number or source not in the log.</p>` : ''}${feedbackBar('scout_day', `${title}|${t0}`, title)}` : ''}</div>` : '';
   return `<div class="panel"><div class="lead">Live <em>scouting</em></div>
     <p class="note">While you watch an opponent: one tap for what you saw, one line, save. It is kept on this phone first and synced when the connection allows, so it keeps working on weak venue internet once the page is open.</p>
-    <div class="form">
+    <div class="form pairs">
       <label class="field" for="scT">Title<select id="scT">${mine.map((x) => `<option ${x === title ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
       <label class="field" for="scN">Opponent<select id="scN">${nationOpts(title, nation)}</select></label>
       <label class="field" for="scM">Match (optional)<select id="scM"><option value="">—</option>${matches.map((m) => `<option value="${esc(m.id)}" ${m.id === S.sc.matchId ? 'selected' : ''}>${esc(`${m.date} vs ${m.opponent}${m.stage ? ` · ${m.stage}` : ''}`)}</option>`).join('')}</select></label>
-      <label class="field wide" for="scW">Which match you are watching<input type="text" id="scW" value="${esc(S.sc.watch || '')}" placeholder="e.g. Malaysia vs Myanmar, game 2"></label></div>
+      <label class="field wide" for="scW">Watching now<input type="text" id="scW" value="${esc(S.sc.watch || '')}" placeholder="e.g. Malaysia vs Myanmar, game 2"></label></div>
     <div class="drseg" role="group" aria-label="What you saw">${kit.types.map((x) => `<button type="button" data-sc-type="${x}" aria-pressed="${x === type}">${esc(x)}</button>`).join('')}</div>
     <input type="hidden" id="scY" value="${esc(type)}">
-    <div class="form">
+    <div class="form pairs">
       <label class="field" for="scH">${kit.what}<input type="text" id="scH" list="scHeroes" autocomplete="off"></label>
       <label class="field" for="scP">Player<input type="text" id="scP" list="scPlayers" autocomplete="off"></label>
       <label class="field" for="scQ">Phase<select id="scQ"><option value="">—</option>${kit.phases.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>
@@ -2334,9 +2341,9 @@ V['tour-scout'] = () => {
     <div class="toolbar"><button class="btn small" type="button" data-nation="${esc(nation)}">Nation profile</button></div></div>
   <div class="panel"><h2>Pre-match brief — Indonesia vs ${esc(nation)}${match ? ` · ${esc(match.date)}` : ''}</h2>
     <p class="note">One page for the players. Counts come from the live log (${P.totalN} entr${P.totalN === 1 ? 'y' : 'ies'}, ${P.todayN} today). The key points start as suggestions: edit them, then approve. Nothing is shared before a coach approves.</p>
-    <div class="cols">${picks || P.likely.length ? `<div><div class="h3">Likely picks / bans</div>${P.likely.length ? `<ul class="plain">${P.likely.map((x) => `<li>${esc(x.text)} <span class="note">(${x.n}×)</span></li>`).join('')}</ul>` : '<p class="note">None logged yet.</p>'}</div>` : ''}
+    ${P.likely.length + P.tendencies.length + P.threats.length ? `<div class="cols">${picks || P.likely.length ? `<div><div class="h3">Likely picks / bans</div>${P.likely.length ? `<ul class="plain">${P.likely.map((x) => `<li>${esc(x.text)} <span class="note">(${x.n}×)</span></li>`).join('')}</ul>` : '<p class="note">None logged yet.</p>'}</div>` : ''}
       <div><div class="h3">Tendencies</div>${P.tendencies.length ? `<ul class="plain">${P.tendencies.map((x) => `<li>${esc(x.text)} <span class="note">(${x.n}×${x.today ? ', seen today' : ''})</span></li>`).join('')}</ul>` : '<p class="note">None logged yet.</p>'}</div>
-      <div><div class="h3">Threats</div>${P.threats.length ? `<ul class="plain">${P.threats.map((x) => `<li>${esc(x.text)} <span class="note">(${x.n}×)</span></li>`).join('')}</ul>` : '<p class="note">None logged yet.</p>'}</div></div>
+      <div><div class="h3">Threats</div>${P.threats.length ? `<ul class="plain">${P.threats.map((x) => `<li>${esc(x.text)} <span class="note">(${x.n}×)</span></li>`).join('')}</ul>` : '<p class="note">None logged yet.</p>'}</div></div>` : ''}
     ${brainAiOn() && !ok ? `<div class="toolbar"><button class="btn" type="button" id="scAI">${aiPm ? 'Draft again (AI)' : 'Draft with AI'}</button><span class="msg" id="scAIMsg" role="status"></span></div>` : ''}${aiBlock}
     <div class="h3">3 key points for the players</div>
     ${[0, 1, 2].map((i) => `<label class="field" for="scK${i}">Point ${i + 1}<input type="text" id="scK${i}" maxlength="${POINT_MAX}" value="${esc(pts[i] || '')}"></label>`).join('')}
@@ -3708,11 +3715,12 @@ async function onClick(e) {
   if (t.dataset.rpClear) { storeDraft(t.dataset.rpClear, {}); render(); return; }
   if (t.dataset.rpEdit) {
     const r = S.reports.find((x) => x.id === t.dataset.rpEdit); if (!r) return;
-    const fid = sid(r.title); (S.rpEdit ||= {})[fid] = { ...r, momentsIn: [...new Set([...(r.momentsIn || []), ...notesOf(r.id, S.rivals)])] }; storeDraft(fid, reportDraft(r));
+    // A report that was half typed is set aside while an old one is corrected, and comes back afterwards.
+    const fid = sid(r.title); if (!S.rpEdit?.[fid]) (S.rpAside ||= {})[fid] = rpDraft(fid); (S.rpEdit ||= {})[fid] = { ...r, momentsIn: [...new Set([...(r.momentsIn || []), ...notesOf(r.id, S.rivals)])] }; storeDraft(fid, reportDraft(r));
     if (location.hash !== `#${REPORT_TAB[r.title]}`) location.hash = REPORT_TAB[r.title]; else render();
     setTimeout(() => document.getElementById(`rpForm-${fid}`)?.scrollIntoView?.({ block: 'start' }), 80); return;
   }
-  if (t.dataset.rpEditx) { delete S.rpEdit?.[t.dataset.rpEditx]; storeDraft(t.dataset.rpEditx, {}); render(); return; }
+  if (t.dataset.rpEditx) { delete S.rpEdit?.[t.dataset.rpEditx]; draftBack(t.dataset.rpEditx); render(); return; }
   if (t.dataset.rpHist) { S.rpHistFor = t.dataset.rpHist; await loadRpHist(true); render(); return; }
   if (t.dataset.rpHistx) { S.rpHistFor = ''; render(); return; }
   if (t.dataset.compTitle) { S.compTitle = t.dataset.compTitle; render(); return; }
@@ -3751,7 +3759,7 @@ async function onClick(e) {
         if (S.db) await S.db.collection('scrim_reports').doc(r.id).set({ ...r, _edit: true });
         else { (S.rpHist ||= []).push({ record_id: r.id, at: r.editedAt, editor_name: HUB_USER?.name || meName(), before: ed, after: r }); }
         const i = S.reports.findIndex((x) => x.id === r.id); if (i >= 0) S.reports[i] = r;
-        delete S.rpEdit[fid]; storeDraft(fid, {}); await loadRpHist(true);
+        delete S.rpEdit[fid]; draftBack(fid); await loadRpHist(true);
         (S.rpDone ||= {})[fid] = { text: 'Changes saved. The old version is in the edit history.', at: Date.now() };
         render(); setMsg(`rpMsg-${fid}`, S.rpDone[fid].text, 'ok');
         return;

@@ -99,9 +99,8 @@ export function pelatnasUi(ctx) {
     return `${campPanel()}
       <div class="panel"><h2>Player availability</h2>
         <p>${total.answered} of ${total.players} players have answered.</p>
-        <div class="tw"><table class="text"><thead><tr><th>Title</th><th class="n">Players</th><th class="n">All of it</th><th class="n">Part</th><th class="n">Not available</th><th>Still to answer</th></tr></thead><tbody>
-        ${sum.map((r) => `<tr><td><button type="button" class="linkish" data-pl-title="${esc(r.title)}">${esc(r.title)}</button></td><td class="n">${r.players}</td><td class="n">${r.full}</td><td class="n">${r.part}</td><td class="n">${r.none}</td><td>${r.open.length ? esc(r.open.join(', ')) : tag('c-High', 'all answered')}</td></tr>`).join('')}
-        </tbody></table></div></div>
+        <ul class="plain rows avl" data-no-tr>${sum.map((r) => { const n = [[r.full, 'all of it', 'seluruhnya'], [r.part, 'part of it', 'sebagian'], [r.none, 'not available', 'tidak bisa']].filter(([k]) => k).map(([k, en, id]) => `${k} ${S.lang === 'id' ? id : en}`).join(', ');
+    return `<li><button type="button" class="linkish r-n" data-pl-title="${esc(r.title)}">${esc(r.title)}</button><div class="r-m">${n}${r.open.length ? `<span class="note">${S.lang === 'id' ? 'Belum menjawab' : 'Still to answer'}: ${esc(r.open.join(', '))}</span>` : ''}</div>${r.open.length ? '' : tag('c-High', S.lang === 'id' ? 'lengkap' : 'complete')}</li>`; }).join('')}</ul></div>
       <div class="panel"><h2>Ask the players</h2>
         <p class="note">A ready message for WhatsApp. It asks for dates and a reason category only.</p>
         <div class="toolbar"><div class="drseg" role="group" aria-label="Language"><button type="button" aria-pressed="${S.pl.msgLang === 'id'}" data-pl-msglang="id">Bahasa Indonesia</button><button type="button" aria-pressed="${S.pl.msgLang === 'en'}" data-pl-msglang="en">English</button></div>
@@ -118,7 +117,7 @@ export function pelatnasUi(ctx) {
     const conf = S.pl.conflicts[key] || a?.conflicts || [];
     return `<div class="panel"><h2>Record an answer — ${esc(title)}</h2>
       <div class="drseg" role="tablist">${players.map((p) => { const st = availOf(title, p)?.status || 'Not asked yet'; return `<button type="button" role="tab" aria-selected="${p === who}" data-pl-player="${esc(`${title}|${p}`)}">${esc(p)} ${P.AVAIL_OPEN.has(st) ? '·' : '✓'}</button>`; }).join('')}</div>
-      <div class="grid3">
+      <div class="grid3 dts">
         <label class="field">Status<select id="plStatus">${P.AVAIL_STATUS.map((s) => `<option ${(a?.status || 'Not asked yet') === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
         <label class="field">Available from<input type="date" id="plFrom" value="${esc(a?.from || '')}"></label>
         <label class="field">Available to<input type="date" id="plTo" value="${esc(a?.to || '')}"></label>
@@ -126,7 +125,7 @@ export function pelatnasUi(ctx) {
       </div>
       <div class="h3">Dates not possible</div>
       ${conf.length ? `<ul class="plain">${conf.map((c, i) => `<li>${esc(c.from)} to ${esc(c.to)} · ${esc(c.reason)} <button type="button" class="btn small" data-pl-delconf="${esc(`${key}|${i}`)}">Remove</button></li>`).join('')}</ul>` : '<p class="note">None recorded.</p>'}
-      <div class="grid3"><label class="field">From<input type="date" id="plCFrom"></label><label class="field">To<input type="date" id="plCTo"></label>
+      <div class="grid3 dts"><label class="field">From<input type="date" id="plCFrom"></label><label class="field">To<input type="date" id="plCTo"></label>
         <label class="field">Reason<select id="plCReason">${P.CONFLICT_REASONS.map((r) => `<option>${esc(r)}</option>`).join('')}</select></label></div>
       <div class="toolbar"><button class="btn" type="button" data-pl-addconf="${esc(key)}">Add these dates</button>
         <button class="btn primary" type="button" data-pl-saveavail="${esc(key)}">Save answer</button><span class="msg" id="msg-pl-avail" role="status"></span></div>

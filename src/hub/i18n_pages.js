@@ -3,6 +3,7 @@
 // after its own entries, like i18n_messages.js.
 export const PAGES = {
   // patterns, trends
+    'Source and pages': 'Sumber dan halaman', 'PUBG Mobile points': 'Poin PUBG Mobile', 'Details': 'Rincian',
   'All scrim games': 'Semua game scrim', 'We picked first (FP)': 'Kita pick duluan (FP)', 'We picked second (SP)': 'Kita pick kedua (SP)', 'We had first pick': 'Kita first pick', 'Partner had first pick': 'Partner first pick', 'Last 30 days': '30 hari terakhir',
   'Deaths in wins': 'Death saat menang', 'Deaths in losses': 'Death saat kalah', 'Add draft screenshots to see what partners ban against us.': 'Tambahkan screenshot draft untuk melihat hero yang di-ban partner saat melawan kita.',
   'Averages per game. Scrim numbers depend on the partner: compare a player with their own earlier games (on their page), not with teammates in other roles.': 'Rata-rata per game. Angka scrim bergantung pada partner: bandingkan pemain dengan game-nya sendiri sebelumnya (di halamannya), bukan dengan rekan di role lain.',

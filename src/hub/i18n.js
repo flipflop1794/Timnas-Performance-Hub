@@ -383,7 +383,7 @@ const EXACT = {
   // V1.25 Live scouting.
   'Live scouting': 'Scouting langsung', 'Live scouting uses operational records only.': 'Scouting langsung hanya memakai catatan operasional.',
   'While you watch an opponent: one tap for what you saw, one line, save. It is kept on this phone first and synced when the connection allows, so it keeps working on weak venue internet once the page is open.': 'Saat menonton lawan: satu ketukan untuk yang Anda lihat, satu kalimat, simpan. Disimpan di HP ini dulu lalu disinkronkan saat koneksi memungkinkan, jadi tetap jalan dengan internet venue yang lemah selama halaman sudah terbuka.',
-  'WEC match (optional)': 'Pertandingan WEC (opsional)', 'Which match you are watching': 'Pertandingan yang sedang ditonton', 'What you saw': 'Yang Anda lihat',
+  'WEC match (optional)': 'Pertandingan WEC (opsional)', 'Watching now': 'Sedang ditonton', 'What you saw': 'Yang Anda lihat',
   pick: 'pick', ban: 'ban', strategy: 'strategi', player: 'pemain', tendency: 'kecenderungan', note: 'catatan',
   'Hero / map / item': 'Hero / map / item', Phase: 'Fase', 'What you saw (one line)': 'Yang Anda lihat (satu kalimat)', 'All synced.': 'Semua sudah tersinkron.', 'Sync now': 'Sinkronkan sekarang',
   early: 'awal', late: 'akhir', 'whole match': 'seluruh pertandingan',

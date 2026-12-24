@@ -161,6 +161,8 @@ nav.tabs button.more:hover{color:var(--ink);border-color:var(--muted)}
 .cols3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;align-items:start}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+ul.rows.avl>li{grid-template-columns:150px minmax(0,1fr) auto}ul.rows.avl .linkish{text-align:left}
+@media (max-width:640px){.grid3.dts{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.grid3.dts>.field:not(:has([type=date])){grid-column:1/-1}ul.rows.avl>li{grid-template-columns:112px minmax(0,1fr) auto}}
 main>.noprint:not(.panel){display:flex;flex-direction:column;gap:18px}
 .cols>div:not([class]),.cols>section:not([class]){display:flex;flex-direction:column;gap:9px;min-width:0}
 .duo{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:18px;align-items:start}

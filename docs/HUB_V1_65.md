@@ -28,6 +28,8 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 | 15 | **Typed text stays where it belongs:** a button clears only its own form; another opponent, team or player starts with its own fields; a colleague's roster, attendance and camp answers join yours | Every page with a form |
 | 16 | Live scouting sends every note, also those typed while one is on its way, and a corrected brief replaces the first; notes not sent yet are named before signing out | Live scouting |
 | 17 | A planned scrim can be cancelled without a score; a second tap no longer saves twice; a refused save is never shown as saved | Scrims, opponent card, rival rosters |
+| 18 | Rules: the formats of the finished WEC 2026 stand folded until somebody enters the next event's format; sources open with a tap. Camp answers: one line per team. Live scouting opens on the team that plays next, with fields side by side | Rules, Camp, Live scouting |
+| 18 | A half-typed new report is set aside while an old one is corrected, and comes back | Reports |
 | 18 | On a phone the attendance of several teams is one line per team, and the camp plan names the teams without a plan in one line | Camp |
 | 14 | Planning a session: date and time, kind and format side by side on a phone; partner level, stand-in and owner folded | Scrims |
 | 17 | In the week of a team's own event no number of scrim reports is asked | My day, reports |

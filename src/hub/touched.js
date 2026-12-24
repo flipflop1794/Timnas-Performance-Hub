@@ -4,9 +4,13 @@ export const drawnAs = (el) => (el.type === 'checkbox' || el.type === 'radio' ? 
 const now = (el) => (el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value); const FIELDS = 'input[id]:not([type=hidden]):not([type=file]),select[id],textarea[id]';
 const place = (el) => (el.closest('.panel')?.querySelector('h2')?.textContent || '').replace(/[\d\s]+/g, ' ').trim();
 // A pressed button may clear its own form (the smallest box around it that has fields), nothing else on the page. Returns
-// what stood in that form, or null for a tab: it shows another record under the same field names, so nothing is carried over.
+// what stood in that form, or null for a tab that changes the page: it shows another record under the same field names, so nothing is carried over.
 export function ownForm(b, main) {
-  if (b.closest('[role=tab],.drseg')) return null; const read = (box) => new Map([...box.querySelectorAll(FIELDS)].map((el) => [el.id, now(el)])); if (!main.contains(b)) return new Map();
+  const read = (box) => new Map([...(box?.querySelectorAll(FIELDS) || [])].map((el) => [el.id, now(el)])); const is = (...ks) => ks.some((k) => k in b.dataset);
+  if (is('tick', 'rbDel', 'plMsglang')) return new Map();                          // these stand next to fields and clear none
+  if (is('capManual', 'capFix')) return read(main.querySelector('.capedit'));      // the game form opens for another game
+  if (is('cpUnitday', 'plPlayer', 'compEvent')) return read(b.closest('.panel'));  // tabs that change their own panel only
+  if (b.closest('[role=tab],.drseg')) return null; if (!main.contains(b)) return new Map();
   for (let n = b.closest('form,details,.obj,li,.panel'); n && main.contains(n); n = n.parentElement?.closest('form,details,.obj,li,.panel')) { const own = read(n); if (own.size || n.classList.contains('panel')) return own; }
   return read(main);
 }
