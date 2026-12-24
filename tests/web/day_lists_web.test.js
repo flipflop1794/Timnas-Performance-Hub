@@ -13,3 +13,12 @@ test('today first, waiting results after it; open teams in one line', async () =
   const lists = panel('Scrims and practice coming up').querySelectorAll('ul'); assert.equal(lists.length, 2); assert.match(lists[0].textContent, /P-now1[\s\S]*P-now2/); assert.doesNotMatch(lists[0].textContent, /P-old/); assert.equal(lists[1].children.length, 4); assert.match(lists[1].children[0].textContent, /P-old8/, 'the latest first');
   const end = panel('End of day'); assert.match(end.textContent, /Not logged yet: MLBB, CS2/); assert.equal(end.querySelectorAll('.obj').length, 0); assert.ok(end.querySelector('#dayCopy')); p.close();
 });
+test('"Log the result" waits for the start of the session; leadership reads the day without buttons for forms', async () => {
+  const boss = { ...coach, id: 'u-b', email: 'b@example.test', roles: ['leadership'], titles: [] };
+  const run = async (user, now) => { const B = backend(); B.addUser(user); put(B, 'now1', 'MLBB', '2026-12-24'); put(B, 'old1', 'MLBB', '2026-12-22');
+    const p = await device(B, user).open('#today', {}, now); assert.ok(await p.until(() => /P-now1/.test(p.d.getElementById('main').textContent)));
+    const out = { log: [...p.d.querySelectorAll('[data-rp-from-scrim]')].map((b) => b.dataset.rpFromScrim), btns: [...p.d.querySelectorAll('#main .panel .btn')].map((b) => b.id), text: p.d.getElementById('main').textContent }; p.close(); return out; };
+  assert.deepEqual((await run(hc, NOW)).log, ['old1'], '10:00 WIB, the session starts at 15:00');
+  assert.deepEqual((await run(hc, '2026-12-24T08:30:00Z')).log, ['now1', 'old1'], '15:30 WIB');
+  const r = await run(boss, '2026-12-24T08:30:00Z'); assert.deepEqual(r.log, []); assert.ok(r.btns.every((x) => x === 'dayCopy'), r.btns.join()); assert.doesNotMatch(r.text, /File one/); assert.match(r.text, /Read-only view for leadership/); assert.match(r.text, /Scrim reports today/);
+});

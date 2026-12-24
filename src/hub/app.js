@@ -632,7 +632,7 @@ function queueHtml(meId) {
   const flagged = S.cycle.filter((o) => changedSince(o.rules, S.rules).length && !['retired', 'rejected'].includes(o.status));
   const item = (o, what) => `<li><div class="r-m"><b>${esc(o.title)}</b> · ${esc(o.rec.problem)} <span class="note">${esc(what)}</span></div><a href="#staff-cycle">Open</a></li>`;
   return `<div class="panel"><h2>${esc(me.name)} — ${esc(me.role)}</h2><p class="note">Focus: ${esc(me.focus.join(', '))}${me.oversight ? ` · oversees ${esc(me.oversight)}` : ''}</p>
-    <div class="stats"><div class="stat"><span class="k">To review</span><span class="v">${reviews.length}</span></div><div class="stat"><span class="k">To practise / log</span><span class="v">${toLog.length}</span></div><div class="stat"><span class="k">Decisions due</span><span class="v">${toDecide.length}</span></div>${meId === 'fayad' ? `<div class="stat"><span class="k">Rule changes to re-check</span><span class="v">${flagged.length}</span></div>` : ''}</div>
+    ${reviews.length + toLog.length + toDecide.length + (meId === 'fayad' ? flagged.length : 0) ? `<div class="stats"><div class="stat"><span class="k">To review</span><span class="v">${reviews.length}</span></div><div class="stat"><span class="k">To practise / log</span><span class="v">${toLog.length}</span></div><div class="stat"><span class="k">Decisions due</span><span class="v">${toDecide.length}</span></div>${meId === 'fayad' ? `<div class="stat"><span class="k">Rule changes to re-check</span><span class="v">${flagged.length}</span></div>` : ''}</div>` : ''}
     ${reviews.length + toLog.length + toDecide.length ? `<ul class="plain rows">${reviews.map((o) => item(o, 'review: accept, modify or reject')).join('')}${toDecide.map((o) => item(o, `decide after ${o.sessions.at(-1).id}`)).join('')}${toLog.map((o) => item(o, 'run the drill and log the session')).join('')}</ul>` : '<p class="empty">Nothing in your queue.</p>'}</div>`;
 }
 function wellTodayPanel() {
@@ -672,11 +672,11 @@ V.today = () => {
   const camp = () => { const x = plUi().todayLine(); return `<div class="panel"><h2>Pelatnas</h2><ul class="plain"><li>${esc(x.campText)}</li><li>${x.open ? `<b>${x.open}</b> player${x.open === 1 ? '' : 's'} have not answered about availability. <a href="#pel-avail">Availability</a>` : 'Every player has answered about availability.'}</li><li>${x.sessions ? `Attendance taken for ${x.taken} of ${x.sessions} session${x.sessions === 1 ? '' : 's'} today. <a href="#pel-day">Take attendance</a>` : 'No sessions planned today.'}</li></ul></div>`; };
   return `<div class="panel"><div class="lead">What do we <em>train today</em>?</div>
     <p>Accepted objectives first. Anything not yet reviewed is a proposal, not a training decision.</p></div>
-    ${duo(`${mtUi().day(PQ_ORDER.filter((t) => titleVisible(t) && (!TITLE_COACH || HUB_USER.titles.includes(t))))}${dsUi().panel(PQ_ORDER.filter((t) => titleVisible(t) && (!ownCards || HUB_USER.titles.includes(t))))}${ownBriefs}${ownModels}${ownWeeks}${attentionPanel(me)}
+    ${duo(`${mtUi().day(PQ_ORDER.filter((t) => titleVisible(t) && (!TITLE_COACH || HUB_USER.titles.includes(t))))}${dsUi().panel(PQ_ORDER.filter((t) => titleVisible(t) && (!ownCards || HUB_USER.titles.includes(t))))}${me.id === 'donny' ? wellTodayPanel() : ''}${ownBriefs}${ownModels}${ownWeeks}${attentionPanel(me)}
       ${titles.length ? `<div class="panel"><h2>Objectives by team</h2><ul class="plain rows teams">${titles.map(objectives).join('')}</ul></div>` : ''}
       ${TITLE_COACH ? '' : comingUpPanel(me) + dayPanel(me)}`,
     `${supUi().noticesPanel(me.focus || [])}${TITLE_COACH ? comingUpPanel(me) : ''}${TITLE_COACH && HUB_USER.titles.length === 1 ? '' : reportsTodayPanel(me)}${TITLE_COACH ? '' : queueHtml(me.id)}
-      ${FEAT.pelatnas && !TITLE_COACH ? camp() : ''}${me.id === 'donny' || me.id === 'fayad' ? wellTodayPanel() : ''}${TITLE_COACH ? '' : rivalChangesToday(me)}`)}`;
+      ${FEAT.pelatnas && !TITLE_COACH ? camp() : ''}${me.id === 'fayad' ? wellTodayPanel() : ''}${TITLE_COACH ? '' : rivalChangesToday(me)}`)}`;
 };
 // Planned sessions of this person's titles, the ones without a result first in time.
 function comingUpPanel(me) {
@@ -684,7 +684,10 @@ function comingUpPanel(me) {
   const plan = S.scrims.filter((x) => mine.includes(x.title) && x.status === 'planned').sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || ''))); if (!plan.length) return '';
   // V1.65: today and later first. Sessions that wait for a result used to fill the list and hide today's.
   const t0 = today(); const ahead = plan.filter((x) => x.date >= t0).slice(0, 8); const past = plan.filter((x) => x.date < t0).reverse().slice(0, 4);
-  const row = (x) => `<li><b class="r-n">${esc(x.date)}${x.time ? ` <span class="note">${esc(x.time)}</span>` : ''}</b><div class="r-m">${esc(x.title)} · ${esc(x.kind)}${x.partner ? ` vs ${esc(x.partner)}` : ''}${x.mirrors ? ` (stand-in for ${esc(x.mirrors)})` : ''}</div>${x.date <= localToday() && GAME_SPEC[x.title] && S.mode !== 'demo' ? `<button type="button" class="btn small" data-rp-from-scrim="${esc(x.id)}">Log the result</button>` : ''}</li>`;
+  // A session has no result before it starts.
+  const clock = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
+  const begun = (x) => x.date < localToday() || (x.date === localToday() && !(/^\d\d[:.]\d\d/.test(x.time || '') && x.time.slice(0, 5).replace('.', ':') > clock));
+  const row = (x) => `<li><b class="r-n">${esc(x.date)}${x.time ? ` <span class="note">${esc(x.time)}</span>` : ''}</b><div class="r-m">${esc(x.title)} · ${esc(x.kind)}${x.partner ? ` vs ${esc(x.partner)}` : ''}${x.mirrors ? ` (stand-in for ${esc(x.mirrors)})` : ''}</div>${begun(x) && GAME_SPEC[x.title] && S.mode !== 'demo' ? `<button type="button" class="btn small" data-rp-from-scrim="${esc(x.id)}">Log the result</button>` : ''}</li>`;
   return `<div class="panel"><h2>Scrims and practice coming up</h2>${ahead.length ? `<ul class="plain rows days">${ahead.map(row).join('')}</ul>` : '<p class="empty">Nothing planned from today on.</p>'}${past.length ? `<div class="h3">Result not logged.</div><ul class="plain rows days">${past.map(row).join('')}</ul>` : ''}</div>`;
 }
 
@@ -700,7 +703,7 @@ function reportsTodayPanel(me) {
   if (!rows.length) return '';
   const done = rows.filter((r) => r.s.daysSince === 0).length;
   const line = (r) => (r.s.daysSince === 0 ? `${tag('c-Verified', 'filed today')} <b class="r-n">${esc(r.t)}</b> <a href="#${REPORT_TAB[r.t]}">Open</a>`
-    : `${tag(r.s.daysSince > 1 ? 'c-Low' : r.s.last ? 'v-same' : 'c-Blocked', r.s.last ? `${r.s.daysSince} day(s) ago` : 'never')} <b class="r-n">${esc(r.t)}</b> <a href="#${REPORT_TAB[r.t]}">File one</a>`);
+    : `${tag(r.s.daysSince > 1 ? 'c-Low' : r.s.last ? 'v-same' : 'c-Blocked', r.s.last ? `${r.s.daysSince} day(s) ago` : 'never')} <b class="r-n">${esc(r.t)}</b>${LEADERSHIP_ONLY ? '' : ` <a href="#${REPORT_TAB[r.t]}">File one</a>`}`);
   return `<div class="panel"><h2>Scrim reports today: ${done} of ${rows.length} filed</h2>
     <p class="note">A report takes two minutes: the result, the one change for next time, save, then "Copy for WhatsApp".</p>
     <ul class="plain rows wide-tag">${rows.map((r) => `<li>${line(r)}</li>`).join('')}</ul></div>`;
@@ -2971,6 +2974,8 @@ function render() {
   if (failed.length) $('#main').insertAdjacentHTML('afterbegin', S.net?.offline ? `<div class="panel" data-load-error>${banner('info', `<div><b>Not kept on this device:</b> ${esc(failed.join(', '))}. They come back with the connection.</div>`)}</div>`
     : `<div class="panel" data-load-error>${banner('block', `<div><b>Some records could not be loaded:</b> ${esc(failed.join(', '))}. This page may be incomplete. Check the connection, then reload.</div>`)}</div>`);
   // Notices about the reader's own access come before the translation, so they are translated too.
+  // Leadership reads: My day keeps its facts and drops the buttons that lead to forms they cannot save.
+  if (LEADERSHIP_ONLY && view === 'today') for (const el of document.querySelectorAll('#main .panel .btn')) if (el.id !== 'dayCopy') el.remove();
   if (LEADERSHIP_ONLY && view !== 'overview' && view !== 'brief') $('#main').insertAdjacentHTML('afterbegin', `<p class="note" data-readonly>Read-only view for leadership: forms here are for the coaching staff and will not save. <a href="#overview">Back to the Main dashboard</a></p>`);
   if (HUB_USER && !HUB_USER.seesAllTitles) {
     const vt = viewTitle(view);

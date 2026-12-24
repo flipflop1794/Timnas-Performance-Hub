@@ -78,7 +78,7 @@ test('page: Today opens with a ranked "needs attention" list, each item linking 
   assert.ok([...panel.querySelectorAll('a.btn')].every((a) => a.getAttribute('href').startsWith('#')), 'each item links to a screen');
   // Panel comes before the personal queue.
   const panels = [...d.querySelectorAll('#main > .panel, #main .panel')];
-  assert.ok(panels.indexOf(panel) < panels.findIndex((p) => /To review/.test(p.textContent)));
+  const queue = panels.findIndex((p) => /To review|Nothing in your queue/.test(p.textContent)); assert.ok(queue > 0, 'queue shown'); assert.ok(panels.indexOf(panel) < queue);
   // The Head Coach follows every title. V1.38: every rival roster was re-read on 21 Nov, so no weekly check is due
   // before 28 Nov; the changes found then (Mongolia CS2, among others) show as "changed", grouped per title.
   const sel = d.getElementById('meSel'); sel.value = 'fayad'; sel.dispatchEvent(new dom.window.Event('change', { bubbles: true })); await wait();
