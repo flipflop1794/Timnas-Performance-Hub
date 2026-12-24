@@ -24,7 +24,7 @@ export function summaryUi({ S, esc, tag, banner, setMsg, render, sid, today, tit
   const start = (w) => { const d = fromRecord(briefOf(S.briefs, w)); d.from = words(d); return d; };
   // What is being written stays on this device until it is published.
   function draft(w) {
-    if (!S.wsDraft[w]) { let kept = null; try { kept = JSON.parse(localStorage.getItem(KEY(w)) || 'null'); } catch { /* no storage in this browser */ } S.wsDraft[w] = kept ? { ...EMPTY(), ...kept } : start(w); }
+    if (!S.wsDraft[w]) { let kept = null; try { kept = JSON.parse(localStorage.getItem(KEY(w)) || 'null'); } catch { /* no storage in this browser */ } S.wsDraft[w] = kept ? { ...EMPTY(), from: words(EMPTY()), ...kept } : start(w); }
     // Somebody published or changed this week while it was being written here: their lines join mine.
     const d = S.wsDraft[w]; const now = words(fromRecord(briefOf(S.briefs, w))); d.from ||= now;
     if (!same(d.from, now)) { const c = catchUp(d.from, words(d), now); const by = briefOf(S.briefs, w)?.publishedBy || ''; Object.assign(d, c.value, { from: now, clash: [...(d.clash || []), ...c.clashes.map((text) => ({ by, text }))] }); }

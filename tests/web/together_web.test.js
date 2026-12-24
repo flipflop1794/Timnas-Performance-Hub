@@ -51,3 +51,12 @@ test('an opponent match taken back leaves the page, and an applied roster change
   const h = await device(B, hc).open('#mlbb'); assert.ok(await h.until(() => h.d.querySelector('[data-rc-apply]'))); await h.click('[data-rc-apply]'); await sleep(400); assert.equal(B.tables.roster_checks[0].data.ok, true);
   B.tables.roster_players = B.tables.roster_players.filter((r) => r.ign !== 'Newbie'); B.tables.roster_players.push({ title: 'MLBB', ign: 'Super Sub', sort_order: 9 }); B.notify('roster_players'); assert.ok(await h.until(() => /list changed/.test(h.d.querySelector('.rc').textContent))); assert.equal(h.d.querySelector('[data-rc-apply]'), null); h.close();
 });
+test('a player picker nobody touched stays on its player when the roster grows', async () => {
+  const don = { id: 'u-r', email: 'r@example.test', name: 'Coach Donny', roles: ['readiness_owner'], titles: [] }; const B = world(); B.addUser(don);
+  const teams = ['MLBB', 'Dota 2']; for (const title of teams) ['Aran', 'Kevin'].forEach((ign, i) => B.tables.roster_players.push({ title, ign, sort_order: i + 1 }));
+  const p = await device(B, don).open('#well-log'); const sel = () => p.d.getElementById('ciP'); assert.ok(await p.until(() => sel()?.options.length === 2)); assert.equal(sel().value, 'Aran'); p.set('ciH', '8');
+  for (const title of teams) B.tables.roster_players.push({ title, ign: 'Aaron', sort_order: 0 }); B.notify('roster_players'); assert.ok(await p.until(() => sel().options.length === 3)); assert.equal(sel().value, 'Aran'); assert.equal(p.d.getElementById('ciH').value, '8'); p.close();
+});
+test('a language switch is no colleague: no notice in a review that nobody else has saved', async () => {
+  const B = world(); const p = await device(B, coach).open('#tour-review'); assert.ok(await p.until(() => p.d.getElementById('rvForm'))); p.set('rv-mlbb-path', 'Own words'); await p.click('#langBtn'); await sleep(200); assert.equal(p.d.getElementById('rv-mlbb-path').value, 'Own words'); assert.equal(p.d.querySelector('#rvForm .banner'), null); p.close();
+});

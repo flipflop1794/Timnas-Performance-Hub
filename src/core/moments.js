@@ -80,10 +80,12 @@ export function momentValue(def, v) {
   return null;
 }
 
-export const notedFor = (ref, notes = [], since = '') => notes.filter((n) => n.kind === 'moments' && n.ref === ref && String(n.at || '') > since).reduce((a, n) => ({ ...a, ...n.moments }), {});
-// Row `no` of a report without saved games. Correcting a report takes the moments noted so far into its rows, so older
-// notes no longer count: a row may have been removed, and "game 2" is then another game.
-export const rowMoments = (r, no, notes) => ({ ...((r.rows || [])[no - 1]?.m || {}), ...notedFor(`${r.id}#${no}`, notes, r.editedAt || '') });
+const stamp = (n) => `${n.id}@${n.at || ''}`;
+export const notesOf = (reportId, notes = []) => notes.filter((n) => n.kind === 'moments' && String(n.ref).startsWith(`${reportId}#`)).map(stamp);
+export const notedFor = (ref, notes = [], taken = []) => notes.filter((n) => n.kind === 'moments' && n.ref === ref && !taken.includes(stamp(n))).reduce((a, n) => ({ ...a, ...n.moments }), {});
+// Row `no` of a report without saved games. Correcting a report takes the moments noted so far into its rows
+// (`momentsIn` names those notes), so they no longer count: a row may have been removed, and "game 2" is another game.
+export const rowMoments = (r, no, notes) => ({ ...((r.rows || [])[no - 1]?.m || {}), ...notedFor(`${r.id}#${no}`, notes, r.momentsIn || []) });
 // A saved game. A corrected game has a new id: what was noted for the version before still belongs to it, unless the
 // correction says itself which moments there were.
 export function gameMoments(g, byId, notes) {

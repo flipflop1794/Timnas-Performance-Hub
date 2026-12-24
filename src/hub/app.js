@@ -106,7 +106,7 @@ import { newTeamUi } from './new_team_ui.js';
 import { loadUi } from './load_ui.js';
 import { momentsUi } from './moments_ui.js';
 import { touched } from './touched.js';
-import { momentsOf, rowMoments } from '../core/moments.js';
+import { momentsOf, rowMoments, notesOf } from '../core/moments.js';
 import { weekUi } from './week_ui.js';
 import { summaryUi } from './summary_ui.js';
 import { backupUi } from './backup_ui.js';
@@ -2901,8 +2901,9 @@ function captureForms() {
   for (const el of m.querySelectorAll('input[id],select[id],textarea[id]')) {
     if (el.type === 'file' || (el.form === edit && edit && !dirty)) continue;
     // V1.29: an untouched report box takes its new value (e.g. filled from today's plan once the plan has loaded).
-    // V1.65: the same for every field, so that a colleague's change is not put back by a page that stood open.
-    if (!touched(el) && !(/^rp-/.test(el.id) && el.tagName === 'SELECT')) continue;
+    // V1.65: the same in the forms two people fill in together, so that a colleague's change is not put back by a page
+    // that stood open. Everywhere else a field keeps its value: a picker that jumped to another player would save there.
+    if (/^(rp-|rv-|ws-|sn[A-Z])/.test(el.id) && !touched(el) && !(/^rp-/.test(el.id) && el.tagName === 'SELECT')) continue;
     vals[el.id] = el.type === 'checkbox' || el.type === 'radio' ? { c: el.checked } : { v: el.value };
   }
   const a = document.activeElement;
@@ -3671,7 +3672,7 @@ async function onClick(e) {
   if (t.dataset.rpClear) { storeDraft(t.dataset.rpClear, {}); render(); return; }
   if (t.dataset.rpEdit) {
     const r = S.reports.find((x) => x.id === t.dataset.rpEdit); if (!r) return;
-    const fid = sid(r.title); (S.rpEdit ||= {})[fid] = r; storeDraft(fid, reportDraft(r));
+    const fid = sid(r.title); (S.rpEdit ||= {})[fid] = { ...r, momentsIn: [...new Set([...(r.momentsIn || []), ...notesOf(r.id, S.rivals)])] }; storeDraft(fid, reportDraft(r));
     if (location.hash !== `#${REPORT_TAB[r.title]}`) location.hash = REPORT_TAB[r.title]; else render();
     setTimeout(() => document.getElementById(`rpForm-${fid}`)?.scrollIntoView?.({ block: 'start' }), 80); return;
   }
@@ -3710,7 +3711,7 @@ async function onClick(e) {
           won: g('won'), lost: g('lost'), drawn: g('drawn'), played: g('played'), points: g('points'), avgPlacement: g('avg'), chicken: g('chicken'),
           focus: g('focus'), progress: g('progress'), worked: g('worked'), failed: g('failed'), detail: g('detail'), playerNotes: g('players'), adjust: g('adjust'), vod: g('vod'), minutes: g('min'), effort: g('eff'), prevAdjust: ed.prevAdjust, fixCheck: g('fix'), asOf: localToday(),
           drills: ed.drills || [], rows: rrRows(g('rows')), comp: g('comp') });
-        const r = { ...made, id: ed.id, createdAt: ed.createdAt, notes: ed.notes || [], editedAt: new Date().toISOString() };
+        const r = { ...made, id: ed.id, createdAt: ed.createdAt, notes: ed.notes || [], ...(ed.momentsIn?.length ? { momentsIn: ed.momentsIn } : {}), editedAt: new Date().toISOString() };
         if (S.db) await S.db.collection('scrim_reports').doc(r.id).set({ ...r, _edit: true });
         else { (S.rpHist ||= []).push({ record_id: r.id, at: r.editedAt, editor_name: HUB_USER?.name || meName(), before: ed, after: r }); }
         const i = S.reports.findIndex((x) => x.id === r.id); if (i >= 0) S.reports[i] = r;
@@ -3923,7 +3924,7 @@ document.addEventListener('click', async (e) => {
 // A sparring partner filled in from the plan or the last report: a tap selects it, so typing replaces it.
 document.addEventListener('focusin', (e) => { if (/^rp-.+-partner$/.test(e.target?.id || '') && e.target.value && e.target.value === e.target.defaultValue) e.target.select(); });
 document.addEventListener('pointerover', (e) => showDay(e.target));   // mouse and touch: the caption of a chart follows the day
-for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(kmUi().onInput(e.target) || e.target); supUi().onInput(e.target); rvUi().onInput(e.target); wsUi().onInput(e.target); if (e.target?.closest?.('.ld')) ldUi().sync(); if (ev === 'change') capUi().typed?.(e.target); });
+for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { mmssInput(e.target); capDupInput(e.target); draftField(e.target); rowsInput(kmUi().onInput(e.target) || e.target); supUi().onInput(e.target); rvUi().onInput(e.target); wsUi().onInput(e.target); if (/^gn[A-Z]/.test(e.target?.id || '') && val('tsM')) S.tourMatch = val('tsM'); if (e.target?.closest?.('.ld')) ldUi().sync(); if (ev === 'change') capUi().typed?.(e.target); });
 
 // V1.47 Ask AI: screenshots are read by the hub's screenshot reader first (result screen, or draft screen), then go
 // with the next question as S1, S2… The AI answers from what was read, not from the picture itself.

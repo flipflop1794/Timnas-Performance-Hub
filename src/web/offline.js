@@ -80,7 +80,7 @@ export function offlineDb(raw, { store, uid, online = () => (typeof navigator ==
     if (held && mode === 'merge') return hold(name, id, d, held);   // the earlier change of this record still waits: the new one joins it, so the order is kept
     // What is on the screen is the copy, and the database has not answered yet: writing it straight away would undo what a
     // colleague saved meanwhile. It is joined with the newest record first, or waits for it.
-    if (copied.has(name) && !OWN_QUEUE.has(d?.kind)) { if (mode === 'merge') return hold(name, id, d, held); if (!mode && online() && !failing) throw new Error(LOADING); }
+    if (copied.has(name) && !OWN_QUEUE.has(d?.kind)) { if (mode === 'merge') return hold(name, id, d, held); if (!mode && online()) throw new Error(LOADING); }
     // A correction to a report is a record of its own in the database and cannot wait here: then it is said, not swallowed.
     const may = mode && !d?._edit && !OWN_QUEUE.has(d?.kind) && !(name === 'scrim_reports' && d?.notes?.length); let timer;
     try { const w = write(); w.catch(() => {}); const r = await (may ? Promise.race([w, new Promise((_, no) => { timer = setTimeout(() => no(NO_ANSWER), failing ? Math.min(patience, 3000) : patience); })]) : w); answered(true); return r; } catch (e) {

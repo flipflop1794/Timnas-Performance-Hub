@@ -321,7 +321,7 @@ const sessionHere = (client: SupabaseClient) => { try { const k = (client.auth a
 // Half-typed reports, games and drafts stand in this browser under the team's name. They go when somebody signs out, and
 // before another person starts on the same device.
 let closeCopies = () => {}; const OWNER = 'hub-drafts-of';
-function dropDrafts() { try { for (const k of Object.keys(localStorage)) if (/^hub-((cap|rp-draft|mock)-|(review|week):|ai-answer)/.test(k)) localStorage.removeItem(k); localStorage.removeItem(OWNER); } catch { /* storage is blocked: nothing was kept */ } }
+function dropDrafts() { try { for (const k of Object.keys(localStorage)) if (/^hub-((cap|rp-draft|mock|support-draft)[-:]|(review|week):|ai-answer)/.test(k)) localStorage.removeItem(k); localStorage.removeItem(OWNER); } catch { /* storage is blocked: nothing was kept */ } }
 function ownDrafts(uid: string) { try { const was = localStorage.getItem(OWNER); if (was && was !== uid) dropDrafts(); localStorage.setItem(OWNER, uid); } catch { /* as above */ } }
 let leaving = false;   // "Sign out" was tapped: the device is emptied, also of what was not sent yet
 async function signOut(client: SupabaseClient) { leaving = true; const { error } = await client.auth.signOut(); if (error) await client.auth.signOut({ scope: 'local' }); }   // without a connection, this device still signs out
