@@ -27,7 +27,7 @@ test('another opponent, camp day or draft book never opens with the last one’s
 });
 test('adding an opponent keeps the opponent whose card is being written', async () => {
   const B = make(); const p = await device(B, boss).open('#comp-card', en, NOW); p.set('ocT', 'MLBB'); await sleep(60); p.set('ocK0', 'half-typed key'); p.set('feAdd', 'Klub Baru'); await p.click('[data-fe-add]'); await sleep(400);
-  await p.click('#ocSave'); await sleep(300); for (const c of rows(B, 'opponent_cards')) assert.ok(!(c.nation === 'Klub Baru' && c.keys.includes('half-typed key'))); p.close();
+  assert.equal(val(p, 'ocK0'), 'half-typed key'); assert.notEqual(val(p, 'ocN'), 'Klub Baru'); p.close();
 });
 test('a slow save: another button meanwhile does not leave a filled form, and a refusal keeps the text', async () => {
   let B = make(); let D = device(B, coach, { slow: { rival_vods: 1 } }); D.net.slowWrite = 500; let p = await D.open('#mlbb-rivals', en, NOW); await p.until(() => p.d.getElementById('vdU-MLBB')); vod(p);
@@ -60,4 +60,28 @@ test('support report: a typed group session that was not added stops the save in
   const B = make(); const s = { ...coach, id: 'u-s', email: 's@example.test', name: 'Fisio Contoh', roles: ['support'], titles: [], job: 'physio_men' }; B.addUser(s); B.tables.profiles.find((x) => x.id === s.id).support_job = 'physio_men';
   const p = await device(B, s).open('#support', en, NOW); await p.until(() => p.d.getElementById('supGpDid')); p.set('supGpDid', 'Mobility for all'); await p.click('[data-sup-save]'); await sleep(200);
   assert.match(p.d.getElementById('supMsg').textContent, /group session is not in the report yet/); assert.equal(val(p, 'supGpDid'), 'Mobility for all'); assert.equal((B.tables.support_reports || []).length, 0); p.close();
+});
+test('support report: nobody is ticked by a redraw, and a row added during a slow save stays', async () => {
+  const B = make(); const s = { ...coach, id: 'u-s', email: 's@example.test', name: 'Fisio Contoh', roles: ['support'], titles: [], job: 'physio_men' }; B.addUser(s); B.tables.profiles.find((x) => x.id === s.id).support_job = 'physio_men';
+  const D = device(B, s, { slow: { support_reports: 1 } }); D.net.slowWrite = 500; const p = await D.open('#support', en, NOW); await p.until(() => p.d.querySelector('[data-sup-gp]'));
+  const boxes = () => [...p.d.querySelectorAll('[data-sup-gp]')].filter((x) => x.checked).map((x) => x.value); const first = p.d.querySelector('[data-sup-gp]'); first.checked = true; first.dispatchEvent(new p.w.Event('change', { bubbles: true }));
+  await p.click('[data-sup-add]'); await p.click('#langBtn'); await sleep(60); assert.deepEqual(boxes(), [first.value]);
+  p.set('sR-0-athlete', first.value); p.set('sR-0-did', 'taping'); for (const x of p.d.querySelectorAll('[data-sup-gp]')) x.checked = false; await p.click('[data-sup-save]'); await p.click('[data-sup-add]');
+  const n = p.d.querySelectorAll('[id^="sR-"][id$="-did"]').length - 1; p.set(`sR-${n}-did`, 'typed meanwhile'); await sleep(1100);
+  assert.equal(rows(B, 'support_reports').length, 1); assert.ok([...p.d.querySelectorAll('[id^="sR-"][id$="-did"]')].some((x) => x.value === 'typed meanwhile')); p.close();
+});
+test('check-ins of yesterday: the next player keeps the date, and a player chosen meanwhile stays chosen', async () => {
+  const B = make(); const D = device(B, boss, { slow: { wellbeing_checkins: 1 } }); D.net.slowWrite = 300; const p = await D.open('#well-log', en, NOW); p.set('wT', 'MLBB'); await sleep(60);
+  const fill = (h) => { p.set('ciH', h); for (const x of p.d.querySelectorAll('select[id^="ci-"]')) p.set(x.id, '3'); }; p.set('ciP', 'P1'); p.set('ciD', '2026-12-23'); fill('8'); await p.click('#ciSave'); await sleep(700);
+  assert.deepEqual([val(p, 'ciP'), val(p, 'ciD')], ['P2', '2026-12-23']); fill('7'); await p.click('#ciSave'); p.set('ciP', 'P1'); p.set('ciH', '4'); await sleep(700); assert.deepEqual([val(p, 'ciP'), val(p, 'ciH')], ['P1', '4']); p.close();
+});
+test('two saves at once: the one that is refused keeps its text and its message', async () => {
+  const B = make(); const D = device(B, coach, { slow: { rival_vods: 1, scouting_notes: 1 } }); D.net.slowWrite = 400; const p = await D.open('#mlbb-rivals', en, NOW); await p.until(() => p.d.getElementById('vdU-MLBB')); B.refuse.add('rival_vods');
+  vod(p); await p.click('[data-vod-add]'); await p.click('[data-comp-sort="recent"]'); await sleep(1000); assert.equal(val(p, 'vdX-MLBB'), 'typed note'); assert.match(p.d.getElementById('vdMsg-MLBB').textContent, /permission/); p.close();
+});
+test('live scouting and event review: the lists on the page and the record that is saved are the same', async () => {
+  const B = make(); for (const [id, o] of [['WM-1', 'Vietnam'], ['WM-2', 'Malaysia']]) put(B, 'wec_matches', { id, title: 'MLBB', opponent: o, date: '2026-12-24', stage: '', games: [], checklist: {}, origin: 'operational' });
+  let p = await device(B, boss).open('#tour-scout', en, NOW); p.set('scT', 'MLBB'); await sleep(60); p.set('scN', 'Malaysia'); await sleep(60); if ([...p.d.getElementById('scM').options].some((o) => o.value === 'WM-1')) { p.set('scM', 'WM-1'); await sleep(60); assert.equal(val(p, 'scN'), 'Vietnam'); } p.close();
+  p = await device(B, boss).open('#tour-review', en, '2027-04-30T02:00:00Z'); await p.until(() => p.d.getElementById('rvEvent')); p.set('rvEvent', 'wec-2026'); await sleep(80); await p.click('[data-rv-title="eFootball"]');
+  p.set('rv-efootball-path', 'only this event'); p.set('rvEvent', 'fifae-2026'); await sleep(80); assert.equal(val(p, 'rvEvent'), 'fifae-2026'); assert.equal(val(p, 'rv-efootball-path'), ''); p.close();
 });

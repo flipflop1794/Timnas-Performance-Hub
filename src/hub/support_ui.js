@@ -49,7 +49,11 @@ export function supportUi(ctx) {
   const shift = (d, n) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
   const fmtAt = (at) => { const d = new Date(at); return Number.isNaN(d.getTime()) ? String(at || '') : `${d.toLocaleString(S.lang === 'id' ? 'id-ID' : 'en-GB', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })} WIB`; };
 
-  function done() { const back = U.draft?.editing && U.draft.aside; U.draft = back || null; if (back) keep(); else try { localStorage.removeItem(draftKey()); } catch { /* */ } }
+  // sent: how many rows went out. A row added while the report was on its way is not part of it, and stays.
+  function done(sent) {
+    const now = U.draft; const late = sent != null && !now?.editing && document.getElementById('supForm') ? collect().rows.slice(sent).filter((r) => !isBlankRow(r)) : [];
+    const back = now?.editing ? now.aside : null; U.draft = back || (late.length ? { date: now.date, discipline: now.discipline, rows: late, general: { did: '', found: '', teams: [] }, paste: '', source: 'form' } : null); const keepIt = back || late.length;
+    if (keepIt) keep(); else try { localStorage.removeItem(draftKey()); } catch { /* */ } }
   function draft() {
     if (!U.draft) { try { U.draft = JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch { U.draft = null; } }
     if (!U.draft) U.draft = { date: today(), discipline: JOBS[job()]?.disc || '', rows: [blankRow()], general: { did: '', found: '', teams: [] }, paste: '', source: 'form' };
@@ -521,7 +525,7 @@ export function supportUi(ctx) {
       return true;
     }
     if (ds.supSave) {
-      const d = collect(); const ed = d.editing;
+      const d = collect(); const ed = d.editing; const sentRows = d.rows.length;
       try {
         if (!ed && [d.group?.did, d.group?.found, d.group?.followUp].some((x) => (typeof x === 'string' ? x : followText(x)).trim())) throw new Error('The group session is not in the report yet: tap “Add to the report”, or empty its fields.');
         const made = supportReport({ ...d, job: ed?.job ?? job(), by: ed?.by || me(), asOf: today() });
@@ -537,7 +541,7 @@ export function supportUi(ctx) {
           const n = streak(myDaysSet(), today()).n; const got = newlyEarned(had, myBadges());
           U.streakMsg = { at: Date.now(), text: [`🔥 ${T(`Day ${n} in a row`, `Hari ke-${n} berturut-turut`)}`, ...got.map((b) => `${T('New milestone', 'Lencana baru')}: ${b.label[L()]} 🎉`)].join(' · ') };
         }
-        U.lastSaved = r; done();
+        U.lastSaved = r; done(sentRows);
         if (ed) await loadHistory(true);
         render(); setMsg('supMsg', ed ? 'Changes saved. The old version is in the edit history.' : `Saved: ${usersOfDay(r).text}.${notices.length ? ` ${notices.length} line(s) sent to the coaches.` : ''}`, 'ok');
       } catch (err) { setMsg('supMsg', err.message, 'err'); }

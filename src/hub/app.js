@@ -205,7 +205,7 @@ const bkUi = () => (BK ||= backupUi({ S, esc, banner }));
 const loadBackups = () => { if (FEAT.reviews && HUB_USER?.isAdmin && PLATFORM?.admin?.backups) PLATFORM.admin.backups().then((r) => { S.backups = r; }, () => { S.backups = null; }).then(() => render()); };
 let RV = null;
 // V1.64 the review of an event, one per team (src/hub/review_ui.js).
-const rvUi = () => (RV ||= reviewUi({ S, esc, tag, banner, setMsg, render, meName, today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), canWrite: (t) => S.mode !== 'demo' && (!HUB_USER || canWriteSession(HUB_USER, t)), stored: () => !!FEAT.reviews }));
+const rvUi = () => (RV ||= reviewUi({ S, another: (x) => another(x), esc, tag, banner, setMsg, render, meName, today: () => localDay(), titles: () => WEC_TITLES.map((t) => t.id).filter(titleVisible), canWrite: (t) => S.mode !== 'demo' && (!HUB_USER || canWriteSession(HUB_USER, t)), stored: () => !!FEAT.reviews }));
 // V1.64 the season calendar (src/hub/season_ui.js): changed by the Head Coach and admins (the database rule), read by all.
 let SN = null;
 const snUi = () => { const p = SNP.now(); return p ? (SN ||= p.seasonUi({ S, esc, tag, banner, setMsg, render, meName, today: () => localDay(), canEdit: () => S.mode !== 'demo' && canSetDates(), stored: () => !!FEAT.reviews, when: (e) => sqUi().when(e), teamTab: (t) => TEAM_TAB[t],
@@ -2925,8 +2925,9 @@ V['comp-card'] = () => {
 
 // ---------- render & events ----------
 // Pressed buttons whose work still runs, the latest last. A page drawn meanwhile clears at most the form of the button
-// that draws it; one drawn by the shared database (LIVE) clears none.
-const RUNNING = []; let LIVE = false; let WRITES = 0; let ERRORS = 0; let DREW = null; let DROP = null; let LAST_VIEW = null;
+// that draws it; one drawn by the shared database (LIVE) or by a list or filter (CHANGING) clears none. While several run,
+// nobody can tell whose page this is: all text stays, and each clears its own form when it has ended well.
+const RUNNING = []; let LIVE = false; let WRITES = 0; let CHANGING = false; let DREW = null; let DROP = null; let LAST_VIEW = null;
 const byDatabase = (f) => f && ((...a) => { const was = LIVE; LIVE = true; try { return f(...a); } finally { LIVE = was; } });
 const watched = (o) => new Proxy(o, { get(x, k) {
   const v = x[k]; if (typeof v !== 'function') return v;
@@ -3011,8 +3012,9 @@ function render() {
   checkinTick();
   const view = viewOf(); const route = location.hash;
   const sameRoute = route === LAST_VIEW;
-  const by = LIVE ? null : RUNNING.at(-1) || null; const all = !by || by.keep; if (LIVE) for (const x of RUNNING) x.live = true;
-  if (by) { by.drew = true; DREW = by; setTimeout(() => { DREW = null; }, 0); }
+  const quiet = LIVE || CHANGING; const by = quiet ? null : RUNNING.find((x) => x.now) || (RUNNING.length === 1 ? RUNNING[0] : null); const all = !by || by.keep; if (quiet) for (const x of RUNNING) x.live = true;
+  if (by) by.drew = true; else if (!quiet && RUNNING.length) { DREW = true; setTimeout(() => { DREW = null; }, 0); }
+  const wrong = all ? [] : [...MSGS].filter(([id, x]) => { const el = document.getElementById(id); return /\berr\b/.test(x.cls) && el && place(el) !== by.at; });   // what another form was told stays
   const kept = sameRoute && (all || by.own) ? captureForms(all ? null : by.own) : null; const folds = sameRoute && $('#main') ? foldsOf($('#main')) : []; const mark = sameRoute ? focusMark(document) || PRESSED : null;
   renderNav(view); LAST = { recs: {} };
   document.documentElement.classList.toggle('demo', S.mode === 'demo'); document.documentElement.dataset.view = view;
@@ -3043,7 +3045,7 @@ function render() {
   const pageTitle = outline($('#main')); document.title = tabTitle(document); sideways($('#main'));
   if (!sameRoute) centreTab();
   restoreFolds($('#main'), folds, all && !!kept);
-  if (kept) restoreForms(kept); if (all && kept) restoreMsgs(); else MSGS.clear();
+  if (kept) restoreForms(kept); if (!(all && kept)) { MSGS.clear(); if (sameRoute) for (const [id, x] of wrong) MSGS.set(id, x); } restoreMsgs();
   if (sameRoute) focusBack(document, mark); else { if (LAST_VIEW !== null) arrive(window, pageTitle); visited(window); }
   if (!sameRoute) S.focusSessionHeading = view === 'daily-sessions' || viewParams().has('record');
   const heading = S.focusSessionHeading && $('#main [data-session-heading]');
@@ -3079,7 +3081,7 @@ function centreTab() {
 const ORIGINAL_LANG_VIEWS = /^(comp-nation|comp-card|comp-rosters|staff-sources|staff-rules)/;   // researched notes and sources: English as found
 // A message in the reader's language, with its dates written like everywhere else (V1.64).
 const msgText = (id, text) => niceDates(id === 'dailyMsg' ? dailyText(text, S.lang) : S.lang === 'id' ? (trId(text) ?? text) : plural(text), S.lang, localDay());
-const setMsg = (id, text, cls = '') => { if (cls === 'err') ERRORS++; const el = document.getElementById(id); if (el) { el.textContent = (cls === 'ok' && nUi().saved()) || msgText(id, text); el.className = `msg ${cls}`; MSGS.set(id, { text: el.textContent, cls: el.className, at: Date.now() }); } };
+const setMsg = (id, text, cls = '') => { const el = document.getElementById(id); if (cls === 'err') { const own = RUNNING.filter((x) => el && x.at === place(el)); for (const x of own.length ? own : RUNNING) x.failed = true; } if (el) { el.textContent = (cls === 'ok' && nUi().saved()) || msgText(id, text); el.className = `msg ${cls}`; MSGS.set(id, { text: el.textContent, cls: el.className, at: Date.now() }); } };
 // V1.64: a save comes back as new data a moment later and redraws the page. What was just said ("Saved.", or what is
 // wrong with the form) stays readable then: eight seconds, a mistake one minute. A click or another page clears it.
 const MSGS = new Map();
@@ -3168,8 +3170,11 @@ async function onClick(e) {
     try {
       const x = t.dataset.fe ? JSON.parse(t.dataset.fe) : { t: t.dataset.feAdd, n: val('feAdd'), a: 'add' };
       const rec = fieldEdit({ title: x.t, nation: x.n, action: x.a, by: meName() || S.me });
+      if (viewOf() === 'comp-card') S.ocNation = ocNow();   // the card being written stays open
       if (S.db) await S.db.collection('rivals').doc(rec.id).set(rec); else S.rivals = [...S.rivals, rec];
-      if (x.a === 'add') S.ocNation = rec.nation; another(/^(oc|feAdd)/);
+      const writing = [...document.querySelectorAll('#main :is(input:not([type=hidden]),textarea,select)[id^="oc"]')].some((el) => !/^oc[TN]$/.test(el.id) && touched(el));
+      if (x.a === 'add' && !writing) S.ocNation = rec.nation;
+      if ((x.a === 'hide' && rec.nation === S.ocNation) || (x.a === 'add' && !writing)) another(/^(oc|feAdd)/); else { render(); if ($('#feAdd')?.value === x.n) $('#feAdd').value = ''; }
       setMsg('feMsg', x.a === 'add' ? `Added ${rec.nation}.` : x.a === 'hide' ? `${rec.nation} hidden.` : `${rec.nation} is back on the list.`, 'ok');
     } catch (err) { setMsg('feMsg', err.message, 'err'); }
     return;
@@ -3968,7 +3973,7 @@ async function onClick(e) {
       const c = checkin({ player: val('ciP'), title: S.wellTitle, date: val('ciD'), sleepH: val('ciH'), by: val('ciBy'), ...Object.fromEntries(ITEMS.map((k) => [k, val(`ci-${k}`)])) });
       if (S.db) await S.db.collection('wellbeing_checkins').doc(`${c.date}_${c.title}_${c.player}`.replace(/[^A-Za-z0-9_\-.]/g, '_')).set(c);
       else { S.well.checkins = S.well.checkins.filter((x) => !(x.player === c.player && x.date === c.date)); S.well.checkins.push(c); }
-      const ps = S.roster[S.wellTitle] || []; const next = ps[ps.indexOf(c.player) + 1]; render(); if (next && $('#ciP')) $('#ciP').value = next;
+      const ps = S.roster[S.wellTitle] || []; const next = ps[ps.indexOf(c.player) + 1]; const day = val('ciD'); const same = val('ciP') === c.player; render(); if ($('#ciP') && same) $('#ciP').value = next || c.player; if ($('#ciD')) $('#ciD').value = day;
       setMsg('ciMsg', `Saved ${c.player}, wellness ${c.wellness}/25.`, 'ok');
     } catch (err) { setMsg('ciMsg', err.code === 'permission_denied' || /permission|not_granted/.test(err.code || '') ? 'Only editors can save wellbeing records.' : err.message, 'err'); }
   }
@@ -3976,7 +3981,7 @@ async function onClick(e) {
     try {
       const x = loadSession({ player: val('slP'), title: S.wellTitle, date: val('slD'), kind: val('slK'), minutes: val('slM'), rpe: val('slR') });
       if (S.db) await S.db.collection('wellbeing_load').add(x); else S.well.loads.push(x);
-      const ps = S.roster[S.wellTitle] || []; const next = ps[ps.indexOf(x.player) + 1]; render(); if (next && $('#slP')) $('#slP').value = next;
+      const ps = S.roster[S.wellTitle] || []; const next = ps[ps.indexOf(x.player) + 1]; const day = val('slD'); const kind = val('slK'); const same = val('slP') === x.player; render(); if ($('#slP') && same) $('#slP').value = next || x.player; if ($('#slD')) { $('#slD').value = day; $('#slK').value = kind; }
       setMsg('slMsg', `Saved ${x.load} AU for ${x.player}.`, 'ok');
     } catch (err) { setMsg('slMsg', err.message, 'err'); }
   }
@@ -3987,15 +3992,16 @@ async function onClick(e) {
 }
 // A button action (save, add, tick) redraws its own form fresh and leaves other half-typed text alone. Any other redraw — a colleague's save
 // arriving from the shared database, a filter, the language switch — keeps what is being typed.
-const KEEPS = ['rpFill', 'rpProg', 'rpAdd', 'capMic', 'mrOff', 'mdPick', 'mdDrill', 'mdRoad', 'ds', 'dsOpen', 'dsClose', 'dsSave', 'net', 'mdayEdit', 'mdayAgain', 'mdayNote', 'mdayShut', 'mdaySave', 'mdayOff', 'mdayNotesave', 'wmResult', 'plMark', 'plAllpresent', 'plSaveatt', 'plAddconf', 'plDelconf'];
+const KEEPS = ['compSort', 'trWeeks', 'mtFitOk', 'wkOk', 'rpHist', 'rpHistx', 'rpFill', 'rpProg', 'rpAdd', 'capMic', 'mrOff', 'mdPick', 'mdDrill', 'mdRoad', 'ds', 'dsOpen', 'dsClose', 'dsSave', 'net', 'mdayEdit', 'mdayAgain', 'mdayNote', 'mdayShut', 'mdaySave', 'mdayOff', 'mdayNotesave', 'wmResult', 'plMark', 'plAllpresent', 'plSaveatt', 'plAddconf', 'plDelconf'];
+document.addEventListener('change', () => { CHANGING = true; setTimeout(() => { CHANGING = false; }, 0); }, true); window.addEventListener('change', () => { CHANGING = false; });
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); const what = b ? b.id || JSON.stringify(b.dataset) : '';
   if (b && RUNNING.some((x) => x.b === b || (!x.drew && what !== '{}' && x.what === what))) return;   // a second tap while the first is still being saved would save twice
-  const run = { b, what, writes: WRITES, errors: ERRORS, keep: !b || ['langBtn', 'modeBtn'].includes(b.id) || KEEPS.some((k) => k in b.dataset) }; if (!run.keep && $('#main')) run.own = ownForm(b, $('#main'));
+  const run = { b, what, writes: WRITES, at: b ? place(b) : '', keep: !b || ['langBtn', 'modeBtn'].includes(b.id) || KEEPS.some((k) => k in b.dataset) }; if (!run.keep && $('#main')) run.own = ownForm(b, $('#main'));
   PRESSED = b ? focusMark(document) : null; RUNNING.push(run);
-  try { await onClick(e); } finally {
+  try { run.now = true; let work; try { work = onClick(e); } finally { run.now = false; } await work; } finally {
     // Another button was pressed meanwhile, or only the shared database drew the page: the form that was saved is still full.
-    const drew = DREW; const again = !run.keep && run.own && run.errors === ERRORS && (drew ? drew !== run && RUNNING.length > 1 : run.live && WRITES !== run.writes && !run.drew);
+    const again = !run.keep && run.own && !run.failed && (DREW || (run.live && WRITES !== run.writes && !run.drew));
     RUNNING.splice(RUNNING.indexOf(run), 1);
     if (again) { const rest = RUNNING.splice(0); RUNNING.push(run); const said = [...MSGS]; try { render(); } finally { RUNNING.splice(0, RUNNING.length, ...rest); } for (const [id, x] of said) MSGS.set(id, x); restoreMsgs(); }
     if (!RUNNING.length) PRESSED = null;
@@ -4040,7 +4046,8 @@ document.addEventListener('change', (e) => {
     if (e.target.id === 'scN') { S.sc.nation = v; S.sc.matchId = ''; }
     if (e.target.id === 'scM') { S.sc.matchId = v; const m = (S.wecMatches || []).find((x) => x.id === v); if (m && fieldOf(S.sc.title, S.rivals).all.includes(m.opponent)) S.sc.nation = m.opponent; }
     if (e.target.id === 'scW') { S.sc.watch = v; return; }
-    another(/^scK/); return;
+    another(/^sc[NMKP]/); return;   // the lists follow what was chosen; a note being typed stays
+
   }
   if (e.target.dataset?.drBookopp || e.target.dataset?.drCsvfile) { drUi()?.onChange(e); return; }
   if (e.target.dataset?.plPickday) { plUi().onChange(e); return; }

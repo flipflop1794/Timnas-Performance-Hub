@@ -46,6 +46,8 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 | 8 | PUBG: matches without a drop spot no longer count as a spot of their own; shares use only the matches where the field was filled in | PUBG team page |
 | 16 | The advice from Dota 2 and PUBG match data (problem, reason, drill, success) is in Indonesian too | Dota 2, PUBG, Coaching cycle |
 | 16 | Support report: a group session that was typed but not added stops the save, so it cannot vanish | Support team |
+| 16 | Check-ins and training loads for a whole team: after a save the next player is chosen and the date stays | Wellbeing |
+| 16 | Two saves at once: each form empties only when its own save has worked, and an error message stays until it is read | Everywhere |
 
 ## Put it live (needs the go-ahead)
 Run `20261223120000_event_reviews.sql`, then `20261224010000_day_status.sql`, then merge to `main`.

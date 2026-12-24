@@ -5,7 +5,7 @@ const now = (el) => (el.type === 'checkbox' || el.type === 'radio' ? el.checked 
 // The record card a field stands in, or the heading of its panel without counts in brackets: two days or two teams are two records.
 export const place = (el) => el.closest('.obj[id]')?.id || (el.closest('.panel')?.querySelector('h2')?.textContent || '').replace(/\(\d+\)/g, '').replace(/\s+/g, ' ').trim();
 // What a field is known by from one drawing of the page to the next. Tick boxes without an id go by their group and value.
-export const keyOf = (el) => el.id || (el.type !== 'checkbox' ? '' : el.name ? `${el.name}=${el.value}` : Object.entries(el.dataset).filter(([k]) => k !== 'noTr').map((x) => x.join('=')).join('&'));
+export const keyOf = (el) => el.id || (el.type !== 'checkbox' ? '' : el.name ? `${el.name}=${el.value}` : `${Object.entries(el.dataset).filter(([k]) => k !== 'noTr').map((x) => x.join('=')).join('&')}=${el.value}`);
 // A pressed button may clear its own form (the smallest box around it that has fields), nothing else on the page. Returns
 // what stood in that form, or null for a button that changes the record the page shows: then nothing is carried over.
 export function ownForm(b, main) {

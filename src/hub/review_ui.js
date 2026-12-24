@@ -10,7 +10,7 @@ import { coachesOf } from '../core/people.js';
 import { MONO } from './icons.js';
 
 const MEDAL = ['gold', 'silver', 'bronze'];
-export function reviewUi({ S, esc, tag, banner, setMsg, render, meName, today, titles, canWrite, stored }) {
+export function reviewUi({ S, another = () => render(), esc, tag, banner, setMsg, render, meName, today, titles, canWrite, stored }) {
   S.reviews ||= []; S.rv ||= { event: null, title: null, edit: false };
   const lang = () => (S.lang === 'id' ? 'id' : 'en'); const T = (en, id) => (S.lang === 'id' ? id : en); const t = (x) => x[lang()];
   const day = (iso) => niceDay(iso, lang());
@@ -142,7 +142,7 @@ export function reviewUi({ S, esc, tag, banner, setMsg, render, meName, today, t
     if (d.rvCopy) { const rec = S.reviews.find((r) => r.id === d.rvCopy); try { await navigator.clipboard.writeText(reviewText(rec, lang())); setMsg('rvMsg', T('Copied: paste it in the staff group.', 'Tersalin: tempel di grup staf.'), 'ok'); } catch { setMsg('rvMsg', T('Copy did not work on this device.', 'Tidak bisa menyalin di perangkat ini.'), 'err'); } return true; }
     return false;
   }
-  const onChange = (el) => { if (el.id !== 'rvEvent') return false; S.rv.event = el.value; S.rv.title = null; S.rv.edit = false; render(); return true; };
+  const onChange = (el) => { if (el.id !== 'rvEvent') return false; S.rv.event = el.value; S.rv.title = null; S.rv.edit = false; another(/^rv-/); return true; };
 
   // The line under the last event on the season card, and what My day asks for.
   function line(ts) {
