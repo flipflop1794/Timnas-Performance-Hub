@@ -14,6 +14,7 @@ const LEVEL = { 'Tier 1 international': 1.5, 'Tier 1 domestic': 0.5, 'Tier 2': -
 const PRIOR = { own: [0, 0.6], level: [-0.35, 0.2] };     // our own strength, and what a stronger partner costs per step
 export const RECENT = 30;                                 // our own rate: the last 30 games in which the moment was noted
 export const recentOf = (title) => WORLD[title]?.recent || RECENT;   // PUBG Mobile: 60, one match says little
+export const PROOF = 0.7;                               // counted at a champion's level, but still below it with more chance than this: may be luck
 export const MIN_OWN = 5;                                 // fewer noted games than this: not measured yet
 const HALF = 12;                                          // CS2: rounds in a half
 const byTime = (a, b) => a.date.localeCompare(b.date) || String(a.at).localeCompare(String(b.at)) || a.no - b.no;
@@ -201,31 +202,35 @@ export function gameModel(title, data, { asOf = localDay(), obs = null } = {}) {
   const all = (obs || observations(title, data)).filter((o) => o.date <= asOf); const ours = own(all); const noted = ours.filter((o) => hasMoments(o.m));
   const defs = momentsOf(title); const factors = []; const last = recentOf(title); const up = (f) => (f.type === 'avg' && f.better === 'down' ? -1 : 1);
   const levels = levelsOf(title, ours);
-  // What is already counted at a champion's level is not what to practise next, however careful the model reads it.
-  const held = (f) => levels[f.k].raw != null && up(f) * (levels[f.k].raw - f.champ.v) >= 0;
+  // What is counted at a champion's level over enough games is not what to practise next, however careful the model reads it.
+  const top = (f) => levels[f.k].raw != null && up(f) * (levels[f.k].raw - f.champ.v) >= 0; const unsure = (f, x) => (f.type === 'avg' ? x.s : (x.hi - x.lo) / (2 * Z80)); const below = (f) => phi((up(f) * (f.champ.v - levels[f.k].v)) / unsure(f, levels[f.k]));
+  const held = (f) => top(f) && below(f) <= PROOF;
+  // How much is still missing to a champion's level, over everything the true level may be: a point counted well over a few
+  // games may still be weak. Tested with tools/models/advice_check.mjs against taking the middle of the range only.
+  const missing = (f, x) => { const d = up(f) * (f.champ.v - x.v); const sd = unsure(f, x); if (!(sd > 0)) return Math.max(0, d); const z = d / sd; return d * phi(z) + (sd * Math.exp((-z * z) / 2)) / Math.sqrt(2 * Math.PI); };
   for (const f of w.factors) {
     const x = { ...f, note: f.champ.note || null };
     if (f.type === 'share') {
       const r = levels[f.k]; x.us = r; x.sure = 1 - above(r, f.champ.v); x.measured = r.games >= 3; const [c, s, fk] = ['conv', 'sal', 'fk'].map((k) => levels[k].v);
       const per = { fk: c - s, conv: fk, sal: 1 - fk, ct: 0.5, t: 0.5 }[f.k];
-      const worth = (d) => winsFor(mapChance(Math.min(0.95, 0.5 + per * d)) - 0.5); x.per = per; x.worth10 = worth(0.1); x.gain = x.measured ? worth(held(f) ? 0 : Math.max(0, f.champ.v - r.v)) : null; x.top = worth(f.champ.v - f.avg);
+      const worth = (d) => winsFor(mapChance(Math.min(0.95, 0.5 + per * d)) - 0.5); x.per = per; x.worth10 = worth(0.1); x.gain = x.measured ? worth(held(f) ? 0 : missing(f, r)) : null; x.top = worth(f.champ.v - f.avg);
     } else if (f.type === 'avg') {
       const a = levels[f.k]; x.us = a; x.measured = a.n >= MIN_OWN; x.sure = a.n ? phi((up(f) * (f.champ.v - a.v)) / a.s) : 0.5;
-      const d = held(f) ? 0 : Math.max(0, up(f) * (f.champ.v - a.v));
+      const d = held(f) ? 0 : missing(f, a);
       if (f.late) { x.gain = null; x.top = 0; } else if (w.engine === 'points') { x.gain = x.measured ? d * f.worth : null; x.top = Math.abs(f.champ.v - f.avg) * f.worth; }
       else if (w.engine === 'goals') {
         const now = [levels.gf.v, levels.ga.v]; const half = (g, c) => { const o = goalOdds(Math.max(0.05, g), Math.max(0.05, c)); return o.win + o.draw / 2; };
-        const better = f.k === 'gf' ? [Math.max(now[0], f.champ.v), now[1]] : [now[0], Math.min(now[1], f.champ.v)];
+        const better = f.k === 'gf' ? [now[0] + d, now[1]] : [now[0], Math.max(0.05, now[1] - d)];
         x.gain = x.measured ? (held(f) ? 0 : winsFor(half(...better) - half(...now))) : null; x.top = winsFor(half(f.k === 'gf' ? f.champ.v : 1.4, f.k === 'ga' ? f.champ.v : 1.4) - 0.5);
       }
     } else {
       const r = levels[f.k]; x.learned = learnMoment(title, f, all); x.counts = counts(title, f, ours); x.others = counts(title, f, all.filter((o) => o.who !== 'us'));
       x.us = r; x.measured = r.n >= MIN_OWN; x.sure = 1 - above(r, f.champ.v);
       const swing = w.engine === 'points' ? x.learned.b : winsFor(2 * x.learned.p - 1); x.swing = swing;
-      x.gain = x.measured ? (held(f) ? 0 : Math.max(0, (f.champ.v - r.v) * swing)) : null; x.top = Math.max(0, (f.champ.v - 0.5) * swing);
+      x.gain = x.measured ? (held(f) ? 0 : Math.max(0, missing(f, r) * swing)) : null; x.top = Math.max(0, (f.champ.v - 0.5) * swing);
     }
     // Where we stand: at the champion's level, close to it (the range reaches it), or below it.
-    x.held = held(f); x.state = !x.measured ? 'unknown' : up(f) * (x.us.v - f.champ.v) >= 0 ? 'champion' : x.held || (up(f) > 0 ? x.us.hi >= f.champ.v : x.us.lo <= f.champ.v) ? 'close' : 'below';
+    x.held = held(f); x.lucky = !x.held && top(f); x.state = !x.measured ? 'unknown' : up(f) * (x.us.v - f.champ.v) >= 0 ? 'champion' : top(f) || (up(f) > 0 ? x.us.hi >= f.champ.v : x.us.lo <= f.champ.v) ? 'close' : 'below';
     factors.push(x);
   }
   const measured = factors.filter((f) => f.measured); const order = [...factors].filter((f) => !f.late).sort((a, b) => (b.gain ?? -1) - (a.gain ?? -1) || b.top - a.top);

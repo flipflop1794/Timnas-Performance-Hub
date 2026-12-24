@@ -27,8 +27,8 @@ many of 100 was the first advice after 30 games one of the two best things to pr
 | MLBB | 83 | 72 | 73 | 50 |
 | MLBB Women | 82 | 70 | 69 | 50 |
 | Dota 2 | 81 | 71 | 65 | 40 |
-| CS2 | 88 | 24 | 89 | 29 |
-| CS2 Women | 86 | 24 | 89 | 29 |
+| CS2 | 98 | 29 | 98 | 29 |
+| CS2 Women | 97 | 29 | 98 | 29 |
 | PUBG Mobile | 98 | 74 | 100 | 29 |
 | eFootball | 99 | 99 | 89 | 33 |
 
@@ -39,6 +39,13 @@ What it taught us, and what was changed because of it:
   apart, and the same check gives 69.
 - **In CS and PUBG Mobile the general advice is hard to beat**: rounds on the T side, and placement. There the model is worth
   its counting and its follow-up, not a surprising first advice.
+- **The CS2 teams of the check were wrong, not only the model.** The professionals' numbers count all rounds, also the three
+  of each half that hang on the pistol. The made-up teams used to reach a champion's level in the other nine only, so the
+  "right answer" was too low for the CT side. Corrected on 24 December; with every level known the model now brings 99% of
+  the possible gain (93% before).
+- **What is still missing is now counted over the whole range of the level**, not from its middle. A point counted at a
+  champion's level is left out only when it is not probably luck (`PROOF` in `game_model.js`). After ten games this helps
+  most: CS2 98 instead of 95, PUBG Mobile 99 instead of 95.
 - **The widest gap by eye misleads most in CS2**, because pistol rounds are few and swing widely.
 - The check is as good as its made-up teams. It says nothing about whether the starting weights are right for our teams.
 

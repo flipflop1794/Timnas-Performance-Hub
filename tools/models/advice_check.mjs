@@ -49,7 +49,10 @@ function chainTeam(title, t) {
 // ---------------------------------------------------------------- CS2: rounds
 // First kill, man advantage, man down and the two sides make a normal round; a pistol round decides the two after it as
 // often as it did on the 673 maps the model was trained on.
-const AFTER = [0.795, 0.625]; const TILT = 0.0565;
+const AFTER = [0.795, 0.625];
+// CT sides won 55.65% of all rounds. The three rounds of a half that hang on the pistol are even between equal teams, so the
+// other nine carry the whole difference.
+const TILT = (0.0565 * 12) / 9;
 function roundTeam(title, t) {
   const w = WORLD[title]; const champ = (k) => w.factors.find((f) => f.k === k).champ.v;
   const x = { fk: clip(t.team(0.5, 0.026), 0.35, 0.65), conv: clip(t.team(0.75, 0.022), 0.6, 0.9), sal: clip(t.team(0.25, 0.02), 0.1, 0.4), ct: t.team(0, 0.022), t: t.team(0, 0.016), p1: clip(t.team(0.5, 0.055), 0.2, 0.8), p2: clip(t.team(0.5, 0.055), 0.2, 0.8) };
@@ -57,10 +60,18 @@ function roundTeam(title, t) {
   const normal = (q, ct) => { const p = parts(q, ct); return p.fk * p.conv + (1 - p.fk) * p.sal; };
   const chanceOf = (q, i, ct, pistol) => (i === 1 ? q.p1 : i === 13 ? q.p2 : i === 2 || i === 14 ? (pistol ? AFTER[0] : 1 - AFTER[0]) : i === 3 || i === 15 ? (pistol ? AFTER[1] : 1 - AFTER[1]) : normal(q, ct));
   const map = (q) => { let sum = 0; for (const start of [true, false]) { const memo = new Map(); const f = (a, b, pistol) => { if (a === 13) return 1; if (b === 13) return 0; if (a === 12 && b === 12) { const p = (normal(q, true) + normal(q, false)) / 2; return (p * p) / (p * p + (1 - p) * (1 - p)); } const key = a * 100 + b * 2 + (pistol ? 1 : 0); if (memo.has(key)) return memo.get(key); const i = a + b + 1; const p = chanceOf(q, i, i <= 12 ? start : !start, pistol); const now = i === 1 || i === 13; const v = p * f(a + 1, b, now ? true : pistol) + (1 - p) * f(a, b + 1, now ? false : pistol); memo.set(key, v); return v; }; sum += f(0, 0, false) / 2; } return sum; };
-  const now = map(x); const gain = {}; const up = (k, v) => { gain[k] = Math.max(0, 100 * (map({ ...x, [k]: Math.max(x[k], v) }) - now)); };
-  for (const k of ['fk', 'conv', 'sal', 'p1', 'p2']) up(k, champ(k));
-  // The side levels count every round of that side, pistols included; the rest of the side has to make up the difference.
-  for (const [k, ct] of [['ct', true], ['t', false]]) { const level = (v) => normal({ ...x, [k]: v }, ct); up(k, solve(level, Math.max(level(x[k]), champ(k)), -0.3, 0.6)); }
+  // What a coach would count over many maps: every round of a half, the pistol and the two after it included, exactly as
+  // the numbers of the professionals were counted.
+  const counted = (q) => {
+    const c = { fk: 0, fkw: 0, lost: 0, saved: 0, ct: 0, t: 0 }; const pistol = (q.p1 + q.p2) / 2; const after = AFTER.map((v) => pistol * v + (1 - pistol) * (1 - v));
+    for (const ct of [true, false]) { const p = parts(q, ct); const [a, b, d, e] = [p.fk * p.conv, (1 - p.fk) * p.sal, p.fk * (1 - p.conv), (1 - p.fk) * (1 - p.sal)];
+      for (const [times, win] of [[9, normal(q, ct)], [1, pistol], [1, after[0]], [1, after[1]]]) { const fw = (win * a) / (a + b); const fl = ((1 - win) * d) / (d + e); c.fk += times * (fw + fl); c.fkw += times * fw; c.lost += times * (1 - fw - fl); c.saved += times * (win - fw); c[ct ? 'ct' : 't'] += (times * win) / 12; } }
+    return { fk: c.fk / 24, conv: c.fkw / c.fk, sal: c.saved / c.lost, ct: c.ct, t: c.t, p1: q.p1, p2: q.p2 };
+  };
+  const now = map(x); const level = counted(x); const gain = {};
+  // A point lifted until it is counted at a champion's level, everything else as it was.
+  const RANGE = { fk: [0.05, 0.98], conv: [0.05, 0.95], sal: [0.02, 0.9], p1: [0.02, 0.98], p2: [0.02, 0.98], ct: [-0.4, 0.6], t: [-0.4, 0.6] };
+  for (const k of Object.keys(RANGE)) gain[k] = level[k] >= champ(k) ? 0 : Math.max(0, 100 * (map({ ...x, [k]: solve((v) => counted({ ...x, [k]: v })[k], champ(k), x[k], RANGE[k][1]) }) - now));
   const play = (n) => Array.from({ length: n }, (_, g) => {
     const start = t.r() < 0.5; let us = 0; let them = 0; let cts = 0; let fk = 0; let fkl = 0; let pistol = false; const m = { start: start ? 'CT' : 'T' };
     for (let i = 1; (us < 13 && them < 13) || (us >= 12 && them >= 12 && Math.abs(us - them) < 2); i++) {
@@ -69,7 +80,7 @@ function roundTeam(title, t) {
     }
     return game(title, g, n, { y: us > them ? 1 : 0, us, them, ct: cts, map: 'Sample', m: { ...m, fk, fkl } });
   });
-  return { gain, play, level: { fk: x.fk, conv: x.conv, sal: x.sal, p1: x.p1, p2: x.p2, ct: normal(x, true), t: normal(x, false) } };
+  return { gain, play, level };
 }
 
 // ---------------------------------------------------------------- PUBG Mobile: points

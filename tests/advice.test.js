@@ -12,7 +12,7 @@ const kept = JSON.parse(readFileSync(new URL('../research_notes/models/advice_ch
 
 test('the numbers on the page are those of the full check', () => {
   assert.equal(kept.teams, ADVICE.teams); assert.deepEqual(Object.keys(ADVICE.by).sort(), MODEL_TITLES.slice().sort());
-  for (const t of MODEL_TITLES) { const r = row(t, ADVICE.games); assert.deepEqual(ADVICE.by[t], [Math.round(r.model[1]), Math.round(r.draw[1]), Math.round(r.gap[1])], t); assert.ok(r.model[1] > r.draw[1] + 25, `${t}: far better than a draw`); assert.ok(r.model[1] >= r.gap[1] - 1, `${t}: never worse than the widest gap by eye`); assert.ok(r.inside > 68 && r.inside < 92, `${t}: the ranges hold ${r.inside} of 100`); }
+  for (const t of MODEL_TITLES) { const r = row(t, ADVICE.games); assert.deepEqual(ADVICE.by[t], [Math.round(r.model[1]), Math.round(r.draw[1]), Math.round(r.gap[1]), Math.round(r.world[1])], t); assert.ok(r.model[1] > r.draw[1] + 25, `${t}: far better than a draw`); assert.ok(r.model[1] >= r.gap[1] - 1, `${t}: never worse than the widest gap by eye`); assert.ok(r.inside > 68 && r.inside < 92, `${t}: the ranges hold ${r.inside} of 100`); }
 });
 
 test('a smaller check gives the same picture: the engine still does what was measured', () => {
@@ -34,4 +34,10 @@ test('CS: a point starts from what the others say about the team, and its own ro
   // Same rounds after the first kill, but one team wins far more opening duels: its other points are read a little higher.
   const strong = gameModel('CS2', {}, { asOf: '2026-12-20', obs: Array.from({ length: 20 }, (_, i) => map(13, 8, 13, 3, i)) }); const weak = gameModel('CS2', {}, { asOf: '2026-12-20', obs: Array.from({ length: 20 }, (_, i) => map(8, 13, 8, 2, i)) }); const v = (m, k) => m.factors.find((f) => f.k === k).us.v;
   assert.ok(v(strong, 'p1') > 0.5 && v(weak, 'p1') < 0.5, 'nobody noted a pistol, yet the better team is expected to win more of them'); assert.equal(strong.factors.find((f) => f.k === 'p1').measured, false);
+});
+
+test('a level that may be luck stays on the list, one that is proven leaves it', () => {
+  const map = (i) => ({ title: 'PUBG Mobile', who: 'us', id: `p${i}`, at: String(i), no: 1, date: `2026-11-${String((i % 28) + 1).padStart(2, '0')}`, lv: 0, side: 0, y: null, place: i % 2 ? 1 : 9, kills: 6, pts: (i % 2 ? 10 : 0) + 6, m: {} });
+  const at = (n) => gameModel('PUBG Mobile', {}, { asOf: '2026-12-20', obs: Array.from({ length: n }, (_, i) => map(i)) }).factors.find((f) => f.k === 'place');
+  const few = at(6); assert.ok(few.lucky && !few.held && few.gain > 0.3, 'six matches prove little'); const many = at(60); assert.ok(many.held && !many.lucky); assert.equal(many.gain, 0);
 });

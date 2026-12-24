@@ -177,8 +177,8 @@ const FOOT = {
 const borrow = (w, of) => ({ ...w, borrowed: of, need: Math.round(w.need * 0.8), factors: w.factors.map((f) => ({ ...f, trust: Math.round(f.trust * 0.75), ...(f.effect ? { effect: [f.effect[0] * 0.9, f.effect[1] * 1.4] } : {}) })) });
 // Is the first advice right? tools/models/advice_check.mjs made up 2,000 teams per game whose real weakness is known. In how
 // many of 100 was the first advice after 30 games one of the two best, against drawing a point at random and against
-// taking the widest gap by eye.
-export const ADVICE = { teams: 2000, games: 30, by: { 'Dota 2': [81, 40, 71], MLBB: [83, 50, 72], 'MLBB Women': [82, 50, 70], 'PUBG Mobile': [98, 29, 74], eFootball: [99, 33, 99], CS2: [88, 29, 24], 'CS2 Women': [86, 29, 24] } };
+// taking the widest gap by eye, and against telling every team the same (what helps an average team most).
+export const ADVICE = { teams: 2000, games: 30, by: { 'Dota 2': [81, 40, 71, 65], MLBB: [83, 50, 72, 73], 'MLBB Women': [82, 50, 70, 69], 'PUBG Mobile': [98, 29, 74, 100], eFootball: [99, 33, 99, 89], CS2: [98, 29, 29, 98], 'CS2 Women': [97, 29, 29, 98] } };
 export const WORLD = { CS2, 'CS2 Women': borrow(CS2, 'CS2'), MLBB, 'MLBB Women': borrow(MLBB, 'MLBB'), 'Dota 2': DOTA, 'PUBG Mobile': PUBGM, eFootball: FOOT };
 export const MODEL_TITLES = ['Dota 2', 'MLBB', 'MLBB Women', 'PUBG Mobile', 'eFootball', 'CS2', 'CS2 Women'];
 export const hasModel = (title) => !!WORLD[title];
