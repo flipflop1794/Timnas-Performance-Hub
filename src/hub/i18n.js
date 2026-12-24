@@ -597,7 +597,6 @@ const EXACT = {
   "Add a correction": "Tambah koreksi",
   "Correction or follow-up": "Koreksi atau tindak lanjut",
   "Add note": "Tambah catatan",
-  "Download CSV": "Unduh CSV",
   "Download all as CSV": "Unduh semua sebagai CSV",
   "Start the next session from here": "Mulai sesi berikutnya dari sini",
   "Next session starts from": "Sesi berikutnya dimulai dari",

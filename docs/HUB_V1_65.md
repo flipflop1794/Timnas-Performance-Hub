@@ -66,6 +66,7 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 | 14 | While a saved game is being fixed, only "Save the fix" is offered; "Save report" comes back afterwards | Scrim reports |
 | 14 | Attendance shows all four choices (present, late, absent, excused) on laptops too; before, "Excused" was cut off. Buttons in the opponent tables fit on a tablet | Schedule and attendance, competitors |
 | 14 | What leaves the hub says the same as its pages: the WhatsApp copy after a corrected game, the brief of an earlier week, draws and match wins in the files, the Scrim Log in playing order, the draft book in the opponent card file, visits counted as visits | Copies, files, print |
+| 14 | The dashboard download is an Excel file: in a CSV, Excel can read a result such as 2-1 as a date | Main dashboard |
 
 ## Put it live (needs the go-ahead)
 Run `20261223120000_event_reviews.sql`, then `20261224010000_day_status.sql`, then merge to `main`.

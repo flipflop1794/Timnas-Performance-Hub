@@ -94,7 +94,7 @@ async function page(hash, db) {
     go: async (h) => { dom.window.location.hash = h; dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange')); await wait(); } };
 }
 
-test('page: Download Excel on a title and on all titles; the Main dashboard downloads its table as CSV', async () => {
+test('page: Download Excel on a title and on all titles; the Main dashboard downloads its table as Excel', async () => {
   const db = mock(); const t0 = localDay();
   const reps = [scrimReport({ title: 'Dota 2', date: t0, by: 'Coach Rama', partner: 'Team C', won: '2', lost: '1', adjust: 'Smoke at 10:00' }),
     scrimReport({ title: 'CS2', date: shiftDay(t0, -1), by: 'Coach B', partner: 'Team D', won: '1', lost: '0', adjust: 'Retake B faster', progress: '4' })];
@@ -108,9 +108,9 @@ test('page: Download Excel on a title and on all titles; the Main dashboard down
   await h.go('reports-all'); h.d.querySelector('[data-report-xlsx="*"]').click(); await h.wait();
   const all = unzip(h.saved[1].data); assert.match(all['xl/workbook.xml'], /name="Summary".*name="Dota 2".*name="CS2"/s);
   await h.go('overview'); h.d.getElementById('ovCsv').click(); await h.wait();
-  const csv = h.saved[2]; assert.match(csv.filename, /^main-dashboard-\d{4}-\d{2}-\d{2}\.csv$/);
-  const lines = csv.data.replace(CSV_BOM, '').split('\r\n'); assert.match(lines[0], /^Date \(WIB\),Title,Practice quality/);
-  assert.equal(lines.length, 8, 'header + 7 titles'); assert.ok(lines.some((l) => /,Dota 2,/.test(l) && /2-1/.test(l) && /Smoke at 10:00/.test(l)));
+  const board = h.saved[2]; assert.match(board.filename, /^main-dashboard-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const xml = unzip(board.data)['xl/worksheets/sheet1.xml']; const lines = xml.split('<row ').slice(1); assert.match(lines[0], /Date \(WIB\).*Title.*Practice quality/);
+  assert.equal(lines.length, 8, 'header + 7 titles'); assert.ok(lines.some((l) => />Dota 2</.test(l) && /t="inlineStr"[^>]*><is><t[^>]*>2-1</.test(l) && /Smoke at 10:00/.test(l)), 'the result stays text, never a date');
 });
 
 test('page: support staff weekly dashboard — the week grid, week picker, counts-only WhatsApp copy', async () => {

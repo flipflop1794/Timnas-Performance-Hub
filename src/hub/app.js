@@ -67,7 +67,7 @@ import { streak, coachBadges, newlyEarned } from '../core/streaks.js';
 import { countdown, eventById, eventOn, nextEvent, matchEvents, FINISH, applySeason, assignedTitles, follow } from '../core/season.js';
 import { EXTRA, EVERY_TITLE, extraBy, isExtra } from '../core/titles.js';
 import { settle } from '../core/settled.js';
-import { scrimReport, addNote as reportNote, byDay as reportDays, reportSummary, reportsCsv, reportsSheets, tableCsv, scrimLogCsv, resultText, reportWhatsApp, GAME_SPEC, PROGRESS, ROSTER_PLAYED, FIX_CHECK } from '../core/reports.js';
+import { scrimReport, addNote as reportNote, byDay as reportDays, reportSummary, reportsCsv, reportsSheets, scrimLogCsv, resultText, reportWhatsApp, GAME_SPEC, PROGRESS, ROSTER_PLAYED, FIX_CHECK } from '../core/reports.js';
 import { isScrimLog, TIME_SLOTS } from '../core/scrim_log.js';
 import { seedRosters, effective, editPlayers, recordCheck, newRoster, checkStatus, fromWec, dotaPool, ACCOUNT_KIND, ROLE_HINT, rosterKey, CHECK_EVERY_DAYS } from '../core/rosters.js';
 import { loadReadiness, READINESS_SLOT } from '../readiness/contract.js';
@@ -2079,12 +2079,12 @@ function squadRows(titles, t0) {
 }
 const matchesAhead = (titles, t0) => S.wecMatches.filter((m) => titles.includes(m.title) && m.date >= t0 && !m.result).sort((a, b) => a.date.localeCompare(b.date) || String(a.time).localeCompare(String(b.time)));
 const matchRow = (m, extra = '') => `<li><b class="r-n">${esc(m.date)}${m.time ? ` <span class="note">${esc(m.time)}</span>` : ''}</b><div class="r-m">${esc(m.title)} vs ${esc(m.opponent)} <span class="note">${esc(m.stage || 'stage TBD')}</span></div>${extra}</li>`;
-// V1.45: the squad board as CSV (one row per title, the same numbers as on screen).
-function overviewCsv() {
+// V1.65: the squad board as an Excel file (one row per title, the same numbers as on screen). As CSV, Excel read a "2-1" as 2 January.
+function overviewSheet() {
   const t0 = today();
   const head = ['Date (WIB)', 'Title', 'Practice quality (0-100)', 'Change vs week before', 'Sessions, last 7 days', 'Result, last 7 days', 'Plan followed (1-5)', 'Results trend (2 weeks vs 2 before)', 'Next match', 'Overdue follow-ups', 'Last report', 'Next session starts from'];
-  return tableCsv(head, squadRows(PQ_ORDER.filter(titleVisible), t0).map((r) => [t0, r.title, r.q.score ?? '', r.q.change ?? '', r.sessions, r.sessions ? recordText(r.sm, r.spec, true) : '', r.progress ?? '', r.verdict,
-    r.next ? `${r.next.date}${r.next.time ? ` ${r.next.time}` : ''} vs ${r.next.opponent}` : '', r.overdue, r.sm.last ? r.sm.last.date : '', r.sm.carryOver?.adjust || '']));
+  return { name: 'National teams', columns: head.map((header, i) => ({ header, width: i === 11 ? 60 : i > 6 || i === 1 ? 20 : 13, wrap: i === 11 })), rows: squadRows(PQ_ORDER.filter(titleVisible), t0).map((r) => [t0, r.title, r.q.score ?? '', r.q.change ?? '', r.sessions, r.sessions ? recordText(r.sm, r.spec, true) : '', r.progress ?? '', r.verdict,
+    r.next ? `${r.next.date}${r.next.time ? ` ${r.next.time}` : ''} vs ${r.next.opponent}` : '', r.overdue, r.sm.last ? r.sm.last.date : '', r.sm.carryOver?.adjust || '']) };
 }
 V.overview = () => {
   if (S.mode === 'demo') return `<div class="panel">${DEMO_BANNER}<p class="empty">The dashboard uses operational records only.</p></div>`;
@@ -2103,7 +2103,7 @@ V.overview = () => {
     ${tile('Proposals waiting', String(waiting.length), 'for Head Coach or assistant coach review', '#staff-cycle')}</div>
   ${S.scrimLoad === 'error' || S.reportLoad === 'error' ? `<div class="panel">${banner('block', '<div>Sessions or reports could not be loaded: these numbers are incomplete.</div>')}</div>` : ''}
   ${told ? brief : ''}
-  <div class="panel"><div class="ph"><h2>National teams</h2><div class="toolbar"><span class="msg" id="ovCsvMsg"></span><button class="btn small" type="button" id="ovCsv">Download CSV</button></div></div>
+  <div class="panel"><div class="ph"><h2>National teams</h2><div class="toolbar"><span class="msg" id="ovCsvMsg"></span><button class="btn small" type="button" id="ovCsv">Download Excel</button></div></div>
     ${sqUi().board(rows.map((r) => ({ ...r, href: `#${TEAM_TAB[r.title]}`, trendHref: `#${teamOf(r.title)}-trends`, trend: r.verdict ? verdictTag(r.verdict) : '' })), t0)}
     <details class="howto"><summary>How to read this</summary><p class="note">Last five: the newest session is on the right; PUBG Mobile shows points per match. Last 7 days: a filled day had a session, a darker one two or more. Practice quality: how rigorously the title practises (sessions held, objectives, reports, follow-ups), 0–100, ▲▼ against the week before; the mark on the bar is 70, the target proposed on the roadmap. Results trend: last 2 weeks against the 2 before; "Better" or "Worse" only when the change is beyond chance.</p></details></div>
   <div class="cols3"><div class="panel"><h2>Matches coming up</h2>${ahead.length ? `<ul class="plain rows days">${ahead.slice(0, 8).map((m) => matchRow(m)).join('')}</ul>` : '<p class="empty">No match entered yet (Tournament → Match-day runbook).</p>'}${mtUi().results(titles)}
@@ -3879,7 +3879,7 @@ async function onClick(e) {
   if (id === 'ovCsv') {
     try {
       const dl = await window.claude?.use?.('downloads'); if (!dl) throw new Error('Downloads are not available in this view.');
-      await dl.save({ filename: `main-dashboard-${today()}.csv`, data: overviewCsv() }); setMsg('ovCsvMsg', 'Saved.', 'ok');
+      await dl.save({ filename: `main-dashboard-${today()}.xlsx`, data: (await XL.wait()).makeXlsx([overviewSheet()]) }); setMsg('ovCsvMsg', 'Saved.', 'ok');
     } catch (err) { setMsg('ovCsvMsg', err.code === 'declined' ? 'Download cancelled.' : err.message, err.code === 'declined' ? '' : 'err'); }
     return;
   }
