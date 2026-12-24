@@ -46,7 +46,7 @@ export function offlineUi(ctx) {
     const el = document.getElementById('net'); if (!el) return; const s = S.mode === 'demo' ? null : S.net; let html = ''; let cls = '';
     if (s) {
       const ask = s.stuck.length ? `<button type="button" class="linkbtn" data-net="open" aria-expanded="${!!S.netOpen}">${T(`${changes(s.stuck.length)} ${s.stuck.length === 1 ? 'needs' : 'need'} your decision`, `${changes(s.stuck.length)} menunggu keputusan Anda`)}</button>` : ''; const waits = s.waiting ? T(`${changes(s.waiting)} ${s.waiting === 1 ? 'waits' : 'wait'} on this device and ${s.waiting === 1 ? 'is' : 'are'} sent when the connection is back.`, `${changes(s.waiting)} menunggu di perangkat ini dan dikirim begitu koneksi kembali.`) : '';
-      if (S.netOut) { cls = 'off'; const n = s.waiting + s.stuck.length; html = `<p><b>${T(`${changes(n)} not sent yet.`, `${changes(n)} belum terkirim.`)}</b> ${T('Signing out deletes them from this device.', 'Keluar akan menghapusnya dari perangkat ini.')}</p><span class="toolbar"><button type="button" class="btn small" data-net="out">${T('Sign out and delete', 'Keluar dan hapus')}</button><button type="button" class="btn small" data-net="stay">${T('Stay signed in', 'Tetap masuk')}</button></span>`; }
+      if (S.netOut) { cls = 'off'; const n = unsent(); html = `<p><b>${T(`${changes(n)} not sent yet.`, `${changes(n)} belum terkirim.`)}</b> ${T('Signing out deletes them from this device.', 'Keluar akan menghapusnya dari perangkat ini.')}</p><span class="toolbar"><button type="button" class="btn small" data-net="out">${T('Sign out and delete', 'Keluar dan hapus')}</button><button type="button" class="btn small" data-net="stay">${T('Stay signed in', 'Tetap masuk')}</button></span>`; }
       else if (s.offline) { cls = 'off'; html = `<p><b>${T('No internet.', 'Tanpa internet.')}</b> ${s.since ? T(`You see the records of ${when(s.since)}.`, `Yang tampil: data ${when(s.since)}.`) : ''} ${waits}</p>${ask}`; }
       else if (s.waiting) { cls = 'send'; html = `<p>${T(`Sending ${changes(s.waiting)}…`, `Mengirim ${changes(s.waiting)}…`)}</p>${ask}`; }
       else if (s.stuck.length) { cls = 'off'; html = ask; }
@@ -55,7 +55,7 @@ export function offlineUi(ctx) {
     }
     if (el.dataset.html === html) return; el.dataset.html = html; el.innerHTML = html ? `<div class="net ${cls}">${html}</div>` : '';
   }
-  const unsent = () => { const s = db()?.state(); return s ? s.waiting + s.stuck.length : 0; };
+  const unsent = () => { const s = db()?.state(); return (s ? s.waiting + s.stuck.length : 0) + (ctx.notes?.() || 0); };
 
   // ---------------------------------------------------------------- the match-day page
   function look(type) { const f = files(); if (!f?.can()) return; S.net1 = { ...(S.net1 || {}), busy: type }; f.ask(type).then((x) => { S.net1 = { ...(x || {}), asked: true, busy: '' }; render(); }, () => { S.net1 = { asked: true, busy: '' }; render(); }); }

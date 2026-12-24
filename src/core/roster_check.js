@@ -25,13 +25,21 @@ export function diffNames(from, to) {
   const has = (xs, n) => xs.some((x) => norm(x) === norm(n));
   return { added: to.filter((n) => !has(from, n)), removed: from.filter((n) => !has(to, n)) };
 }
+const exact = (a, b) => a.length === b.length && a.every((n, i) => n === b[i]);
+// Two people with the same list open: "typed" was written from "base", and the list is "now" by the time it is saved. Only
+// what was changed since "base" is applied, so a colleague's new player stays.
+export function mergeNames(base, typed, now) {
+  if (exact(base, now)) return typed; const at = (xs, n) => xs.find((x) => norm(x) === norm(n));
+  const out = now.filter((n) => typed.includes(n) || !base.includes(n) || at(typed, n)).map((n) => (base.includes(n) && !typed.includes(n) ? at(typed, n) : n));
+  return [...out, ...typed.filter((n) => !at(base, n) && !at(out, n))];
+}
 const same = (a, b) => { const d = diffNames(a, b); return !d.added.length && !d.removed.length; };
 
 // names: the list as it should be. The same as the current list = "this roster is right".
 export function rosterCheck(prev, { title, current = [], names = current, by, at = new Date().toISOString() }) {
   need(title, 'Pick a title.'); need(String(by || '').trim(), 'Who confirms the roster is required.');
   const list = cleanNames(names); need(list.length, 'Write at least one player.');
-  const ok = same(current, list);
+  const ok = exact(cleanNames(current), list);   // a corrected spelling or a new order is a change too
   return { id: rosterId(title), origin: 'operational', title, ok, names: ok ? [...current] : list, by: String(by).trim(), at, log: [...(prev?.log || []), { at, by: String(by).trim(), ok }].slice(-LOG) };
 }
 
@@ -40,6 +48,7 @@ export function rosterCheck(prev, { title, current = [], names = current, by, at
 export function rosterState(rec, current = [], asOf = localDay()) {
   if (!rec?.names?.length) return { state: 'none' };
   const day = localDay(new Date(rec.at)); const base = { by: rec.by, day, age: daysUntil(day, asOf) };
+  if (!rec.ok && same(rec.names, current) && !exact(rec.names, current)) return { ...base, state: 'wait', names: rec.names, added: rec.names.filter((n) => !current.includes(n)), removed: current.filter((n) => !rec.names.includes(n)) };
   if (!same(rec.names, current)) return rec.ok ? { ...base, state: 'changed' } : { ...base, state: 'wait', names: rec.names, ...diffNames(current, rec.names) };
   return { ...base, state: base.age > ROSTER_DAYS ? 'old' : 'ok' };
 }

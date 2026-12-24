@@ -102,7 +102,7 @@ test('page: rosters tab, weekly check, opponent card write → approve → downl
   assert.equal(stored.checks.at(-1).result, 'changed'); assert.deepEqual(stored.checks.at(-1).removed, ['young G']);
   assert.match(main(), /roster changed/);
   // edit a role
-  d.getElementById('rr-Dota_2_Mongolia-3-role').value = 'pos 1'; d.querySelector('[data-roster-save="Dota 2|Mongolia"]').click(); await wait();
+  d.querySelectorAll('[id^="rr-Dota_2_Mongolia-"][id$="-role"]')[3].value = 'pos 1'; d.querySelector('[data-roster-save="Dota 2|Mongolia"]').click(); await wait();
   assert.equal(db.store.get('rival_rosters/Dota_2_Mongolia').players[3].role, 'pos 1');
   // opponent card
   await go('comp-card'); await pick('ocT', 'Dota 2'); await pick('ocN', 'Mongolia');

@@ -15,9 +15,9 @@ test('names: one per line or by commas, each once, in the typed order; no number
   assert.equal(rosterId('MLBB Women'), 'mlbb-women');
 });
 
-test('the same list confirms it, in any order; another list is a proposal and keeps the typed names', () => {
+test('the same list confirms it; another order or spelling is saved as typed; another list is a proposal and keeps the typed names', () => {
   const r = mk(); assert.deepEqual([r.id, r.ok, r.by, r.origin, r.log.length], ['mlbb', true, 'Coach A', 'operational', 1]); assert.deepEqual(r.names, FIVE);
-  assert.equal(mk({ names: 'jull.\nLyoni\nDrichel\nKevin\nAran' }).ok, true);
+  assert.equal(mk({ names: FIVE.join(' \n ') }).ok, true); assert.equal(mk({ names: 'jull.\nLyoni\nDrichel\nKevin\nAran' }).ok, false);
   const p = mk({ names: 'Aran\nKevin\nDrichel\nLyoni\nBaru' }, r); assert.equal(p.ok, false); assert.deepEqual(p.names, ['Aran', 'Kevin', 'Drichel', 'Lyoni', 'Baru']); assert.equal(p.log.length, 2);
   assert.throws(() => mk({ names: ' ' }), /at least one player/); assert.throws(() => mk({ by: '' }), /Who confirms/);
   let many = null; for (let i = 0; i < 20; i++) many = mk({}, many); assert.equal(many.log.length, 12, 'the last twelve answers are kept');

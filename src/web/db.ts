@@ -201,17 +201,19 @@ export function createHubDb(client: SupabaseClient, opts: HubDbOptions) {
   // ---- config documents: config/runbooks, config/rules (app_config) and config/roster (roster_players)
   function configDoc(key: string) {
     if (key === 'roster') {
+      const read = async () => {
+        await here(); const { data, error } = await client.from('roster_players').select('title, ign, sort_order').order('sort_order', { ascending: true });
+        if (error) throw error;
+        const roster: Record<string, string[]> = {};
+        for (const r of (data || []) as Doc[]) (roster[String(r.title)] ||= []).push(String(r.ign));
+        return { id: 'roster', exists: !!data?.length, data: () => (data?.length ? { roster } : undefined) };
+      };
       return {
+        async get() { try { return await read(); } catch (e) { throw friendlyError(e as Doc, 'read'); } },
         async set(d: Doc) { const { error } = await client.rpc('set_roster', { p: (d.roster || {}) as Doc }); if (error) throw friendlyError(error); },
         onSnapshot(next: Next<DocSnap>, fail?: Fail) {
           const load = async () => {
-            try {
-              await here(); const { data, error } = await client.from('roster_players').select('title, ign, sort_order').order('sort_order', { ascending: true });
-              if (error) throw error;
-              const roster: Record<string, string[]> = {};
-              for (const r of (data || []) as Doc[]) (roster[String(r.title)] ||= []).push(String(r.ign));
-              next({ id: 'roster', exists: !!data?.length, data: () => (data?.length ? { roster } : undefined) });
-            } catch (e) { fail?.(friendlyError(e as Doc, 'read')); }
+            try { next(await read()); } catch (e) { fail?.(friendlyError(e as Doc, 'read')); }
           };
           load(); return watch(['roster_players'], load);
         },

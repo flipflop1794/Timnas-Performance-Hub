@@ -33,7 +33,7 @@ export function planScrim(x) {
 export function completeScrim(s, r) {
   need(s.status === 'planned', 'This scrim is already closed.');
   need(r.by && r.by.trim(), 'Who logged it is required.');
-  if (s.kind === 'scrim') need(r.score && String(r.score).trim(), 'Record the score (e.g. 2-1) or points.');
+  if (s.kind === 'scrim' && !r.cancelled) need(r.score && String(r.score).trim(), 'Record the score (e.g. 2-1) or points.');
   return { ...s, status: r.cancelled ? 'cancelled' : 'done', result: { score: (r.score || '').trim(), matchIds: r.matchIds || [], notes: (r.notes || '').trim(), by: r.by.trim(), at: new Date().toISOString(), perObjective: r.perObjective || {}, cancelledWhy: r.cancelledWhy || '' } };
 }
 
@@ -43,7 +43,7 @@ export function summary(scrims, title, today = localDay()) {
   const upcoming = mine.filter((s) => s.status === 'planned' && s.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   const overdue = mine.filter((s) => s.status === 'planned' && s.date < today);
   const done = mine.filter((s) => s.status === 'done').sort((a, b) => b.date.localeCompare(a.date));
-  const last7 = done.filter((s) => days(s.date, today) <= 7);
+  const last7 = done.filter((s) => days(s.date, today) < 7);
   const partners = {};
   for (const s of done.filter((x) => x.partner)) (partners[s.partner] ||= []).push(s);
   const withObjective = done.filter((s) => s.objectives.length).length;

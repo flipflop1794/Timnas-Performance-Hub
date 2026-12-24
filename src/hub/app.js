@@ -105,7 +105,8 @@ import { rosterUi } from './roster_ui.js';
 import { newTeamUi } from './new_team_ui.js';
 import { loadUi } from './load_ui.js';
 import { momentsUi } from './moments_ui.js';
-import { touched } from './touched.js';
+import { touched, ownForm, others, sameField } from './touched.js';
+import { cleanNames, mergeNames } from '../core/roster_check.js';
 import { momentsOf, rowMoments, notesOf } from '../core/moments.js';
 import { weekUi } from './week_ui.js';
 import { summaryUi } from './summary_ui.js';
@@ -247,7 +248,7 @@ const atUi = () => { const p = AT.now(); return p ? (AU ||= p.athleteUi({ S, esc
   publicPool: (t, x) => { const pl = t === 'Dota 2' && Object.values(S.players).find((y) => y.name === x || y.account === x); return pl?.games?.length ? { games: pl.games.length, won: pl.games.filter((g) => g.win).length, heroes: heroPool(pl, S.heroes).pool.slice().sort((a, b) => b.games - a.games) } : null; } })) : null; };
 // V1.65 a match day without internet (src/hub/offline_ui.js): the line above every page, and a part of the match-day page.
 let NU = null;
-const nUi = () => (NU ||= offlineUi({ S, esc, render, PLATFORM, today: () => localDay(), say: (x) => msgText('net', x), warm: () => [MD, AT, GD, DRP, SNP, CPP, XL].forEach((p) => p.warm()) }));
+const nUi = () => (NU ||= offlineUi({ S, esc, render, PLATFORM, notes: () => liveQueue().length, today: () => localDay(), say: (x) => msgText('net', x), warm: () => [MD, AT, GD, DRP, SNP, CPP, XL].forEach((p) => p.warm()) }));
 // What the models say on other pages. The first view of a page does not wait for their part: it is fetched a moment later
 // and the page is drawn again. Records only, so the demo sandbox shows nothing.
 let MD_SOON = null;
@@ -2241,20 +2242,24 @@ const SIDES = { 'Dota 2': ['Radiant', 'Dire'], MLBB: ['Blue', 'Red'], 'MLBB Wome
 const LIVE_Q = 'hub-live-queue';
 const liveQueue = () => { try { return JSON.parse(localStorage.getItem(LIVE_Q) || '[]') || []; } catch { return []; } };
 const setLiveQueue = (q) => { try { if (q.length) localStorage.setItem(LIVE_Q, JSON.stringify(q)); else localStorage.removeItem(LIVE_Q); } catch { /* storage blocked: entries stay in memory */ } };
+// A note is written once: its id in the database is enough. A brief or a day summary can be corrected under the same id.
+const liveStored = (r) => S.rivals.some((x) => x.id === r.id && ((r.kind !== 'brief' && r.kind !== 'scout_day') || Object.keys(r).every((k) => JSON.stringify(x[k]) === JSON.stringify(r[k]))));
 async function syncLive() {
   if (!S.db || S.liveSyncing) return;
   const q = liveQueue(); if (!q.length) return;
-  S.liveSyncing = true; const left = [];
-  for (const r of q) {
-    if (S.rivals.some((x) => x.id === r.id)) continue;                 // already in the database
-    try { await S.db.collection('rivals').doc(r.id).set(r); } catch (err) { if (!S.rivals.some((x) => x.id === r.id)) { left.push(r); S.liveErr = err.message; } }
+  // The queue is read again for every entry: more can be typed while one is on its way, and only what was sent leaves it.
+  S.liveSyncing = true; const tried = new Set(); let r;
+  while ((r = liveQueue().find((x) => !tried.has(JSON.stringify(x))))) {
+    const was = JSON.stringify(r); tried.add(was);
+    try { if (!liveStored(r)) { await S.db.collection('rivals').doc(r.id).set(r); S.rivals = [...S.rivals.filter((x) => x.id !== r.id), r]; } } catch (err) { if (!liveStored(r)) { S.liveErr = err.message; continue; } }
+    setLiveQueue(liveQueue().filter((x) => JSON.stringify(x) !== was));
   }
-  setLiveQueue(left); S.liveSyncing = false; if (!left.length) S.liveErr = '';
+  S.liveSyncing = false; if (!liveQueue().length) S.liveErr = '';
   if (viewOf() === 'tour-scout') render();
 }
 if (typeof window !== 'undefined') window.addEventListener('online', () => { syncLive(); });
 // Every live entry this device can see: the database's plus the ones still waiting on this phone.
-const allLive = () => { const have = new Set(S.rivals.map((r) => r.id)); return [...S.rivals.filter((r) => r.kind === 'live' || r.kind === 'brief' || r.kind === 'scout_day'), ...liveQueue().filter((r) => !have.has(r.id))]; };
+const allLive = () => { const q = liveQueue(); const here = new Set(q.map((r) => r.id)); return [...S.rivals.filter((r) => (r.kind === 'live' || r.kind === 'brief' || r.kind === 'scout_day') && !here.has(r.id)), ...q]; };
 function scState() {
   const me = STAFF.find((x) => x.id === S.me) || STAFF[0];
   const mine = (me.id === 'aufa' || me.id === 'user' ? me.focus : WEC_TITLES.map((t) => t.id)).filter((t) => fieldsOf(t).length);
@@ -2761,9 +2766,10 @@ async function savePubgmRows(rows) {
   else S.pubgm.logged = { ...S.pubgm.logged, matches: [...S.pubgm.logged.matches, ...mr] };
 }
 async function saveRoster(team) {
-  const key = rosterKey(team.title, team.nation); S.rosterEdits = { ...S.rosterEdits, [key]: team };
-  if (S.db) await S.db.collection('rival_rosters').doc(sid(key)).set({ ...team, key });
+  const key = rosterKey(team.title, team.nation); if (S.db) await S.db.collection('rival_rosters').doc(sid(key)).set({ ...team, key });
+  S.rosterEdits = { ...S.rosterEdits, [key]: team };   // only after the database took it: a refused change never looks saved
 }
+const checkedNames = (id, tm) => { const el = document.getElementById(id); return mergeNames(cleanNames(el.dataset.base ?? el.defaultValue), cleanNames(el.value), tm.players.map((p) => p.ign)).join('\n'); };
 const heroName = (id) => S.heroes[id]?.name || `#${id}`;
 const titleOpts = (id, cur, list = WEC_TITLES.map((x) => x.id).filter((x) => x !== 'eFootball')) => `<select id="${id}">${list.map((x) => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
 
@@ -2795,7 +2801,7 @@ V['comp-rosters'] = () => {
         <td${p.account || p.accountNote ? '' : ' class="nil"'}>${p.account ? (t === 'Dota 2' && /^\d+$/.test(p.account) ? `<a href="https://www.opendota.com/players/${esc(p.account)}" target="_blank" rel="noopener">${esc(p.account)}</a>` : esc(p.account)) : '<span class="note">not found yet</span>'}${p.accountNote ? `<div class="note">${esc(p.accountNote)}</div>` : ''}</td>
         ${t === 'Dota 2' ? `<td${pool ? '' : ' class="nil"'}>${pool ? (pool.n ? `${pool.heroes.slice(0, 4).map((h) => `${esc(heroName(h.hero))} <span class="note">${h.games}g ${h.wins}w</span>`).join(', ')}<div class="note">${pool.n} games, ${Math.round((pool.w / pool.n) * 100)}% won</div>` : '<span class="note">no tournament game since 7.41</span>') : '<span class="note">no data</span>'}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>` : ''}
       ${bare.length ? `<p data-no-tr>${bare.map((p) => `<b>${esc(p.ign)}</b>${p.captain ? ' <span class="note">(C)</span>' : ''}`).join(', ')}. <span class="note">${esc(L2('Role, club and account not filled in yet.', 'Peran, klub, dan akun belum diisi.'))}</span></p>` : ''}
-      <div class="acts"><details><summary class="btn small">Edit players</summary>${tm.players.map((p, i) => `<div class="form"><label class="field" for="rr-${fk}-${i}-role">${esc(p.ign)} role<input type="text" id="rr-${fk}-${i}-role" value="${esc(p.role)}" placeholder="${esc(ROLE_HINT[t] || '')}"></label><label class="field" for="rr-${fk}-${i}-club">Club<input type="text" id="rr-${fk}-${i}-club" value="${esc(p.club)}"></label><label class="field" for="rr-${fk}-${i}-account">${esc(ACCOUNT_KIND[t] || 'Account')}<input type="text" id="rr-${fk}-${i}-account" value="${esc(p.account)}"></label><label class="field" for="rr-${fk}-${i}-note">Note<input type="text" id="rr-${fk}-${i}-note" value="${esc(p.note)}"></label></div>`).join('')}
+      <div class="acts"><details><summary class="btn small">Edit players</summary>${tm.players.map((p) => `<div class="form"><label class="field" for="rr-${fk}-${encodeURIComponent(p.ign)}-role">${esc(p.ign)} role<input type="text" id="rr-${fk}-${encodeURIComponent(p.ign)}-role" value="${esc(p.role)}" placeholder="${esc(ROLE_HINT[t] || '')}"></label><label class="field" for="rr-${fk}-${encodeURIComponent(p.ign)}-club">Club<input type="text" id="rr-${fk}-${encodeURIComponent(p.ign)}-club" value="${esc(p.club)}"></label><label class="field" for="rr-${fk}-${encodeURIComponent(p.ign)}-account">${esc(ACCOUNT_KIND[t] || 'Account')}<input type="text" id="rr-${fk}-${encodeURIComponent(p.ign)}-account" value="${esc(p.account)}"></label><label class="field" for="rr-${fk}-${encodeURIComponent(p.ign)}-note">Note<input type="text" id="rr-${fk}-${encodeURIComponent(p.ign)}-note" value="${esc(p.note)}"></label></div>`).join('')}
         <div class="toolbar"><button class="btn primary" type="button" data-roster-save="${esc(key)}">Save players</button><span class="msg" id="rrMsg-${fk}"></span></div></details>
       <details><summary class="btn small">Record a roster check</summary><p class="note">${ev.id === 'wec-2026' && tm.code ? `Open <a href="https://wec.iesf.org/editions/wec-2026/teams/${esc(tm.code)}" target="_blank" rel="noopener">the ${esc(n)} page on wec.iesf.org</a> and enter the ${esc(t)} names as listed today, one per line.` : `<span data-no-tr>${esc(L2(`Look up the roster ${nationLabel(n)} has announced for ${ev.name} and enter the ${t} names as published today, one per line.`, `Cari roster yang diumumkan ${nationLabel(n)} untuk ${ev.name}, lalu isi nama ${t} seperti yang terbit hari ini, satu per baris.`))}</span>`}</p>
         <label class="field" for="rc-${fk}-names">Names as published today<textarea id="rc-${fk}-names" rows="5">${esc(tm.players.map((p) => p.ign).join('\n'))}</textarea></label>
@@ -2902,7 +2908,7 @@ V['comp-card'] = () => {
 };
 
 // ---------- render & events ----------
-let KEEP_FORMS = true; let LAST_VIEW = null;
+const BUSY = new WeakSet(); let KEEP_FORMS = true; let OWN = null; let DROP = null; let LAST_VIEW = null;
 let PRESSED = null;   // the button being handled: a button that waits is switched off, and then the keyboard is nowhere
 // V1.65: the folds a person opened stay open through a redraw. By place while the page has as many as before, else by
 // their first words ("22 Dec", "Videos"): saving a correction or a video no longer closes the day it stands in. Folds the
@@ -2930,13 +2936,16 @@ function captureForms() {
     // V1.29: an untouched report box takes its new value (e.g. filled from today's plan once the plan has loaded).
     // V1.65: the same in the forms two people fill in together, so that a colleague's change is not put back by a page
     // that stood open. Everywhere else a field keeps its value: a picker that jumped to another player would save there.
-    if (/^(rp-|rv-|ws-|sn[A-Z]|we[A-Z]-|wr[RS]-|gf[A-Z])/.test(el.id) && !touched(el) && !(/^rp-/.test(el.id) && el.tagName === 'SELECT')) continue;
+    if (/^(rp-|rv-|ws-|sn[A-Z]|we[A-Z]-|wr[RS]-|gf[A-Z]|oc[KTAF][\dh]?|scK|rr-|rc-|rcN|pl(Start|End|Venue|DStatus|Source|Status|From|To|ANote|Note-))/.test(el.id) && !touched(el) && !(/^rp-/.test(el.id) && el.tagName === 'SELECT')) continue;
+    if (DROP?.test(el.id)) continue;
     vals[el.id] = el.type === 'checkbox' || el.type === 'radio' ? { c: el.checked } : { v: el.value };
+    if (/^rc(-|Names)/.test(el.id)) vals[el.id].base = el.dataset.base ?? el.defaultValue;   // the list this person started from
   }
   const a = document.activeElement;
   const focus = a && a.id && m.contains(a) ? { id: a.id, s: typeof a.selectionStart === 'number' ? a.selectionStart : null, e: typeof a.selectionEnd === 'number' ? a.selectionEnd : null } : null;
   return { vals, focus };
 }
+const another = (ids) => { DROP = ids; try { render(); } finally { DROP = null; } };
 function restoreForms(st) {
   const m = $('#main');
   // After the check screen took in new data (second screenshot, draft), its boxes come from the state, not the old page.
@@ -2944,6 +2953,7 @@ function restoreForms(st) {
   for (const [id, x] of Object.entries(st.vals)) {
     if (fresh && /^c[gdb]-/.test(id)) continue;   // cb-: Scrim Log bans (V1.38)
     const el = document.getElementById(id); if (!el || !m.contains(el)) continue;
+    if (x.base != null) el.dataset.base = x.base;
     if ('c' in x) el.checked = x.c;
     else if (el.value !== x.v && !(el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === x.v))) el.value = x.v;
   }
@@ -2972,7 +2982,7 @@ function render() {
   checkinTick();
   const view = viewOf(); const route = location.hash;
   const sameRoute = route === LAST_VIEW;
-  const kept = KEEP_FORMS && sameRoute ? captureForms() : null; const folds = sameRoute && $('#main') ? foldsOf($('#main')) : []; const mark = sameRoute ? focusMark(document) || PRESSED : null;
+  const kept = KEEP_FORMS && sameRoute ? captureForms() : null; const rest = !kept && OWN && sameRoute && $('#main') ? others($('#main'), OWN) : []; const folds = sameRoute && $('#main') ? foldsOf($('#main')) : []; const mark = sameRoute ? focusMark(document) || PRESSED : null;
   renderNav(view); LAST = { recs: {} };
   document.documentElement.classList.toggle('demo', S.mode === 'demo'); document.documentElement.dataset.view = view;
   const head = S.mode === 'demo' ? null : viewTitle(view);
@@ -3002,6 +3012,7 @@ function render() {
   if (!sameRoute) centreTab();
   restoreFolds($('#main'), folds, !!kept);
   if (kept) { restoreForms(kept); restoreMsgs(); } else MSGS.clear();
+  if (rest.length) restoreForms({ vals: Object.fromEntries(rest.filter((x) => { const el = document.getElementById(x.id); return el && $('#main').contains(el) && sameField(el, x); }).map((x) => [x.id, typeof x.v === 'boolean' ? { c: x.v } : { v: x.v }])), focus: null });
   if (sameRoute) focusBack(document, mark); else { if (LAST_VIEW !== null) arrive(window, pageTitle); visited(window); }
   if (!sameRoute) S.focusSessionHeading = view === 'daily-sessions' || viewParams().has('record');
   const heading = S.focusSessionHeading && $('#main [data-session-heading]');
@@ -3116,8 +3127,8 @@ async function onClick(e) {
     const key = t.dataset.rosterSave || t.dataset.rosterCheck; const [ti, na] = key.split('|'); const fk = sid(key); const tm = rosterOf(ti, na); if (!tm) return;
     try {
       let n;
-      if (t.dataset.rosterSave) { const up = {}; tm.players.forEach((p, i) => { up[p.ign] = Object.fromEntries(['role', 'club', 'account', 'note'].map((k) => [k, val(`rr-${fk}-${i}-${k}`)])); }); n = editPlayers(tm, up, meName() || S.me); }
-      else n = recordCheck(tm, { date: today(), by: meName() || S.me, names: val(`rc-${fk}-names`) });
+      if (t.dataset.rosterSave) { const up = {}; tm.players.forEach((p) => { up[p.ign] = Object.fromEntries(['role', 'club', 'account', 'note'].map((k) => [k, val(`rr-${fk}-${encodeURIComponent(p.ign)}-${k}`)])); }); n = editPlayers(tm, up, meName() || S.me); }
+      else n = recordCheck(tm, { date: today(), by: meName() || S.me, names: checkedNames(`rc-${fk}-names`, tm) });
       await saveRoster(n); render();
     } catch (err) { setMsg(`${t.dataset.rosterSave ? 'rrMsg' : 'rcMsg'}-${fk}`, err.message, 'err'); }
     return;
@@ -3162,7 +3173,7 @@ async function onClick(e) {
         ? cardPlan({ keys: [0, 1, 2].map((i) => val(`ocK${i}`)), theirPlan: val('ocTh'), ourAnswer: val('ocA'), by: val('ocBy'), focus: Object.fromEntries([...document.querySelectorAll('input[id^="ocF"]')].map((x) => [x.dataset.player, x.value])) })
         : approveCard(S.oppCards[key], { by: val('ocAp') });
       const doc = { ...plan, key, title: ti, nation: na };
-      S.oppCards = { ...S.oppCards, [key]: doc }; if (S.db) await S.db.collection('opp_cards').doc(sid(key)).set(doc);
+      if (S.db) await S.db.collection('opp_cards').doc(sid(key)).set(doc); S.oppCards = { ...S.oppCards, [key]: doc };
       render();
     } catch (err) { setMsg(id === 'ocSave' ? 'ocSaveMsg' : id === 'ocApprove' ? 'ocApMsg' : 'ocMsg', err.code === 'declined' ? 'Download cancelled.' : err.message, 'err'); }
     return;
@@ -3873,6 +3884,7 @@ async function onClick(e) {
     try {
       const objectives = [...document.querySelectorAll(`input[name="spObj-${fid}"]:checked`)].map((x) => x.value);
       const sc = planScrim({ title, date: val(`spD-${fid}`), time: val(`spTm-${fid}`), kind: val(`spK-${fid}`), format: val(`spF-${fid}`), partner: val(`spP-${fid}`), partnerLevel: val(`spL-${fid}`), mirrors: val(`spMi-${fid}`), owner: val(`spO-${fid}`), focus: val(`spFo-${fid}`), drill: val(`spDr-${fid}`), measure: val(`spMe-${fid}`), objectives, blocks: readBlocks(fid) });
+      t.disabled = true; setMsg(`spMsg-${fid}`, 'Saving…');   // a second tap would plan it twice
       if (S.db) await S.db.collection('scrims').doc(sc.id).set(sc); else S.scrims.push(sc);
       // V1.27: the AI suggested drills and the coach changed them before adding the session: keep the before / after.
       const sugB = S.planSug?.[title]?.blocks || []; const show = (bs) => bs.map((b) => `${b.name} ${b.minutes}m (${b.criterion})`).join(' | ');
@@ -3880,7 +3892,7 @@ async function onClick(e) {
       if (ed) { if (S.db) await S.db.collection('rivals').doc(ed.id).set(ed); else S.rivals.push(ed); }
       if (S.planBlocks) delete S.planBlocks[fid];
       render();
-    } catch (err) { setMsg(`spMsg-${fid}`, err.message, 'err'); }
+    } catch (err) { t.disabled = false; setMsg(`spMsg-${fid}`, err.message, 'err'); }
     return;
   }
   if (t.dataset.scrimDone || t.dataset.scrimCancel) {
@@ -3914,8 +3926,8 @@ async function onClick(e) {
   }
   if (id === 'wRSave') {
     const list = val('wR').split(',').map((x) => x.trim()).filter(Boolean);
-    S.roster = { ...S.roster, [S.wellTitle]: list };
     if (S.db) { try { await S.db.doc('config/roster').set({ roster: { [S.wellTitle]: list } }); } catch (err) { return setMsg('wRMsg', `Not saved (${err.code || err.message}).`, 'err'); } }
+    S.roster = { ...S.roster, [S.wellTitle]: list };
     render();
   }
   if (id === 'ciSave') {
@@ -3938,13 +3950,14 @@ async function onClick(e) {
     box.value = JSON.stringify({ exported: new Date().toISOString(), origin: 'operational', rules: S.rules.map(({ id: i, version, status }) => ({ id: i, version, status })), objectives: ops }, null, 2); box.hidden = false; box.select();
   }
 }
-// A button action (save, add, tick) redraws with fresh forms. Any other redraw — a colleague's save
+// A button action (save, add, tick) redraws its own form fresh and leaves other half-typed text alone. Any other redraw — a colleague's save
 // arriving from the shared database, a filter, the language switch — keeps what is being typed.
 document.addEventListener('click', async (e) => {
-  const b = e.target.closest('button');
-  KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset || ['mrOff', 'mdPick', 'mdDrill', 'mdRoad', 'ds', 'dsOpen', 'dsClose', 'dsSave', 'net', 'mdayEdit', 'mdayAgain', 'mdayNote', 'mdayShut', 'mdaySave', 'mdayOff', 'mdayNotesave', 'wmResult'].some((k) => k in b.dataset);
-  PRESSED = b ? focusMark(document) : null;
-  try { await onClick(e); } finally { KEEP_FORMS = true; PRESSED = null; }
+  const b = e.target.closest('button'); if (b && BUSY.has(b)) return;   // a second tap while the first is still being saved would save twice
+  KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset || ['mrOff', 'mdPick', 'mdDrill', 'mdRoad', 'ds', 'dsOpen', 'dsClose', 'dsSave', 'net', 'mdayEdit', 'mdayAgain', 'mdayNote', 'mdayShut', 'mdaySave', 'mdayOff', 'mdayNotesave', 'wmResult', 'plMark', 'plAllpresent', 'plSaveatt', 'plAddconf', 'plDelconf'].some((k) => k in b.dataset);
+  PRESSED = b ? focusMark(document) : null; OWN = b && !KEEP_FORMS && $('#main') ? ownForm(b, $('#main')) : null;
+  if (b) BUSY.add(b);
+  try { await onClick(e); } finally { KEEP_FORMS = true; PRESSED = null; OWN = null; if (b) BUSY.delete(b); }
 });
 // A sparring partner filled in from the plan or the last report: a tap selects it, so typing replaces it.
 document.addEventListener('focusin', (e) => { if (/^rp-.+-partner$/.test(e.target?.id || '') && e.target.value && e.target.value === e.target.defaultValue) e.target.select(); });
@@ -3985,7 +3998,7 @@ document.addEventListener('change', (e) => {
     if (e.target.id === 'scN') { S.sc.nation = v; S.sc.matchId = ''; }
     if (e.target.id === 'scM') { S.sc.matchId = v; const m = (S.wecMatches || []).find((x) => x.id === v); if (m && fieldOf(S.sc.title, S.rivals).all.includes(m.opponent)) S.sc.nation = m.opponent; }
     if (e.target.id === 'scW') { S.sc.watch = v; return; }
-    render(); return;
+    another(/^scK/); return;
   }
   if (e.target.dataset?.drBookopp || e.target.dataset?.drCsvfile) { drUi()?.onChange(e); return; }
   if (e.target.dataset?.plPickday) { plUi().onChange(e); return; }
@@ -3999,8 +4012,8 @@ document.addEventListener('change', (e) => {
   if (id === 'rdD') { S.rd.date = e.target.value || today(); render(); }
   if (id === 'crT') { S.crTitle = e.target.value; S.crNation = 'All'; render(); }
   if (id === 'crN') { S.crNation = e.target.value; render(); }
-  if (id === 'ocT') { S.ocTitle = e.target.value; render(); }
-  if (id === 'ocN') { S.ocNation = e.target.value; render(); }
+  // Another opponent is another record: what stood in the card's form belongs to the first one.
+  if (id === 'ocT' || id === 'ocN') { if (id === 'ocT') S.ocTitle = e.target.value; else S.ocNation = e.target.value; another(/^oc/); }
   if (id === 'cnN') { S.compNation = e.target.value; render(); }
   if (id === 'tourT') { S.tourTitle = e.target.value; render(); }
   if (id === 'wmE') { S.tourEvent = e.target.value; render(); }

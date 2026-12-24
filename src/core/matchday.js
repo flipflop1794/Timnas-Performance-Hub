@@ -59,12 +59,12 @@ export const tLabel = (t) => (t === 0 ? 'Start' : t <= -1440 ? `D-${Math.round(-
 export function startMinutes(time) {
   const s = String(time || '').toLowerCase(); const all = [...s.matchAll(/(?<![\d.:+])([01]?\d|2[0-3])[:.]([0-5]\d)(?::[0-5]\d)?(?!\d|[.:]\d)/g)]; if (!all.length || all.length > 2) return null;
   const between = all[1] ? s.slice(all[0].index + all[0][0].length, all[1].index) : ''; const half = (x) => /^\s*([ap])\.?m\b/.exec(x)?.[1] || '';
-  if (all[1] && !/^\s*([ap]\.?m\.?)?\s*(-|–|—|to|s\.?\/?d\.?|sampai)\s*$/.test(between)) return null;
+  if (all[1] && !/^\s*([ap]\.?m\.?)?\s*(wib|wita|wit)?\s*(-|–|—|to|s\.?\/?d\.?|sampai)\s*$/.test(between)) return null;
   const h = +all[0][1]; const m = +all[0][2]; const on = (hour, k) => (k === 'p' && hour < 12 ? hour + 12 : k === 'a' && hour === 12 ? 0 : hour) * 60;
   const last = all[all.length - 1]; const own = all[1] ? half(between) : ''; const end = half(s.slice(last.index + last[0].length));
-  if (own || end) { const at = on(h, own || end) + m; return !own && all[1] && at > on(+last[1], end) + +last[2] ? h * 60 + m : at; }   // "11:00-1:00 pm" starts at 11:00
+  if (own || end) { const at = on(h, own || end) + m; return !own && all[1] && at > on(+last[1], end) + +last[2] ? (end === 'a' && h < 12 ? h + 12 : h) * 60 + m : at; }   // "11:00-1:00 pm" starts at 11:00, "11:00-1:00 am" at 23:00
   if (/\b(siang|sore|petang)\b/.test(s) && h < 7) return (h + 12) * 60 + m;
-  if (/\bmalam\b/.test(s) && h <= 12) return h < 6 || h === 12 ? null : (h + 12) * 60 + m;
+  if (/\bmalam\b/.test(s) && h <= 12 && !(all[1] && +last[1] > 12)) return h < 6 || h === 12 ? null : (h + 12) * 60 + m;
   return h * 60 + m;
 }
 // The clock of one checklist line, in the zone the start was written in. '' without a start time; the day before is said.

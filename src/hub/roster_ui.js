@@ -1,7 +1,7 @@
 // V1.64 the line under every squad: who said this roster is right, and when. One tap confirms it; a change is written
 // down name by name, and applied by whoever may edit rosters (Head Coach, admin, Coach Donny). Rules in
 // src/core/roster_check.js; text in both languages here.
-import { ROSTER_DAYS, rosterCheck, rosterState, rostersToConfirm } from '../core/roster_check.js';
+import { ROSTER_DAYS, cleanNames, mergeNames, rosterCheck, rosterState, rostersToConfirm } from '../core/roster_check.js';
 import { niceDay } from '../core/dates.js';
 import { nameLabel } from '../core/people.js';
 import { isExtra } from '../core/titles.js';
@@ -39,7 +39,7 @@ export function rosterUi({ S, esc, tag, setMsg, render, meName, today, canWrite,
     const by = st.by ? `${esc(st.by)}, ${esc(day(st.day))}` : '';
     const text = { none: T('Nobody has confirmed this roster yet.', 'Belum ada yang mengonfirmasi roster ini.'), ok: T(`Confirmed by ${by}`, `Dikonfirmasi ${by}`),
       old: T(`Last confirmed by ${by}. Is it still right?`, `Terakhir dikonfirmasi ${by}. Masih benar?`), changed: T(`The list changed after ${by}. Is it right now?`, `Daftarnya berubah setelah ${by}. Sekarang sudah benar?`),
-      wait: `${T(`Change proposed by ${by}`, `Perubahan diusulkan ${by}`)}: ${[st.added?.length ? `${T('in', 'masuk')} ${who(title, st.added)}` : '', st.removed?.length ? `${T('out', 'keluar')} ${who(title, st.removed)}` : ''].filter(Boolean).join('; ')}` }[st.state];
+      wait: `${T(`Change proposed by ${by}`, `Perubahan diusulkan ${by}`)}: ${[!st.added?.length && !st.removed?.length ? T('new order', 'urutan baru') : '', st.added?.length ? `${T('in', 'masuk')} ${who(title, st.added)}` : '', st.removed?.length ? `${T('out', 'keluar')} ${who(title, st.removed)}` : ''].filter(Boolean).join('; ')}` }[st.state];
     const mark = { ok: tag('c-High', T('Roster is right', 'Roster benar')), wait: tag('c-Low', T('Change waiting', 'Menunggu diterapkan')) }[st.state] || tag('c-Low', T('To confirm', 'Perlu dikonfirmasi'));
     // An empty roster has nothing to confirm, only a list to enter; a team that has just opened has that button in its first steps.
     if (!squad.length && st.state !== 'wait') return isExtra(title) ? '' : `<div class="rc" data-no-tr><div class="toolbar">${write ? btn('edit', T('Enter the roster', 'Isi roster'), ' primary') : ''}${msg}</div></div>`;
@@ -53,11 +53,14 @@ export function rosterUi({ S, esc, tag, setMsg, render, meName, today, canWrite,
     if (d.rcClose) { S.rosterEdit = null; render(); return true; }
     if (d.rcEdit) { S.rosterEdit = title; render(); document.getElementById('rcNames')?.focus(); return true; }
     if (!title) return false;
-    const current = S.roster[title] || [];
+    let current = S.roster[title] || [];
     try {
+      // The list may have changed since this page was drawn: what is saved starts from the one in the database now.
+      if (d.rcSave && S.db) { const doc = S.db.doc('config/roster'); const x = doc.get ? (await doc.get()).data() : null; if (x?.roster) S.roster = { ...S.roster, [title]: x.roster[title] || [] }; current = S.roster[title] || []; }
       if (d.rcOk) { await store(rosterCheck(recOf(title), { title, current, by: meName() })); render(); setMsg('rcMsg', T(`Thank you. The hub asks again in ${ROSTER_DAYS} days.`, `Terima kasih. Hub bertanya lagi dalam ${ROSTER_DAYS} hari.`), 'ok'); }
       if (d.rcSave) {
-        const rec = rosterCheck(recOf(title), { title, current, names: document.getElementById('rcNames').value, by: meName() });
+        const box = document.getElementById('rcNames'); const st = rosterState(recOf(title), current, today()); const shown = cleanNames(st.names || current);
+        const rec = rosterCheck(recOf(title), { title, current, names: mergeNames(cleanNames(box.dataset.base ?? box.defaultValue), cleanNames(box.value), shown), by: meName() });
         if (!rec.ok && canApply()) await applied(title, rec.names); else await store(rec);
          S.rosterEdit = null; render(); setMsg('rcMsg', rec.ok || canApply() ? T('Roster saved.', 'Roster tersimpan.') : T('Sent. The Head Coach sees it on My day.', 'Terkirim. Pelatih Kepala melihatnya di Hari saya.'), 'ok');
       }

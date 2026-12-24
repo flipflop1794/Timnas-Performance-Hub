@@ -16,6 +16,9 @@ export function pelatnasUi(ctx) {
   const availOf = (title, player) => S.pl_avail.find((a) => a.title === title && a.player === player) || null;
   const attOf = (sessionId) => S.pl_att.find((a) => a.sessionId === sessionId) || null;
 
+  // This person's own taps lie over what is stored, so a colleague's marks are seen and stay.
+  const marksOf = (id) => ({ ...(attOf(id)?.marks || {}), ...(S.pl.draft[id] || {}) });
+
   async function put(coll, list, rec) {
     if (S.db) await S.db.collection(coll).doc(sid(rec.id)).set(rec);
     const i = S[list].findIndex((x) => x.id === rec.id);
@@ -49,7 +52,9 @@ export function pelatnasUi(ctx) {
     const weekAtt = S.pl_att.filter((a) => a.date > shiftDay(day, -7) && a.date <= day && titleVisible(a.title));
     const rDay = P.attendanceRate(dayAtt); const rWeek = P.attendanceRate(weekAtt);
     const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
-    const cards = sessions.map((s) => sessionCard(s, day)).join('');
+    // V1.65: several teams on one day are one line each on a phone; the line says how far its attendance is.
+    const fold = sessions.length > 1 && !!globalThis.matchMedia?.('(max-width:640px)').matches;
+    const cards = sessions.map((s) => sessionCard(s, day, fold)).join('');
     return `${campPanel()}
       <div class="panel"><h2>Schedule and attendance</h2>
         <div class="toolbar pl-nav"><button class="btn" type="button" data-pl-day="-1" aria-label="Previous day"><span aria-hidden="true">‹</span><span class="w">Previous day</span></button>
@@ -63,9 +68,9 @@ export function pelatnasUi(ctx) {
       </div>
       ${cards ? `<div class="cols">${cards}</div>` : `<div class="panel"><p class="empty">Nothing planned for ${esc(day)}. Plan sessions in a title's Scrims &amp; practice tab.</p></div>`}`;
   }
-  function sessionCard(s, day) {
+  function sessionCard(s, day, fold) {
     const rec = attOf(s.id);
-    const draft = S.pl.draft[s.id] ||= { ...(rec?.marks || {}) };
+    const draft = marksOf(s.id);
     const players = roster(s.title);
     const row = (p) => {
       const av = P.availableOn(availOf(s.title, p), day);
@@ -73,13 +78,14 @@ export function pelatnasUi(ctx) {
         <td><div class="pl-marks">${P.MARKS.map((m) => `<button type="button" class="chip ${draft[p] === m ? 'on' : ''} pl-${m}" aria-pressed="${draft[p] === m}" data-pl-mark="${esc(`${s.id}|${p}|${m}`)}">${P.MARK_LABEL[m]}</button>`).join('')}</div></td></tr>`;
     };
     const head = `${esc(s.time || 'Time TBD')} · <b>${esc(s.title)}</b> · ${esc(KIND_LABEL[s.kind] || s.kind)}${s.partner ? ` vs ${esc(s.partner)}` : ''}`;
-    return `<div class="panel"><h3 class="h3">${head}</h3>
+    const n = players.filter((p) => draft[p]).length; const how = !players.length ? '' : rec ? tag('c-Verified', 'attendance saved') : `<span class="note" data-no-tr>${S.lang === 'id' ? `${n} dari ${players.length} ditandai` : `${n} of ${players.length} marked`}</span>`;
+    return `${fold ? `<details class="panel sw-fold pl-fold"><summary><span class="pl-h">${head}</span> ${how}</summary>` : `<div class="panel"><h3 class="h3">${head}</h3>`}
       <p class="note">Owner: ${esc(s.owner || '—')}${s.status === 'done' ? ' · logged' : ''}${rec ? ` · attendance saved by ${esc(rec.by)} at ${esc(P.clockAt(rec.at))}` : ''}</p>
       ${players.length ? `<div class="tw"><table class="att"><thead><tr><th>Player</th><th>Attendance</th></tr></thead><tbody>${players.map(row).join('')}</tbody></table></div>
         <div class="toolbar"><button class="btn" type="button" data-pl-allpresent="${esc(s.id)}">Everyone present</button>
           <input class="pl-note" id="plNote-${esc(sid(s.id))}" placeholder="Note (optional)" value="${esc(rec?.note || '')}" aria-label="Note">
           <button class="btn primary" type="button" data-pl-saveatt="${esc(s.id)}">Save attendance</button><span class="msg" id="msg-pl-${esc(sid(s.id))}" role="status"></span></div>`
-        : `<p class="empty">No players on the ${esc(s.title)} roster yet (Team tab).</p>`}</div>`;
+        : `<p class="empty">No players on the ${esc(s.title)} roster yet (Team tab).</p>`}${fold ? '</details>' : '</div>'}`;
   }
 
   // ---------------------------------------------------------------- availability
@@ -109,7 +115,7 @@ export function pelatnasUi(ctx) {
     const who = players.includes(S.pl.player[title]) ? S.pl.player[title] : players[0];
     const a = availOf(title, who);
     const key = `${title}|${who}`;
-    const conf = S.pl.conflicts[key] ||= [...(a?.conflicts || [])];
+    const conf = S.pl.conflicts[key] || a?.conflicts || [];
     return `<div class="panel"><h2>Record an answer — ${esc(title)}</h2>
       <div class="drseg" role="tablist">${players.map((p) => { const st = availOf(title, p)?.status || 'Not asked yet'; return `<button type="button" role="tab" aria-selected="${p === who}" data-pl-player="${esc(`${title}|${p}`)}">${esc(p)} ${P.AVAIL_OPEN.has(st) ? '·' : '✓'}</button>`; }).join('')}</div>
       <div class="grid3">
@@ -128,13 +134,14 @@ export function pelatnasUi(ctx) {
   }
 
   // ---------------------------------------------------------------- events
+  const datesOf = (key) => S.pl.conflicts[key] || availOf(...key.split('|'))?.conflicts || [];
   async function onClick(t) {
     const ds = t.dataset;
     try {
       if (ds.plDay !== undefined) { S.pl.day = ds.plDay === '0' ? localDay() : shiftDay(S.pl.day || localDay(), Number(ds.plDay)); render(); return true; }
       if (ds.plMark) {
         const [sessionId, player, mark] = ds.plMark.split('|');
-        const d = S.pl.draft[sessionId] ||= {}; d[player] = d[player] === mark ? '' : mark; render(); return true;
+        const d = S.pl.draft[sessionId] ||= {}; d[player] = marksOf(sessionId)[player] === mark ? '' : mark; render(); return true;
       }
       if (ds.plAllpresent) {
         const s = (S.scrims || []).find((x) => x.id === ds.plAllpresent); if (!s) return true;
@@ -142,20 +149,20 @@ export function pelatnasUi(ctx) {
       }
       if (ds.plSaveatt) {
         const s = (S.scrims || []).find((x) => x.id === ds.plSaveatt);
-        const rec = P.attendance(s, S.pl.draft[s.id], { by: meName() || 'staff', note: val(`plNote-${sid(s.id)}`) });
-        await put('pelatnas_attendance', 'pl_att', rec); render(); setMsg(`msg-pl-${sid(s.id)}`, 'Saved.', 'ok'); return true;
+        const rec = P.attendance(s, marksOf(s.id), { by: meName() || 'staff', note: val(`plNote-${sid(s.id)}`) });
+        await put('pelatnas_attendance', 'pl_att', rec); delete S.pl.draft[s.id]; render(); setMsg(`msg-pl-${sid(s.id)}`, 'Saved.', 'ok'); return true;
       }
       if (ds.plTitle) { S.pl.title = ds.plTitle; render(); return true; }
       if (ds.plPlayer) { const [title, p] = ds.plPlayer.split('|'); S.pl.title = title; S.pl.player[title] = p; render(); return true; }
       if (ds.plAddconf) {
         const c = { from: val('plCFrom'), to: val('plCTo'), reason: val('plCReason') };
         if (!/^\d{4}-\d{2}-\d{2}$/.test(c.from) || !/^\d{4}-\d{2}-\d{2}$/.test(c.to) || c.from > c.to) throw new Error('Give a from and to date for the dates that are not possible.');
-        (S.pl.conflicts[ds.plAddconf] ||= []).push(c); render(); return true;
+        S.pl.conflicts[ds.plAddconf] = [...datesOf(ds.plAddconf), c]; render(); for (const x of ['plCFrom', 'plCTo']) { const el = document.getElementById(x); if (el) el.value = ''; } return true;
       }
-      if (ds.plDelconf) { const parts = ds.plDelconf.split('|'); const i = Number(parts.pop()); const key = parts.join('|'); S.pl.conflicts[key]?.splice(i, 1); render(); return true; }
+      if (ds.plDelconf) { const parts = ds.plDelconf.split('|'); const i = Number(parts.pop()); const key = parts.join('|'); S.pl.conflicts[key] = datesOf(key).filter((_, k) => k !== i); render(); return true; }
       if (ds.plSaveavail) {
         const [title, player] = ds.plSaveavail.split('|');
-        const rec = P.availability(availOf(title, player), { title, player, status: val('plStatus'), from: val('plFrom'), to: val('plTo'), conflicts: S.pl.conflicts[ds.plSaveavail] || [], note: val('plANote'), by: meName() || 'staff' });
+        const rec = P.availability(availOf(title, player), { title, player, status: val('plStatus'), from: val('plFrom'), to: val('plTo'), conflicts: datesOf(ds.plSaveavail), note: val('plANote'), by: meName() || 'staff' });
         await put('pelatnas_availability', 'pl_avail', rec); delete S.pl.conflicts[ds.plSaveavail]; render(); setMsg('msg-pl-avail', 'Saved.', 'ok'); return true;
       }
       if (ds.plMsglang) { S.pl.msgLang = ds.plMsglang; render(); return true; }

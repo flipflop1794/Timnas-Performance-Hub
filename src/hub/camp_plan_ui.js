@@ -29,15 +29,15 @@ export function campPlanUi(ctx) {
   }
 
   function overviewPanel(today) {
-    const rows = C.overview(titles(), S.camp_plans, today, sessionsOf);
+    const all = C.overview(titles(), S.camp_plans, today, sessionsOf); const rows = all.filter((r) => r.plan); const none = all.filter((r) => !r.plan);
     return `<div class="panel hero-panel"><div class="lead">Camp <em>plan</em></div>
       <p>Each title plans the pelatnas on a monthly timeline: a phase per week (accumulation → peak volume → transmutation → taper), a level for every day, and a daily unit template. Mark each day as it is run; the hub tracks the rest.</p>
-      <div class="tw"><table class="text"><thead><tr><th>Title</th><th>Now</th><th class="n">Days run as planned</th><th class="n">Days not marked</th><th class="n">Sessions logged</th><th class="n">Plan warnings</th></tr></thead><tbody>
+      ${rows.length ? `<div class="tw"><table class="text"><thead><tr><th>Title</th><th>Now</th><th class="n">Days run as planned</th><th class="n">Days not marked</th><th class="n">Sessions logged</th><th class="n">Plan warnings</th></tr></thead><tbody>
       ${rows.map((r) => `<tr><td><button type="button" class="linkish" data-cp-title="${esc(r.title)}">${esc(r.title)}</button></td>
-        ${r.plan ? `<td>${r.week ? `Week ${r.week} · ${esc(r.phase)}` : esc(r.state)}</td><td class="n">${pct(r.adherence)}</td><td class="n">${r.unmarked ? `<b>${r.unmarked}</b>` : '0'}</td><td class="n">${r.logged}</td><td class="n">${r.warnings ? tag('c-Low', String(r.warnings)) : '0'}</td>`
-        : `<td colspan="5"><span class="note">No camp plan yet.</span></td>`}</tr>`).join('')}
-      </tbody></table></div>
-      <p class="note">"Days run as planned": of the days marked so far, as planned counts 1 and partly counts ½. Days off are not counted.</p></div>`;
+        <td>${r.week ? `Week ${r.week} · ${esc(r.phase)}` : esc(r.state)}</td><td class="n">${pct(r.adherence)}</td><td class="n">${r.unmarked ? `<b>${r.unmarked}</b>` : '0'}</td><td class="n">${r.logged}</td><td class="n">${r.warnings ? tag('c-Low', String(r.warnings)) : '0'}</td></tr>`).join('')}
+      </tbody></table></div>` : ''}
+      ${none.length ? `<p><b>No camp plan yet</b>: ${none.map((r) => `<button type="button" class="linkish" data-cp-title="${esc(r.title)}">${esc(r.title)}</button>`).join(', ')}</p>` : ''}
+      ${rows.length ? '<p class="note">"Days run as planned": of the days marked so far, as planned counts 1 and partly counts ½. Days off are not counted.</p>' : ''}</div>`;
   }
 
   function createPanel(title) {
@@ -102,7 +102,7 @@ export function campPlanUi(ctx) {
         <td class="n">${w.hours}</td><td class="n">${w.marked} / ${w.past}</td><td class="n">${pct(w.adherence)}</td><td class="n">${w.logged}</td>${loadsOn ? `<td class="n">${pct(w.actual)}</td>` : ''}<td>${bar(w)}</td></tr>`).join('')}
       </tbody></table></div><span class="msg" id="msg-cp-week" role="status"></span>
       <p class="note">Target load is a % of the peak week (the deck: 74 → 100 → 89 → 54). ${loadsOn ? `Actual load comes from ${ownLoads(title).length ? 'the session-RPE records (minutes × RPE) for this title' : 'the scrim reports (minutes × effort)'}, put on the same scale: 100 % is the load that matches the weeks already finished, on average. Grey bar planned, blue bar actual.` : 'Actual load appears here as soon as scrim reports carry their minutes and effort. Grey bar: planned.'}</p>
-      <div class="cp-phases">${C.PHASES.map((p) => `<div class="obj"><h3>${esc(p.label)} <span class="note">≈${p.target}%</span></h3><p class="note">${esc(p.hint)}</p></div>`).join('')}</div></div>`;
+      <details class="more"><summary>What each phase is for</summary><div class="cp-phases">${C.PHASES.map((p) => `<div class="obj"><h3>${esc(p.label)} <span class="note">≈${p.target}%</span></h3><p class="note">${esc(p.hint)}</p></div>`).join('')}</div></details></div>`;
   }
 
   function unitsPanel(plan, title) {
