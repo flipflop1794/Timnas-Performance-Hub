@@ -49,6 +49,7 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 | 16 | Check-ins and training loads for a whole team: after a save the next player is chosen and the date stays | Wellbeing |
 | 16 | Two saves at once: each form empties only when its own save has worked, and an error message stays until it is read | Everywhere |
 | 16 | Camp plan: exercises typed for one weekday come back with that day, and the page names the days not saved yet | Pelatnas |
+| 16 | Camp plan: saving a day, a week or the exercises works right after opening the page, without tapping a team first | Pelatnas |
 
 ## Put it live (needs the go-ahead)
 Run `20261223120000_event_reviews.sql`, then `20261224010000_day_status.sql`, then merge to `main`.

@@ -134,6 +134,7 @@ export function campPlanUi(ctx) {
     if (!ts.length) return '<div class="panel"><p class="empty">No title assigned to you yet.</p></div>';
     const ex = C.EXAMPLE_TITLE;
     const title = S.cp.title === ex || ts.includes(S.cp.title) ? S.cp.title : ts.find((t) => planOf(t)) || ex;
+    if (title !== ex) S.cp.title = title;   // the team on screen is the team that is saved, also before anybody taps a tab
     const plan = title === ex ? C.examplePlan(today) : planOf(title);
     const seg = `<div class="drseg" role="tablist">${[ex, ...ts].map((t) => `<button type="button" role="tab" aria-selected="${t === title}" data-cp-title="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
     if (!plan) return overviewPanel(today) + seg + createPanel(title);

@@ -98,3 +98,9 @@ test('camp plan: exercises typed for one weekday come back with that day, and ar
   await p.click('[data-cp-unitday="Mon"]'); assert.equal(val(p, id), 'typed for Monday'); await p.click('[data-cp-saveunits]'); await sleep(400); assert.ok(Object.values(rows(B, 'camp_plans')[0].units.Mon).includes('typed for Monday'));
   await p.click('[data-cp-unitday="Tue"]'); assert.doesNotMatch(p.d.getElementById('main').textContent, /Not saved yet/); p.close();
 });
+test('camp plan: a day can be saved right after opening the page, without choosing the team first', async () => {
+  const B = make(); let p = await device(B, boss).open('#pel-plan', en, NOW); await p.until(() => p.d.querySelector('[data-cp-title]')); await p.click([...p.d.querySelectorAll('[role=tab][data-cp-title]')].find((x) => x.dataset.cpTitle === 'MLBB'));
+  p.set('cpStart', '2026-12-07'); p.set('cpEnd', '2027-01-31'); await p.click('[data-cp-create]'); await sleep(300); p.close();
+  p = await device(B, boss).open('#pel-plan', en, NOW); await p.until(() => p.d.querySelector('[data-cp-saveday]')); const d = p.d.querySelector('[data-cp-saveday]').dataset.cpSaveday; p.set('cpNote', 'straight away'); await p.click('[data-cp-saveday]'); await sleep(400);
+  assert.equal(rows(B, 'camp_plans')[0].days[d].note, 'straight away', p.d.getElementById('msg-cp-day').textContent); p.close();
+});
