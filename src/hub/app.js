@@ -2499,13 +2499,13 @@ V['tour-series'] = () => {
       ${mtUi().fixing(m, g) ? mtUi().fixForm(m, g, sides) : `${g.worked ? `<p><b>Worked:</b> ${esc(g.worked)}</p>` : ''}${g.failed ? `<p><b>Failed:</b> ${esc(g.failed)}</p>` : ''}<p><b>Next game:</b> ${esc(g.adjust)}</p>
       ${Object.keys(g.calls).length ? `<ul class="plain">${Object.entries(g.calls).map(([k, v]) => `<li><b>${esc(k)}</b>: ${esc(v)}</li>`).join('')}</ul>` : ''}`}
       ${g.applied === null && m.games.some((x) => x.game === g.game + 1) ? `<div class="toolbar"><span class="note">Was it used in game ${g.game + 1}?</span><button class="btn small" type="button" data-applied="${esc(m.id)}|${g.game}|1">Yes</button><button class="btn small" type="button" data-applied="${esc(m.id)}|${g.game}|0">No</button></div>` : ''}</div>`).join('') || '<p class="empty">No game noted yet.</p>'}</div>
-  <div class="panel"><h2>Game ${nextGame(m)} — note</h2><div class="form">
+  <div class="panel"><h2>Game ${nextGame(m)} — note</h2><div class="form rphead">
     <label class="field" for="gnSide">${m.title === 'PUBG Mobile' ? 'Map' : 'Side'}<select id="gnSide"><option value=""></option>${sides.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>
-    <label class="field" for="gnOut">Outcome<select id="gnOut"><option value=""></option><option>won</option><option>lost</option><option>draw</option>${m.title === 'PUBG Mobile' ? '<option>top 4</option><option>outside top 4</option>' : ''}</select></label>
-    <label class="field" for="gnBy">By<input type="text" id="gnBy" value="${esc(meName())}"></label></div>
+    <label class="field" for="gnOut">Outcome<select id="gnOut"><option value=""></option><option>won</option><option>lost</option><option>draw</option>${m.title === 'PUBG Mobile' ? '<option>top 4</option><option>outside top 4</option>' : ''}</select></label></div>
     <label class="field" for="gnW">What worked<input type="text" id="gnW"></label><label class="field" for="gnF">What failed<input type="text" id="gnF"></label>
     <label class="field" for="gnA">The one adjustment for the next game (required)<input type="text" id="gnA" placeholder="${m.title === 'Dota 2' || m.title.startsWith('MLBB') ? 'e.g. ban X first phase; we pick Y last' : m.title.startsWith('CS2') ? 'e.g. stack B on their eco' : m.title === 'PUBG Mobile' ? 'e.g. rotate early on edge' : ''}"></label>
-    ${roster.length ? `<fieldset class="objpick"><legend class="note">One call per player (optional)</legend>${roster.map((p, i) => `<label class="field" for="gnC-${i}">${esc(p)}<input type="text" id="gnC-${i}" data-player="${esc(p)}"></label>`).join('')}</fieldset>` : `<p class="note">No roster entered for ${esc(m.title)}; add it under Players → Wellbeing check to get one line per player.</p>`}
+    <details class="more" id="gnMore"><summary>${roster.length ? 'One call per player (optional)' : 'Written by'}</summary>${roster.map((p, i) => `<label class="field" for="gnC-${i}">${esc(p)}<input type="text" id="gnC-${i}" data-player="${esc(p)}"></label>`).join('')}
+      <label class="field" for="gnBy">By<input type="text" id="gnBy" value="${esc(meName())}"></label>${roster.length ? '' : `<p class="note">No roster entered for ${esc(m.title)}; add it under Players → Wellbeing check to get one line per player.</p>`}</details>
     <div class="toolbar"><button class="btn primary" type="button" id="gnSave">Save game ${nextGame(m)}</button><span class="msg" id="gnMsg"></span></div></div></div>`;
 };
 

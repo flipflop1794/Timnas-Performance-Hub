@@ -1,7 +1,7 @@
 // V1.65 match day: clock times, correcting a match, its result and a note, and what My day shows.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wecMatch, tick, setResult, gameNote, changeMatch, takeOff, matchesNow, clockAt } from '../src/core/matchday.js';
+import { wecMatch, tick, setResult, gameNote, changeMatch, takeOff, seriesScore, matchesNow, clockAt } from '../src/core/matchday.js';
 import { liveSpec, liveEntry } from '../src/core/scouting.js';
 import { weekStatus } from '../src/core/week_check.js';
 
@@ -36,4 +36,9 @@ test('no number of scrim reports is asked in the week of the own event', () => {
 });
 test('nothing is prepared against a lobby or an opponent still to be drawn', () => {
   const at = '2027-01-13'; const w = (opponent) => weekStatus('eFootball', { matches: [{ ...m0(), opponent }] }, at).open.some((o) => o.k === 'card'); assert.deepEqual(['Japan', 'TBD', 'Lobby'].map(w), [true, false, false]);
+});
+test('the notes between games tell the score, and the result once the series is decided', () => {
+  const m = (format, ...outs) => seriesScore({ format, games: outs.map((outcome) => ({ outcome })) });
+  assert.deepEqual(m('Bo3', 'won'), { score: '1-0', result: '' }); assert.deepEqual(m('Bo3', 'won', 'lost', 'won'), { score: '2-1', result: 'won' }); assert.deepEqual(m('Bo5', 'lost', 'lost', 'lost'), { score: '0-3', result: 'lost' });
+  assert.deepEqual(m('Bo2', 'won', 'won'), { score: '2-0', result: '' }); assert.deepEqual(m('', 'won'), { score: '1-0', result: '' }); assert.deepEqual(m('Bo3', '', 'top 4'), { score: '', result: '' });
 });

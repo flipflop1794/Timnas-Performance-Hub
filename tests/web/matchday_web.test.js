@@ -43,3 +43,8 @@ test('a result entered today stands on the main dashboard, and a playing team is
   const p = await device(B, hc).open('#overview', {}, NOW); assert.ok(await p.until(() => /Results, last 7 days/.test(p.text()))); assert.match(p.text(), /eFootball vs Japan won 2-1/);
   p.w.location.hash = 'today'; assert.ok(await p.until(() => p.d.querySelector('.md-now'))); const h = [...p.d.querySelectorAll('.panel')].find((x) => /Scrim reports today/.test(x.textContent)); assert.ok(h); assert.doesNotMatch(h.textContent, /eFootball/); p.close();
 });
+test('MLBB: two won games noted, the result of the series stands ready to be saved', async () => {
+  const B = backend(); B.addUser(coach); add(B, match({ title: 'MLBB', event: 'sea-games-2027', date: '2027-09-20', opponent: 'Malaysia' })); const p = await device(B, coach).open('#tour-series', {}, '2027-09-20T05:00:00Z'); assert.ok(await p.until(() => p.d.getElementById('gnSave')));
+  for (const n of [1, 2]) { p.set('gnOut', 'won'); p.set('gnW', 'lord'); p.set('gnA', 'same'); await p.click('#gnSave'); assert.ok(await p.until(() => kept(B).games.length === n)); }
+  p.w.location.hash = 'today'; assert.ok(await p.until(() => p.d.getElementById('wrS-WM-9'))); assert.equal(p.d.getElementById('wrS-WM-9').value, '2-0'); assert.equal(p.d.getElementById('wrR-WM-9').value, 'won'); await p.click('[data-wm-result="WM-9"]'); assert.ok(await p.until(() => kept(B).result?.score === '2-0')); p.close();
+});

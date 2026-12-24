@@ -100,6 +100,13 @@ export function setResult(match, { result, score, by }) {
   return { ...match, result: { result, score: (score || '').trim(), by: by.trim(), at: new Date().toISOString() } };
 }
 
+// The result the notes between games already tell: { score: '2-1', result: 'won' } once the series is decided.
+export function seriesScore(match) {
+  const n = (k) => match.games.filter((g) => g.outcome === k).length; const w = n('won'); const l = n('lost'); if (!w && !l) return { score: '', result: '' };
+  const need1 = Math.floor((+/^Bo(\d)$/.exec(match.format || '')?.[1] || 0) / 2) + 1; const over = /^Bo[135]$/.test(match.format || '') && Math.max(w, l) >= need1;
+  return { score: `${w}-${l}`, result: over ? (w > l ? 'won' : 'lost') : '' };
+}
+
 // Between-games sheet: one entry per game in a series (or per match in a PUBGM day). Two coaches may have noted the same
 // game without a connection: the next one follows the highest number, not the number of notes (V1.65).
 export const nextGame = (match) => Math.max(0, ...match.games.map((g) => g.game || 0)) + 1;

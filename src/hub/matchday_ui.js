@@ -1,6 +1,6 @@
 // V1.65 match day: today's match on My day, and putting a match, its result or a note between games right afterwards
 // (the opponent is drawn later, the time moves, somebody tapped the wrong result). Rules: src/core/matchday.js.
-import { matchesNow, changeMatch, takeOff, setResult, gameNote, clockAt, tLabel, isRival, LOBBY } from '../core/matchday.js';
+import { matchesNow, changeMatch, takeOff, setResult, gameNote, seriesScore, clockAt, tLabel, isRival, LOBBY } from '../core/matchday.js';
 import { matchEvents } from '../core/season.js';
 import { GAME_SPEC } from '../core/reports.js';
 import { niceDay, shiftDay } from '../core/dates.js';
@@ -36,7 +36,7 @@ export function matchdayUi({ S, esc, tag, setMsg, render, meName, today, save, r
   const F = (id, label, input, wide = '') => `<label class="field${wide}" for="${id}">${label}${input}</label>`; const txt = (id, v, ph = '') => `<input type="text" id="${id}" value="${esc(v)}" placeholder="${esc(ph)}">`;
   const opts = (xs, v) => xs.map(([k, label]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(label)}</option>`).join('');
   function result(m, again) {
-    const r = m.result || {};
+    const r = m.result || (field(m) ? {} : seriesScore(m));
     return `<div class="form" data-no-tr>${F(`wrR-${m.id}`, T('Result', 'Hasil'), `<select id="wrR-${m.id}">${opts([['', '—'], ...(field(m) ? ['placed'] : Object.keys(WON).slice(0, 3)).map((k) => [k, word(k)])], r.result || '')}</select>`)}${F(`wrS-${m.id}`, T('Score / placement', 'Skor / peringkat'), txt(`wrS-${m.id}`, r.score || '', field(m) ? T('3rd, 45 points', 'ke-3, 45 poin') : '2-1'))}</div>
       <div class="toolbar" data-no-tr><button class="btn" type="button" data-wm-result="${esc(m.id)}">${T('Save result', 'Simpan hasil')}</button>${again ? `<button class="btn ghost" type="button" data-mday-shut="1">${T('Cancel', 'Batal')}</button>` : ''}</div>`;
   }
