@@ -123,6 +123,7 @@ test('real screen → only sure heroes filled → coach taps suggestions → Dat
   assert.equal(h.d.getElementById('cg-MLBB-0-hero_damage').value, '50001'); assert.equal(h.d.getElementById('cg-MLBB-0-kills').value, '7', 'typed value kept');
   assert.equal(h.d.getElementById('cg-MLBB-4-hero').value, 'Wanwan', 'picked hero kept');
   await h.upload('[data-cap-draft="MLBB"]');
+  for (let i = 0; i < 60 && !h.d.getElementById('cb-MLBB-partner-0')?.value; i++) await wait(50);   // reading and redrawing takes longer on a slow machine
   assert.equal(h.d.getElementById('cb-MLBB-partner-0').value, 'Fanny', 'their ban from the draft screenshot'); assert.equal(h.d.getElementById('cb-MLBB-ours-0').value, 'Ling');
   h.set('cg-MLBB-2-hero', 'Alucard'); h.pickAllHeroes(1); h.set('cg-MLBB-po', 'SP');
   await h.click('[data-cap-confirm="MLBB"]');

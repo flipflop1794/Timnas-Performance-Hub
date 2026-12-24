@@ -63,3 +63,5 @@ update stays switched off until the update is there, and says so.
 | 15 | More training data: public Dota 2 matches, if the sites can be reached | | The Dota 2 numbers move from published to trained, or the page still says what they are |
 | 16 | Guide texts, release note, version, full test run | | Everything passes and is saved on the branch |
 | Last | The report of 20 pages | | Sent before the twelve hours end |
+
+**Status, 24 December 12:30 WIB:** steps 1 to 8 and 10 to 13 are done. Step 14 has begun; the rest of steps 9 and 14, and steps 15 and 16, are open. See [HUB_V1_65.md](HUB_V1_65.md).
