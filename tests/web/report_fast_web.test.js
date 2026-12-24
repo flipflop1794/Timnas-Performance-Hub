@@ -90,7 +90,7 @@ test('V1.64 length and effort: two taps, a second tap takes it back, saved with 
 
 test('V1.64 a planned session with drills fills the length by itself', async () => {
   const B = backend(); B.addUser(coach); const { localDay } = await import('../../src/core/dates.js'); const day = localDay();
-  B.tables.scrim_sessions.push({ id: 'SC-1', title: 'Dota 2', created_by: coach.id, created_at: `${day}T01:00:00.000Z`, data: { id: 'SC-1', origin: 'operational', title: 'Dota 2', date: day, time: '19:00', kind: 'scrim', partner: 'Team Z', status: 'planned', objectives: [], blocks: [{ name: 'Smoke', minutes: 40, objective: 'o', criterion: 'c' }, { name: 'Late', minutes: 50, objective: 'o', criterion: 'c' }] } });
+  B.tables.scrim_sessions.push({ id: 'SC-1', title: 'Dota 2', created_by: coach.id, created_at: `${day}T01:00:00.000Z`, data: { id: 'SC-1', origin: 'operational', title: 'Dota 2', date: day, time: '00:00', kind: 'scrim', partner: 'Team Z', status: 'planned', objectives: [], blocks: [{ name: 'Smoke', minutes: 40, objective: 'o', criterion: 'c' }, { name: 'Late', minutes: 50, objective: 'o', criterion: 'c' }] } });
   const c = await open(B, 'dota-scrims'); c.d.querySelector('[data-rp-from-scrim="SC-1"]').click(); await sleep(60); c.w.dispatchEvent(new c.w.HashChangeEvent('hashchange')); await sleep(200);
   assert.equal(c.d.getElementById('rp-Dota_2-partner').value, 'Team Z'); assert.equal(c.d.getElementById('rp-Dota_2-min').value, '90'); assert.equal(c.d.querySelector('[data-ld-min="90"]').getAttribute('aria-pressed'), 'true');
 });

@@ -52,7 +52,7 @@ export function supportReport(x) {
       response: RESPONSES.includes(r.response) ? r.response : '', vasBefore, vasAfter, followUp: noNumbers(txt(followText(r.followUp), 400), `Athlete ${n}`),
       ...(x.discipline === 'physio' ? { pain: cleanPain(r.pain, `Athlete ${n}`) } : {}),
       ...(x.discipline === 'psych' ? { session: SESSIONS.includes(r.session) ? r.session : '', prognosis: noNumbers(txt(r.prognosis, 600), `Athlete ${n}`) } : {}),
-      notify: !!r.notify && !!txt(r.notifyText), notifyText: noNumbers(txt(r.notifyText, 200), `Athlete ${n}`),
+      notify: !!r.notify && !!txt(r.notifyText), notifyText: r.notify ? noNumbers(txt(r.notifyText, 200), `Athlete ${n}`) : '',
       ...(r.fuDone?.at ? { fuDone: { at: txt(r.fuDone.at, 40), by: txt(r.fuDone.by, 80) } } : {}) };
   }).filter(Boolean);
   const general = { did: noNumbers(txt(x.general?.did, 1500), 'Team activity'), found: noNumbers(txt(x.general?.found, 1500), 'Team finding'),

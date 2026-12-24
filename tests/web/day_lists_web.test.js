@@ -22,3 +22,9 @@ test('"Log the result" waits for the start of the session; leadership reads the 
   assert.deepEqual((await run(hc, '2026-12-24T08:30:00Z')).log, ['now1', 'old1'], '15:30 WIB');
   const r = await run(boss, '2026-12-24T08:30:00Z'); assert.deepEqual(r.log, []); assert.ok(r.btns.every((x) => x === 'dayCopy'), r.btns.join()); assert.doesNotMatch(r.text, /File one/); assert.match(r.text, /Read-only view for leadership/); assert.match(r.text, /Scrim reports today/);
 });
+test('scrims page: what is planned stands above the form; with nothing planned the form comes first', async () => {
+  const order = async (now, planned) => { const B = backend(); B.addUser(hc); if (planned) put(B, 'now1', 'MLBB', '2026-12-24');
+    const p = await device(B, hc).open('#mlbb-scrims', {}, now); assert.ok(await p.until(() => /Plan a session/.test(p.d.getElementById('main').textContent) && (!planned || /P-now1/.test(p.d.getElementById('main').textContent))));
+    const h = [...p.d.querySelectorAll('#main h2')].map((x) => x.textContent); const log = p.d.querySelectorAll('#main [data-rp-from-scrim]').length; p.close(); return { h: h.filter((x) => /^(Upcoming|Plan a session)/.test(x)), log }; };
+  assert.deepEqual(await order(NOW, true), { h: ['Upcoming', 'Plan a session'], log: 0 }); assert.equal((await order('2026-12-24T08:30:00Z', true)).log, 1); assert.deepEqual((await order(NOW, false)).h, ['Plan a session', 'Upcoming']);
+});

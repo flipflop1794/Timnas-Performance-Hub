@@ -7,7 +7,7 @@ import { weekStatus } from '../src/core/week_check.js';
 
 const m0 = () => wecMatch({ title: 'eFootball', event: 'fifae-2026', date: '2027-01-15', time: '13.00', stage: 'Group', opponent: 'TBD', format: 'Bo3' });
 test('the clock of a checklist line', () => {
-  assert.equal(clockAt('13:00 WIB', -120), '11:00'); assert.equal(clockAt('13.00', -90), '11:30'); assert.equal(clockAt('10:00', -720), '22:00'); assert.equal(clockAt('9:05 JST', 0), '09:05');
+  assert.equal(clockAt('13:00 WIB', -120), '11:00'); assert.equal(clockAt('13.00', -90), '11:30'); assert.equal(clockAt('10:00', -720), 'D-1 22:00'); assert.equal(clockAt('9:05 JST', 0), '09:05');
   for (const x of ['', 'afternoon', '25:00', '2026-12-16', '130:00']) assert.equal(clockAt(x, -60), '', x); assert.equal(clockAt('13:00', -1440), '', 'the day before has no clock time');
 });
 test('a match is changed in place: the checklist and notes stay, a day outside the event is refused', () => {

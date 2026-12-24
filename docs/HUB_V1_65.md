@@ -23,6 +23,8 @@ Plan and reasons: [PLAN_V1_65.md](PLAN_V1_65.md).
 | 14 | Dota 2 report: side and result alone are folded under the games with players; the meta page asks what to retire only when there is something | Scrim reports, Meta |
 | 14 | Support staff's daily report: about a quarter shorter on a phone. The whole-team part and "not in the list" are folded, the line for the coach shows once it is ticked | Daily report |
 | 14 | My day per role: leadership sees the facts without buttons for forms they cannot save; the sport scientist sees today's wellbeing near the top; "Log the result" shows once a session has started; an empty queue is one line | My day |
+| 14 | Scrims page: planned and overdue sessions stand above the planning form | Scrims |
+| 14 | Match day with two people: an open form follows a colleague's change; two notes of one game can each be corrected and count once; a match removed on one phone while another saves its result stays; yesterday's match stays until its result is in; times such as "7.30 pm" are read, and the checklist says when a line falls on the day before (`tests/web/matchday_two_web.test.js`) | Match day |
 | 14 | Planning a session: date and time, kind and format side by side on a phone; partner level, stand-in and owner folded | Scrims |
 | 17 | In the week of a team's own event no number of scrim reports is asked | My day, reports |
 | 14 | On phones the number boxes of a report stand side by side; every page measured at 360 px in both languages | Everywhere |

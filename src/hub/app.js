@@ -59,7 +59,7 @@ if (HUB_USER) assignedTitles(HUB_USER.titles);
 import { staffObservation, recommendationRecord } from '../core/records.js';
 import { TIERS, board as rivalBoard, rivalNote, crossTitle, nationProfile, coverage, formOf, fieldForm, FORM_READ, formKey, rivalResult, retireResult, isNote, fieldsOf, nextField, rosterWatch, rivalEvents, mainEvent, medalWeight, WATCH_DAYS } from '../core/competitors.js';
 import { planScrim, completeScrim, summary as scrimSummary, formatsOf, KINDS as SCRIM_KINDS } from '../core/scrims.js';
-import { defaultRunbook, tLabel, wecMatch, tick, gameNote, markApplied, REPORTED_SCHEDULE, onTracker, nextGame, isRival, LOBBY } from '../core/matchday.js';
+import { clockAt as startClock, isOff, defaultRunbook, tLabel, wecMatch, tick, gameNote, markApplied, REPORTED_SCHEDULE, onTracker, nextGame, isRival, LOBBY } from '../core/matchday.js';
 import { VOD_TAGS, vod, reviewVod, LEVELS, partner as partnerRec, partnerStats, AREAS, GOAL_STATUS, goal as goalRec, updateGoal, plan as newPlan } from '../core/library.js';
 import { weeklyBrief } from '../core/brief.js';
 import { localDay, shiftDay, niceDay, niceRange, niceDates, dayAt, clockAt } from '../core/dates.js';
@@ -412,7 +412,7 @@ async function initCaps() {
     if (FEAT.reviews) try { rvUi().subscribe(db); rcUi().subscribe(db); } catch { /* older store without the V1.64 reviews */ }
     if (FEAT.daily && !LEADERSHIP_ONLY) try { dsUi().subscribe(db); } catch { /* older store without the V1.65 morning check */ }
     loadBackups();
-    on(db.collection('wec_matches'), 'WEC matches', (snap) => { S.wecMatches = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational' && !x.off); render(); });
+    on(db.collection('wec_matches'), 'WEC matches', (snap) => { S.wecMatches = snap.docs.map((d) => d.data()).filter((x) => x?.origin === 'operational' && !isOff(x)); render(); });
     on(db.doc('config/season'), 'Season calendar', (d) => { S.season = d.data() || null; applySeason(S.season); render(); });
     on(db.doc('config/runbooks'), 'Runbooks', (d) => { const x = d.data(); if (x?.runbooks) S.runbooks = x.runbooks; render(); });
     on(db.collection('vods'), 'VOD library', (snap) => { S.vods = snap.docs.map((d) => ({ ...d.data(), id: d.id })).filter((x) => x?.origin === 'operational'); render(); });
@@ -679,16 +679,16 @@ V.today = () => {
       ${FEAT.pelatnas && !TITLE_COACH ? camp() : ''}${me.id === 'fayad' ? wellTodayPanel() : ''}${TITLE_COACH ? '' : rivalChangesToday(me)}`)}`;
 };
 // Planned sessions of this person's titles, the ones without a result first in time.
+// A session has no result before it starts (times are in WIB; without a readable time the day decides).
+const begun = (x) => { if (x.date !== localToday()) return x.date < localToday();
+  const at = startClock(x.time, 0); return !at || at <= new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' }); };
 function comingUpPanel(me) {
   const mine = me.id === 'aufa' || me.id === 'user' ? me.focus : WEC_TITLES.map((t) => t.id);
   const plan = S.scrims.filter((x) => mine.includes(x.title) && x.status === 'planned').sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || ''))); if (!plan.length) return '';
   // V1.65: today and later first. Sessions that wait for a result used to fill the list and hide today's.
-  const t0 = today(); const ahead = plan.filter((x) => x.date >= t0).slice(0, 8); const past = plan.filter((x) => x.date < t0).reverse().slice(0, 4);
-  // A session has no result before it starts.
-  const clock = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
-  const begun = (x) => x.date < localToday() || (x.date === localToday() && !(/^\d\d[:.]\d\d/.test(x.time || '') && x.time.slice(0, 5).replace('.', ':') > clock));
+  const t0 = today(); const ahead = plan.filter((x) => x.date >= t0).slice(0, 8); const missing = plan.filter((x) => x.date < t0).reverse(); const past = missing.slice(0, 4); const rest = missing.slice(4);
   const row = (x) => `<li><b class="r-n">${esc(x.date)}${x.time ? ` <span class="note">${esc(x.time)}</span>` : ''}</b><div class="r-m">${esc(x.title)} · ${esc(x.kind)}${x.partner ? ` vs ${esc(x.partner)}` : ''}${x.mirrors ? ` (stand-in for ${esc(x.mirrors)})` : ''}</div>${begun(x) && GAME_SPEC[x.title] && S.mode !== 'demo' ? `<button type="button" class="btn small" data-rp-from-scrim="${esc(x.id)}">Log the result</button>` : ''}</li>`;
-  return `<div class="panel"><h2>Scrims and practice coming up</h2>${ahead.length ? `<ul class="plain rows days">${ahead.map(row).join('')}</ul>` : '<p class="empty">Nothing planned from today on.</p>'}${past.length ? `<div class="h3">Result not logged.</div><ul class="plain rows days">${past.map(row).join('')}</ul>` : ''}</div>`;
+  return `<div class="panel"><h2>Scrims and practice coming up</h2>${ahead.length ? `<ul class="plain rows days">${ahead.map(row).join('')}</ul>` : '<p class="empty">Nothing planned from today on.</p>'}${past.length ? `<div class="h3">Result not logged.</div><ul class="plain rows days">${past.map(row).join('')}</ul>${rest.length ? `<p class="note" data-no-tr>${L2('Older, also without a result', 'Lebih lama, juga tanpa hasil')}: ${[...new Set(rest.map((x) => x.title))].map((t) => `<a href="#${SCRIMS_TAB[t] || 'today'}">${esc(t)} (${rest.filter((x) => x.title === t).length})</a>`).join(', ')}</p>` : ''}` : ''}</div>`;
 }
 
 // V1.42: scrim reports today, near the top of My day. Titles without a report today come first, the longest
@@ -929,18 +929,22 @@ function scrimsPanel(title) {
   const card = (sc) => `<div class="obj"><header><div><span class="note">${esc(sc.date)}${sc.time ? ` ${esc(sc.time)}` : ''} · ${esc(sc.kind)}${sc.format ? ` · ${esc(sc.format)}` : ''} · owner ${esc(sc.owner)}</span><h3>${sc.partner ? `vs ${esc(sc.partner)}` : esc(sc.kind)}${sc.result?.score ? ` <span class="score">${esc(sc.result.score)}</span>` : ''}${sc.mirrors ? ` <span class="note">(stand-in for ${esc(sc.mirrors)})</span>` : ''}</h3></div>${tag(sc.status === 'done' ? 'v-same' : sc.status === 'cancelled' ? 'c-Blocked' : sc.date < localDay() ? 'c-Low' : 't-plain', sc.status === 'planned' && sc.date < localDay() ? 'not logged' : sc.status)}</header>
     ${sc.focus ? `<p><b>Focus:</b> ${esc(sc.focus)}${sc.drill ? ` <span class="note">· Drill: ${esc(sc.drill)}</span>` : ''}${sc.measure ? ` <span class="note">· Check: ${esc(sc.measure)}</span>` : ''}</p>` : ''}
     ${(sc.blocks || []).length ? `<ol class="note">${sc.blocks.map((b) => `<li><b>${esc(b.name)}</b> · ${b.minutes} min · ${esc(b.objective)} <i>(${esc(b.criterion)})</i></li>`).join('')}</ol><p class="note">${blocksMinutes(sc.blocks)} min of drills</p>` : ''}
-    ${sc.dailyReport ? `<p data-no-tr>${esc(sc.dailyReport.objective)}</p><a href="${esc(dailyLink('session', sc.id))}">${dailyLabel('Open session report')}</a>` : sc.objectives.length ? `<p class="note">Practising: ${sc.objectives.map((id) => esc(objName(id))).join('; ')}</p>` : '<p class="note">No objective attached: free scrim.</p>'}
+    ${sc.dailyReport ? `<p data-no-tr>${esc(sc.dailyReport.objective)}</p><a href="${esc(dailyLink('session', sc.id))}">${dailyLabel('Open session report')}</a>` : sc.objectives?.length ? `<p class="note">Practising: ${sc.objectives.map((id) => esc(objName(id))).join('; ')}</p>` : ''}
     ${S.mode === 'live' && sc._version && canAddDailyReport(sc, HUB_USER) ? `<a href="${esc(dailyLink('session', sc.id))}">${dailyLabel('Add daily report')}</a>` : ''}
-    ${!sc.result && sc.status === 'planned' && S.mode !== 'demo' && GAME_SPEC[title] && sc.date <= localToday() ? `<div class="toolbar"><button class="btn primary" type="button" data-rp-from-scrim="${esc(sc.id)}">Log the result (scrim report)</button></div>` : ''}
+    ${!sc.result && sc.status === 'planned' && S.mode !== 'demo' && GAME_SPEC[title] && begun(sc) ? `<div class="toolbar"><button class="btn primary" type="button" data-rp-from-scrim="${esc(sc.id)}">Log the result (scrim report)</button></div>` : ''}
     ${sc.result ? `<p>${[sc.result.matchIds.length ? `matches ${sc.result.matchIds.map(esc).join(', ')}` : '', esc(sc.result.notes || sc.result.cancelledWhy)].filter(Boolean).join(' · ')} <span class="note">Logged by ${esc(sc.result.by)}</span></p>` : S.mode === 'demo' ? '' : `<details><summary class="linkbtn">Did not take place?</summary><div class="form">
       <label class="field" for="scN-${sc.id}">Why (optional)<input type="text" id="scN-${sc.id}"></label></div>
       <div class="toolbar"><button class="btn" type="button" data-scrim-cancel="${esc(sc.id)}">Mark as cancelled</button><span class="msg" id="scMsg-${sc.id}"></span></div></details>`}</div>`;
   const record = HUB_USER && viewParams().get('record');
   if (record) return linkedRecord(title, S.scrims.find((s) => s.title === title && s.id === record), S.scrimLoad, card);
+  // V1.65: what is planned stands above the form that plans more; with nothing planned the form comes first.
+  const waiting = Sm.overdue.length + Sm.upcoming.length > 0;
+  const ahead = `<div class="panel"><h2>Upcoming${Sm.overdue.length ? ' and overdue' : ''}</h2>${waiting ? `<div class="cols tight">${[...Sm.overdue, ...Sm.upcoming].map(card).join('')}</div>` : '<p class="empty">Nothing planned.</p>'}</div>`;
   return `<div class="panel"><h2>Scrims &amp; practice — ${esc(title)}</h2>${dailyEntry(title)}
     <div class="stats"><div class="stat"><span class="k">Planned</span><span class="v">${Sm.upcoming.length}</span></div><div class="stat"><span class="k">Overdue to log</span><span class="v">${Sm.overdue.length}</span></div><div class="stat"><span class="k">Done, last 7 days</span><span class="v">${Sm.last7}</span></div>
     <div class="stat"><span class="k">Done with an objective</span><span class="v">${Sm.done.length ? `${Sm.withObjective}/${Sm.done.length}` : '—'}</span></div><div class="stat"><span class="k">Rivals practised against (stand-ins)</span><span class="v">${Sm.mirrored.length}</span></div></div>
     <details class="howto"><summary>How to read this</summary><p class="note">Attach accepted objectives to a scrim; logging its result also logs a session on each of them. Use "stand-in for" when a sparring partner plays like a rival nation.</p></details></div>
+  ${waiting ? ahead : ''}
   ${S.mode !== 'demo' && FEAT.ai && FEAT.aiPlan && PLATFORM?.ai ? planSuggestPanel(title, fid) : ''}
   ${S.mode === 'demo' ? '' : `<div class="panel"><h2>Plan a session</h2><div class="form pairs">
     <label class="field" for="spD-${fid}">Date<input type="date" id="spD-${fid}" value="${today()}"></label><label class="field" for="spTm-${fid}">Time<input type="text" id="spTm-${fid}" placeholder="19:00 WIB"></label>
@@ -957,10 +961,9 @@ function scrimsPanel(title) {
     ${mdSoon(title)?.suggest(title) || ''}${blockRows(fid)}
     ${objs.length ? `<fieldset class="objpick"><legend class="note">Objectives to practise</legend>${objs.map((o) => `<label><input type="checkbox" name="spObj-${fid}" value="${esc(o.id)}"> ${esc(o.rec.problem)}</label>`).join('')}</fieldset>` : '<p class="note">No accepted objective for this title yet: the scrim will be logged without one.</p>'}
     <div class="toolbar"><button class="btn primary" type="button" data-scrim-plan="${esc(title)}">Add to plan</button><span class="msg" id="spMsg-${fid}"></span></div></div>`}
-  <div class="cols"><div class="panel"><h2>Upcoming${Sm.overdue.length ? ' and overdue' : ''}</h2>${[...Sm.overdue, ...Sm.upcoming].map(card).join('') || '<p class="empty">Nothing planned.</p>'}</div>
-  <div class="panel"><h2>Done</h2>${Sm.done.slice(0, 4).map(card).join('') || '<p class="empty">No scrims logged yet.</p>'}
+  ${waiting ? '' : ahead}<div class="panel"><h2>Done</h2>${Sm.done.slice(0, 4).map(card).join('') || '<p class="empty">No scrims logged yet.</p>'}
     ${Sm.done.length > 4 ? `<details class="more"><summary>Older sessions (${Math.min(Sm.done.length, 12) - 4})</summary>${Sm.done.slice(4, 12).map(card).join('')}</details>` : ''}
-    ${Object.keys(Sm.partners).length ? `<div class="h3">Sparring partners</div><ul class="plain">${Object.entries(Sm.partners).map(([k, v]) => `<li>${esc(k)} — ${v.length} scrim${v.length > 1 ? 's' : ''}</li>`).join('')}</ul>` : ''}</div></div>${partnerPanel(title)}`;
+    ${Object.keys(Sm.partners).length ? `<div class="h3">Sparring partners</div><p class="note">${Object.entries(Sm.partners).sort((a, b) => b[1].length - a[1].length).map(([k, v]) => `<span data-no-tr>${esc(k)}</span> ${v.length}`).join(', ')}</p>` : ''}</div>${partnerPanel(title)}`;
 }
 // V1.17 next-session plan: the AI suggests one focus from the title's latest reports, findings and objectives.
 function planSuggestPanel(title, fid) {
@@ -1468,8 +1471,11 @@ function rrCollect(fid, title) {
 }
 function rrApply(fid, title, raw) {
   const hidden = document.getElementById(`rp-${fid}-rows`);
+  let was = null; try { was = rowsSummary(title, JSON.parse(hidden?.value || '[]')).fields; } catch { /* nothing yet */ }
   if (hidden) { hidden.value = JSON.stringify(raw); draftField(hidden); }
   const sum = rowsSummary(title, raw);
+  // Rows taken back take their total with them: it stands folded, and nobody would see it being saved.
+  if (was && !sum.fields) for (const [k, v] of Object.entries(was)) { const box = document.getElementById(`rp-${fid}-${k}`); if (box && box.value === String(v ?? '')) { box.value = ''; draftField(box); } }
   const el = document.getElementById(`rpr-${fid}-sum`); if (el) { el.textContent = sum.text; el.classList.toggle('err', !!sum.err); if (S.lang === 'id') translateDom(el.parentElement, 'id'); }
   if (rowKind(title) === 'br') raw.forEach((x, i) => { const p = document.getElementById(`rpr-${fid}-${i}-pts`); if (p) p.textContent = Number(x.place) >= 1 && Number(x.place) <= 16 && x.kills !== '' ? `= ${placementPoints(Number(x.place)) + Number(x.kills)} pts` : ''; });
   if (sum.fields) fillReport(fid, sum.fields);
@@ -2221,8 +2227,10 @@ const runbookFor = (t) => S.runbooks[t] || defaultRunbook(t);
 async function saveRunbooks() { if (S.db) await S.db.doc('config/runbooks').set({ runbooks: S.runbooks }); }
 async function saveMatch(m) {
   assertOperational([m], 'WEC match tracker');
-  const i = S.wecMatches.findIndex((x) => x.id === m.id); if (m.off) S.wecMatches = S.wecMatches.filter((x) => x.id !== m.id); else if (i >= 0) S.wecMatches[i] = m; else S.wecMatches.push(m);
-  if (S.db) await S.db.collection('wec_matches').doc(m.id).set(m);
+  const i = S.wecMatches.findIndex((x) => x.id === m.id); const old = S.wecMatches[i]; if (isOff(m)) S.wecMatches = S.wecMatches.filter((x) => x.id !== m.id); else if (i >= 0) S.wecMatches[i] = m; else S.wecMatches.push(m);
+  // Refused by the database: the page shows what is stored again, not what was tried.
+  if (S.db) try { await S.db.collection('wec_matches').doc(m.id).set(m); } catch (err) {
+    const at = S.wecMatches.indexOf(m); if (at >= 0) S.wecMatches.splice(at, 1, ...(old ? [old] : [])); else if (old && !S.wecMatches.some((x) => x.id === old.id)) S.wecMatches.push(old); throw err; }
 }
 const liveRuleBanner = () => { const r = rule('wec-live-coaching'); return r && r.status !== 'confirmed' ? banner('warn', `<div><b>Coaching-contact rules: ${esc(r.status)}.</b> When coaches may talk to players (between games, pauses, draft) differs per event. Use this sheet only within what the event's own rules allow; the Head Coach confirms them first (Staff → Rules & decisions).</div>`) : ''; };
 const SIDES = { 'Dota 2': ['Radiant', 'Dire'], MLBB: ['Blue', 'Red'], 'MLBB Women': ['Blue', 'Red'], CS2: ['CT start', 'T start'], 'CS2 Women': ['CT start', 'T start'], 'PUBG Mobile': ['Erangel', 'Miramar', 'Sanhok', 'Vikendi', 'Livik', 'Rondo'], eFootball: ['Home', 'Away'], ...extraBy('choices') };
@@ -2922,7 +2930,7 @@ function captureForms() {
     // V1.29: an untouched report box takes its new value (e.g. filled from today's plan once the plan has loaded).
     // V1.65: the same in the forms two people fill in together, so that a colleague's change is not put back by a page
     // that stood open. Everywhere else a field keeps its value: a picker that jumped to another player would save there.
-    if (/^(rp-|rv-|ws-|sn[A-Z])/.test(el.id) && !touched(el) && !(/^rp-/.test(el.id) && el.tagName === 'SELECT')) continue;
+    if (/^(rp-|rv-|ws-|sn[A-Z]|we[A-Z]-|wr[RS]-|gf[A-Z])/.test(el.id) && !touched(el) && !(/^rp-/.test(el.id) && el.tagName === 'SELECT')) continue;
     vals[el.id] = el.type === 'checkbox' || el.type === 'radio' ? { c: el.checked } : { v: el.value };
   }
   const a = document.activeElement;
@@ -3934,7 +3942,7 @@ async function onClick(e) {
 // arriving from the shared database, a filter, the language switch — keeps what is being typed.
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
-  KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset || ['mrOff', 'mdPick', 'mdDrill', 'mdRoad', 'ds', 'dsOpen', 'dsClose', 'dsSave', 'net'].some((k) => k in b.dataset);
+  KEEP_FORMS = !b || b.id === 'langBtn' || b.id === 'modeBtn' || 'rpFill' in b.dataset || 'rpProg' in b.dataset || 'rpAdd' in b.dataset || 'capMic' in b.dataset || ['mrOff', 'mdPick', 'mdDrill', 'mdRoad', 'ds', 'dsOpen', 'dsClose', 'dsSave', 'net', 'mdayEdit', 'mdayAgain', 'mdayNote', 'mdayShut', 'mdaySave', 'mdayOff', 'mdayNotesave', 'wmResult'].some((k) => k in b.dataset);
   PRESSED = b ? focusMark(document) : null;
   try { await onClick(e); } finally { KEEP_FORMS = true; PRESSED = null; }
 });

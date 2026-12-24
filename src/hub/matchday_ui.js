@@ -22,16 +22,17 @@ export function matchdayUi({ S, esc, tag, setMsg, render, meName, today, save, r
 
   // My day: one row a match, with what is next on its checklist.
   function day(titles) {
-    const ms = matchesNow(S.wecMatches, titles, today()); if (!ms.length) return ''; const now = ms[0].date === today();
-    const row = (m) => { const rb = runbook(m.title).filter((x) => x.t !== 0); const left = rb.filter((x) => !m.done[x.id]); const next = left[0]; const at = next && clockAt(m.time, next.t);
-      return `<li class="md-m"><div data-no-tr><b class="md-t">${esc(ms.length > 1 || titles.length > 1 ? `${m.title}: ` : '')}${esc(against(m))}</b><span class="note">${esc([m.time, m.stage, m.format].filter(Boolean).join(', '))}</span></div>
+    const ms = matchesNow(S.wecMatches, titles, today()); if (!ms.length) return ''; const now = ms.some((m) => m.date === today()); const late = ms[0].date < today();
+    const row = (m) => { const rb = runbook(m.title).filter((x) => x.t !== 0); const left = rb.filter((x) => !m.done[x.id]); const next = left[0]; const at = next && clock(m, next.t);
+      return `<li class="md-m"><div data-no-tr><b class="md-t">${esc(ms.length > 1 || titles.length > 1 ? `${m.title}: ` : '')}${esc(against(m))}</b><span class="note">${esc([m.date === today() || (!now && !late) ? '' : niceDay(m.date, S.lang), m.time, m.stage, m.format].filter(Boolean).join(', '))}</span></div>
         ${m.result ? `<p data-no-tr>${mark(m.result)}</p>` : `<p><span data-no-tr>${T(`${rb.length - left.length} of ${rb.length} ready.`, `${rb.length - left.length} dari ${rb.length} siap.`)}${next ? ` ${T('Next', 'Berikutnya')}: <b>${esc(at || tl(next.t))}</b></span> <span>${esc(next.item)}` : ''}</span></p>`}
-        <div class="toolbar" data-no-tr><button type="button" class="btn small${m.result || ms.length > 1 ? '' : ' primary'}" data-mday-open="${esc(m.title)}">${m.result ? T('Open the match', 'Buka pertandingan') : T('Checklist', 'Checklist')}</button><button type="button" class="btn small" data-series="${esc(m.id)}">${T('Between games', 'Antar game')}</button>${!isRival(m.opponent) ? '' : `<button type="button" class="btn small" data-card="${esc(`${m.title}|${m.opponent}`)}">${T('Opponent card', 'Kartu lawan')}</button>`}</div>${m.result || !now || !canWrite(m.title) ? '' : `<details class="more" data-no-tr><summary>${T('Enter the result', 'Catat hasil')}</summary>${result(m)}</details><span class="msg" id="wmMsg-${esc(m.id)}" role="status"></span>`}</li>`; };
-    return `<div class="panel md-now"><h2 data-no-tr>${now ? T(ms.length > 1 ? 'Matches today' : 'Match today', 'Pertandingan hari ini') : `${T('Next match', 'Pertandingan berikutnya')}: ${esc(niceDay(ms[0].date, S.lang))}`}</h2><ul class="plain">${ms.map(row).join('')}</ul></div>`;
+        <div class="toolbar" data-no-tr><button type="button" class="btn small${m.result || ms.length > 1 ? '' : ' primary'}" data-mday-open="${esc(m.title)}">${m.result ? T('Open the match', 'Buka pertandingan') : T('Checklist', 'Checklist')}</button><button type="button" class="btn small" data-series="${esc(m.id)}">${T('Between games', 'Antar game')}</button>${!isRival(m.opponent) ? '' : `<button type="button" class="btn small" data-card="${esc(`${m.title}|${m.opponent}`)}">${T('Opponent card', 'Kartu lawan')}</button>`}</div>${m.result || m.date > today() || !canWrite(m.title) ? '' : `<details class="more" data-no-tr><summary>${T('Enter the result', 'Catat hasil')}</summary>${result(m)}</details><span class="msg" id="wmMsg-${esc(m.id)}" role="status"></span>`}</li>`; };
+    return `<div class="panel md-now"><h2 data-no-tr>${now ? T(ms.length > 1 ? 'Matches today' : 'Match today', 'Pertandingan hari ini') : late ? T('Result still missing', 'Hasil belum dicatat') : `${T('Next match', 'Pertandingan berikutnya')}: ${esc(niceDay(ms[0].date, S.lang))}`}</h2><ul class="plain">${ms.map(row).join('')}</ul></div>`;
   }
   const tl = (t) => { const x = tLabel(t); return S.lang === 'id' ? x.replace(/^D-/, 'H-').replace(/(\d+)h/, '$1 jam').replace(/(\d+)m$/, '$1 mnt') : x; };
   // The time of one line of the checklist: the clock where the start is known, with the distance under it.
-  const when = (m, x) => { const c = x.t && clockAt(m.time, x.t); return `<b class="ck-t" data-no-tr>${c ? `${c}<span class="note">${esc(tl(x.t))}</span>` : esc(x.t ? tl(x.t) : clockAt(m.time, 0) || T('Start', 'Mulai'))}</b>`; };
+  const clock = (m, t) => { const c = clockAt(m.time, t); return S.lang === 'id' ? c.replace(/^D-/, 'H-') : c; };
+  const when = (m, x) => { const c = x.t && clock(m, x.t); return `<b class="ck-t" data-no-tr>${c ? `${c}<span class="note">${esc(tl(x.t))}</span>` : esc(x.t ? tl(x.t) : clockAt(m.time, 0) || T('Start', 'Mulai'))}</b>`; };
 
   const F = (id, label, input, wide = '') => `<label class="field${wide}" for="${id}">${label}${input}</label>`; const txt = (id, v, ph = '') => `<input type="text" id="${id}" value="${esc(v)}" placeholder="${esc(ph)}">`;
   const opts = (xs, v) => xs.map(([k, label]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(label)}</option>`).join('');
@@ -48,22 +49,24 @@ export function matchdayUi({ S, esc, tag, setMsg, render, meName, today, save, r
       <div class="toolbar"><button class="btn primary" type="button" data-mday-save="${esc(id)}">${T('Save changes', 'Simpan perubahan')}</button><button class="btn ghost" type="button" data-mday-shut="1">${T('Cancel', 'Batal')}</button>${bare ? `<button class="linkbtn quiet" type="button" data-mday-off="${esc(id)}">${T('Entered by mistake: remove', 'Salah input: hapus')}</button>` : ''}<span class="msg" id="weMsg-${id}" role="status"></span></div></div>`;
   }
   // Under a match card: the result (or its form) and the form for the match itself.
-  const foot = (m) => (S.md.edit === m.id ? edit(m) : m.result ? (S.md.result === m.id ? result(m, true) : `<p class="note" data-no-tr>${T(`Result recorded by ${esc(m.result.by)}.`, `Hasil dicatat oleh ${esc(m.result.by)}.`)} ${canWrite(m.title) ? `<button class="linkbtn" type="button" data-mday-again="${esc(m.id)}">${T('Correct', 'Koreksi')}</button>` : ''}</p>`) : result(m));
+  const foot = (m) => (S.md.edit === m.id ? edit(m) : m.result ? (S.md.result === m.id ? result(m, true) : `<p class="note" data-no-tr>${T(`Result recorded by ${esc(m.result.by)}.`, `Hasil dicatat oleh ${esc(m.result.by)}.`)} ${canWrite(m.title) ? `<button class="linkbtn" type="button" data-mday-again="${esc(m.id)}">${T('Correct', 'Koreksi')}</button>` : ''}</p>`) : canWrite(m.title) ? result(m) : '');
   const change = (m) => (S.md.edit === m.id || !canWrite(m.title) ? '' : `<button class="btn" type="button" data-mday-edit="${esc(m.id)}" data-no-tr>${m.opponent === 'TBD' ? T('Fill in the opponent', 'Isi lawan') : T('Change', 'Ubah')}</button>`);
 
   // A note between games, opened again.
-  const fixing = (m, g) => S.md.note === `${m.id}|${g.game}`;
-  const fixButton = (m, g) => `<button class="linkbtn" type="button" data-mday-note="${esc(`${m.id}|${g.game}`)}" data-no-tr aria-label="${esc(T(`Correct the note of game ${g.game}`, `Koreksi catatan game ${g.game}`))}">${T('Correct', 'Koreksi')}</button>`;
+  const fixing = (m, g) => S.md.note === `${m.id}|${g.at}`;
+  const fixButton = (m, g) => (!canWrite(m.title) ? '' : `<button class="linkbtn" type="button" data-mday-note="${esc(`${m.id}|${g.at}`)}" data-no-tr aria-label="${esc(T(`Correct the note of game ${g.game}`, `Koreksi catatan game ${g.game}`))}">${T('Correct', 'Koreksi')}</button>`);
   function fixForm(m, g, sides) {
     const out = ['won', 'lost', 'draw', ...(m.title === 'PUBG Mobile' ? ['top 4', 'outside top 4'] : [])]; const O = { 'top 4': '4 besar', 'outside top 4': 'di luar 4 besar' }; const names = [...new Set([...(S.roster[m.title] || []), ...Object.keys(g.calls)])];
     return `<div class="md-e" data-no-tr><div class="form">${sides.length ? F('gfSide', m.title === 'PUBG Mobile' ? 'Map' : 'Side', `<select id="gfSide">${opts([['', '—'], ...sides.map((x) => [x, x])], g.side)}</select>`) : ''}${F('gfOut', T('Outcome', 'Hasil'), `<select id="gfOut">${opts([['', '—'], ...out.map((k) => [k, O[k] ? T(k, O[k]) : word(k)])], g.outcome)}</select>`)}</div>
       ${F('gfW', T('What worked', 'Yang berhasil'), txt('gfW', g.worked))}${F('gfF', T('What failed', 'Yang gagal'), txt('gfF', g.failed))}${F('gfA', T('The one adjustment for the next game (required)', 'Satu penyesuaian untuk game berikutnya (wajib)'), txt('gfA', g.adjust))}
       ${names.map((p, i) => F(`gfC-${i}`, esc(p), `<input type="text" id="gfC-${i}" data-player="${esc(p)}" value="${esc(g.calls[p] || '')}">`)).join('')}
-      <div class="toolbar"><button class="btn primary" type="button" data-mday-notesave="${esc(`${m.id}|${g.game}`)}">${T('Save changes', 'Simpan perubahan')}</button><button class="btn ghost" type="button" data-mday-shut="1">${T('Cancel', 'Batal')}</button><span class="msg" id="gfMsg" role="status"></span></div></div>`;
+      <div class="toolbar"><button class="btn primary" type="button" data-mday-notesave="${esc(`${m.id}|${g.at}`)}">${T('Save changes', 'Simpan perubahan')}</button><button class="btn ghost" type="button" data-mday-shut="1">${T('Cancel', 'Batal')}</button><span class="msg" id="gfMsg" role="status"></span></div></div>`;
   }
 
   async function onClick(b) {
-    const d = b.dataset; const shut = () => { S.md.edit = S.md.result = S.md.note = ''; };
+    const d = b.dataset; 
+    // The open correction leaves the page before the redraw, so its text cannot land in the next one; other half-typed text stays.
+    const shut = () => { S.md.edit = S.md.result = S.md.note = ''; for (const el of document.querySelectorAll('#main .md-e')) el.remove(); };
     if (d.mdayOpen) { S.tourTitle = d.mdayOpen; location.hash = 'tour-runbook'; return true; }
     if (d.mdayShut) { shut(); render(); return true; }
     if (d.mdayEdit) { shut(); S.md.edit = d.mdayEdit; render(); document.getElementById(`weO-${d.mdayEdit}`)?.focus(); return true; }
@@ -78,9 +81,9 @@ export function matchdayUi({ S, esc, tag, setMsg, render, meName, today, save, r
       return true;
     }
     if (d.mdayNotesave) {
-      const [id, no] = d.mdayNotesave.split('|'); const m = find(id); if (!m) return true;
-      try { const g = m.games.find((x) => x.game === +no);
-        await save(gameNote(m, { game: +no, side: document.getElementById('gfSide') ? val('gfSide') : g?.side, outcome: val('gfOut'), worked: val('gfW'), failed: val('gfF'), adjust: val('gfA'), by: g?.by || meName(), calls: Object.fromEntries([...document.querySelectorAll('input[id^="gfC-"]')].map((x) => [x.dataset.player, x.value])) })); shut(); render();
+      const [id, at] = d.mdayNotesave.split('|'); const m = find(id); if (!m) return true;
+      try { const g = m.games.find((x) => x.at === at);
+        await save(gameNote(m, { at, side: document.getElementById('gfSide') ? val('gfSide') : g?.side, outcome: val('gfOut'), worked: val('gfW'), failed: val('gfF'), adjust: val('gfA'), by: g?.by || meName(), calls: Object.fromEntries([...document.querySelectorAll('input[id^="gfC-"]')].map((x) => [x.dataset.player, x.value])) })); shut(); render();
       } catch (err) { setMsg('gfMsg', err.message, 'err'); }
       return true;
     }

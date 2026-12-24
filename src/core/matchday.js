@@ -2,6 +2,7 @@
 // Matches are entered by staff as the organiser announces them. Runbook times are relative to match start (T-minutes).
 // V1.63: a match belongs to an event on the season calendar (season.js); WEC 2026 when none is named, as before.
 import { eventById } from './season.js';
+import { shiftDay } from './dates.js';
 import { EXTRA } from './titles.js';
 
 const WEC = eventById('wec-2026');
@@ -53,10 +54,20 @@ export function defaultRunbook(title) {
 }
 export const tLabel = (t) => (t === 0 ? 'Start' : t <= -1440 ? `D-${Math.round(-t / 1440)}` : `T-${-t >= 60 ? `${Math.floor(-t / 60)}h${-t % 60 ? ` ${-t % 60}m` : ''}` : `${-t}m`}`);
 
-// The clock of one checklist line, in the zone the start was written in ("13:00 WIB", "13.00"). '' without a start time.
+// The start in minutes after midnight, as written ("13:00 WIB", "13.00", "7.30 pm", "jam 7.30 malam", "13:00-15:00").
+// null when the text can be read in two ways (a date next to the time): no clock is better than a wrong one.
+export function startMinutes(time) {
+  const s = String(time || '').toLowerCase(); const all = [...s.matchAll(/(?<![\d.:])([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d]|[.:]\d)/g)]; if (!all.length) return null;
+  if (all.length > 2 || (all.length === 2 && !/^\s*(-|–|to|s\/d|sampai)\s*$/.test(s.slice(all[0].index + all[0][0].length, all[1].index)))) return null;
+  let h = +all[0][1]; const m = +all[0][2];
+  if (/\d\s*p\.?m\b/.test(s)) h = h < 12 ? h + 12 : h; else if (/\d\s*a\.?m\b/.test(s)) h = h === 12 ? 0 : h;
+  else if (/\b(siang|sore|petang)\b/.test(s)) h = h < 7 ? h + 12 : h; else if (/\bmalam\b/.test(s) && h < 12) { if (h < 6) return null; h += 12; }
+  return h * 60 + m;
+}
+// The clock of one checklist line, in the zone the start was written in. '' without a start time; the day before is said.
 export function clockAt(time, t) {
-  const m = /(?:^|\D)([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)/.exec(String(time || '')); if (!m || t <= -1440) return '';
-  const min = (+m[1] * 60 + +m[2] + t + 2880) % 1440; return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+  const at = startMinutes(time); if (at == null || t <= -1440) return '';
+  const min = (at + t + 2880) % 1440; return `${at + t < 0 ? 'D-1 ' : ''}${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 }
 
 // A nation we can prepare for: not an opponent still to be drawn, and not a lobby of many teams.
@@ -76,8 +87,8 @@ export function wecMatch(x) {
 // V1.65: the opponent is drawn later, the time moves, a match was entered twice. The checklist and the notes stay.
 export function changeMatch(match, x) {
   const n = { ...match, date: x.date, time: x.time || '', stage: x.stage || '', opponent: (x.opponent || '').trim(), format: x.format || '' };
-  // An event that has left the calendar must not lock its matches: only a new day needs the event's dates.
-  if (n.date !== match.date || eventById(match.event || WEC.id)) inEvent(n); else need(n.opponent, 'Opponent is required (or "TBD").');
+  // An event that moved or left the calendar must not lock its matches: only a new day needs the event's dates.
+  if (n.date !== match.date) inEvent(n); else need(n.opponent, 'Opponent is required (or "TBD").');
   return n;
 }
 // Taken off the list, not deleted: it works without a connection, and a match with a result or notes stays.
@@ -85,11 +96,14 @@ export function takeOff(match, by) {
   need(!match.result && !match.games.length, 'This match has a result or notes, so it stays. Change it instead.'); need(by && by.trim(), 'Who changed it is required.');
   return { ...match, off: { by: by.trim(), at: new Date().toISOString() } };
 }
-// What My day shows: the matches of today, or else the next one within three days.
+// Removed on one phone while another saved a result: the result counts, the match stays.
+export const isOff = (m) => !!m.off && !m.result && !(m.games || []).length;
+// What My day shows: the matches of today, or else the next one within three days. Yesterday's stays until its result is
+// in: a match can run past midnight, and a forgotten result is asked for.
 export function matchesNow(matches, titles, asOf) {
-  const mine = matches.filter((m) => titles.includes(m.title) && !m.off && m.date >= asOf).sort((a, b) => a.date.localeCompare(b.date) || (clockAt(a.time, 0) || '99').localeCompare(clockAt(b.time, 0) || '99'));
-  const now = mine.filter((m) => m.date === asOf); if (now.length) return now;
-  const next = mine.find((m) => !m.result); return next && (Date.parse(next.date) - Date.parse(asOf)) / 864e5 <= 3 ? mine.filter((m) => m.date === next.date && !m.result) : [];
+  const eve = shiftDay(asOf, -1); const mine = matches.filter((m) => titles.includes(m.title) && !isOff(m) && (m.date >= asOf || (m.date === eve && !m.result))).sort((a, b) => a.date.localeCompare(b.date) || (clockAt(a.time, 0) || '99').localeCompare(clockAt(b.time, 0) || '99'));
+  const late = mine.filter((m) => m.date < asOf); const now = mine.filter((m) => m.date === asOf); if (now.length) return [...late, ...now];
+  const next = mine.find((m) => m.date > asOf && !m.result); return [...late, ...(next && (Date.parse(next.date) - Date.parse(asOf)) / 864e5 <= 3 ? mine.filter((m) => m.date === next.date && !m.result) : [])];
 }
 export function tick(match, itemId, by) {
   need(by && by.trim(), 'Who ticked it is required.');
@@ -103,9 +117,11 @@ export function setResult(match, { result, score, by }) {
   return { ...match, result: { result, score: (score || '').trim(), by: by.trim(), at: new Date().toISOString() } };
 }
 
-// The result the notes between games already tell: { score: '2-1', result: 'won' } once the series is decided.
+// The result the notes between games already tell: { score: '2-1', result: 'won' } once the series is decided. Two notes
+// of one game count once; when they disagree about who won, nothing is filled in.
 export function seriesScore(match) {
-  const n = (k) => match.games.filter((g) => g.outcome === k).length; const w = n('won'); const l = n('lost'); if (!w && !l) return { score: '', result: '' };
+  const by = new Map(); for (const [i, g] of match.games.entries()) if (g.outcome) { const k = g.game || `n${i}`; if (by.has(k) && by.get(k) !== g.outcome) return { score: '', result: '' }; by.set(k, g.outcome); }
+  const n = (k) => [...by.values()].filter((o) => o === k).length; const w = n('won'); const l = n('lost'); if (!w && !l) return { score: '', result: '' };
   const need1 = Math.floor((+/^Bo(\d)$/.exec(match.format || '')?.[1] || 0) / 2) + 1; const over = /^Bo[135]$/.test(match.format || '') && Math.max(w, l) >= need1;
   return { score: `${w}-${l}`, result: over ? (w > l ? 'won' : 'lost') : '' };
 }
@@ -113,12 +129,12 @@ export function seriesScore(match) {
 // Between-games sheet: one entry per game in a series (or per match in a PUBGM day). Two coaches may have noted the same
 // game without a connection: the next one follows the highest number, not the number of notes (V1.65).
 export const nextGame = (match) => Math.max(0, ...match.games.map((g) => g.game || 0)) + 1;
-// With x.game the note of that game is corrected: it keeps its number and its place.
+// With x.at (or x.game) that note is corrected: it keeps its number and its place. Two notes can share a number, never a time.
 export function gameNote(match, x) {
   need(x.worked || x.failed, 'Write what worked or what failed.');
   need(x.adjust && x.adjust.trim(), 'Write the adjustment for the next game.');
   need(x.by && x.by.trim(), 'Who wrote it is required.');
-  const old = x.game ? match.games.find((g) => g.game === x.game) : null; need(!x.game || old, 'That note is not there any more.');
+  const old = x.at ? match.games.find((g) => g.at === x.at) : x.game ? match.games.find((g) => g.game === x.game) : null; need(!(x.at || x.game) || old, 'That note is not there any more.');
   const calls = Object.fromEntries(Object.entries(x.calls || {}).filter(([, v]) => v && v.trim()).map(([k, v]) => [k, v.trim()]));
   const g = { game: old ? old.game : nextGame(match), side: x.side || '', outcome: x.outcome || '', worked: (x.worked || '').trim(), failed: (x.failed || '').trim(), adjust: x.adjust.trim(), calls, by: x.by.trim(), at: new Date().toISOString(), applied: null };
   if (old) return { ...match, games: match.games.map((o) => (o === old ? { ...g, at: old.at, applied: old.applied, updatedAt: g.at } : o)) };

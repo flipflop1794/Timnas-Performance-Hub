@@ -486,7 +486,7 @@ test("Coach Donny's system inside the hub: staff sign-in, team saved once in the
 
 test('V1.29 frictionless report: "Log the result" on a planned session opens the report set up; the form says live what is still needed', async () => {
   const B = world(); const today = localDay();
-  const plan = { id: 'SC-fr', title: 'MLBB', date: today, time: '19:00 WIB', kind: 'scrim', partner: 'Team Q', format: 'Bo3', focus: 'Vision before lord', owner: 'Coach Indra', status: 'planned', objectives: [], blocks: [], origin: 'operational' };
+  const plan = { id: 'SC-fr', title: 'MLBB', date: today, time: '00:00 WIB', kind: 'scrim', partner: 'Team Q', format: 'Bo3', focus: 'Vision before lord', owner: 'Coach Indra', status: 'planned', objectives: [], blocks: [], origin: 'operational' };
   await B.client(people.indra.id).from('scrim_sessions').insert({ id: plan.id, data: plan });
   const c = await open(B, 'indra', 'mlbb-scrims');
   for (let i = 0; i < 40 && !c.d.querySelector('[data-rp-from-scrim="SC-fr"]'); i++) await sleep(50);
